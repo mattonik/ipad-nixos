@@ -1623,6 +1623,23 @@ static int f3_dc_slot(void)
 	return f3_dc_submit(3, 1);
 }
 
+/* f3mtsA / f3mtsB (request 20 M1): plain RGX reads of the MTS state, state 1 only. A: 0xb30 0xb38 (BG DM assoc thread 0/1), 0xb40 0xb48 (INT DM assoc), 0xb50 (wrapper cfg), 0xb98 0xba0 (INT/BG ctx),
+ * 0xba8 (counted schedule, DM0 in bits 7:0). B: 0xbb0 (MTS int status), 0xbc8 (schedule enable), 0xb58..0xb80 (DM0..DM5 interrupt enable). Run before and after f3dcE. */
+static int f3_mts(int which)
+{
+	static const u16 off[2][8] = {{0xb30, 0xb38, 0xb40, 0xb48, 0xb50, 0xb98, 0xba0, 0xba8}, {0xbb0, 0xbc8, 0xb58, 0xb60, 0xb68, 0xb70, 0xb78, 0xb80}};
+	int i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3mts-not-state-1");
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = readl(core_regs + off[which][i]);
+	f3.m2sel = 28 + which;
+	return 0;
+}
+
 /* f3dcp: poll the device-control consumer up to 250 ms per call (repeat for the 3 s deadline), draining the event ring. m2 = consumer, producer, event wr, TAG_SEEN[1], elapsed ms,
  * first event record type, MMU_ROOT[0] low, MMU_ROOT[1] low. */
 static int f3_dc_poll(void)
@@ -2089,6 +2106,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_dc_slot();
 	else if (sysfs_streq(buf, "f3dcp"))
 		ret = f3_dc_poll();
+	else if (sysfs_streq(buf, "f3mtsA"))
+		ret = f3_mts(0);
+	else if (sysfs_streq(buf, "f3mtsB"))
+		ret = f3_mts(1);
 	else if (sysfs_streq(buf, "f3t1start"))
 		ret = f3_t1start();
 	else if (sysfs_streq(buf, "f3coreA"))
@@ -2217,6 +2238,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 					   f3.meta[0], f3.meta[1], f3.meta[2], f3.meta[3], f3.meta[4], f3.meta[5]);
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
+		else if (f3.m2sel == 28 || f3.m2sel == 29)
+			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)
 			n += sysfs_emit_at(buf, n, " mDC=%08x,%08x,%08x,%08x,%u,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 26)
