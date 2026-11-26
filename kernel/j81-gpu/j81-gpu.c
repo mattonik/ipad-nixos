@@ -740,7 +740,13 @@ static int step_at(void)
 #define F3_PT2		0x10b000u
 #define F3_PT3		0x10c000u	/* E4: hardware objects at GPU VA 0x8_00000000 (PC index 32, PD3 -> PT3) */
 #define F3_PD3		0x10d000u
-#define F3_OBJ		0x110000u	/* 4 x 0x4000 bytes of backing for the objects */	/* GPU MMU partition 9 (VA 0xe1c4200000): MMIO windows, 66 MiB above the heap -> PD[33] */
+#define F3_OBJ		0x110000u	/* 4 x 0x4000 bytes of backing for the objects */
+/* heap layout fixed by boot/j81_f3a_build.py (request 19): device-control ring, slot tables */
+#define F3_DC_CTL	0x49000u
+#define F3_DC_BUF	0x4a000u
+#define F3_TAG_SEEN	0x2f000u	/* fw +0x3f8 block, 8 x u32, written by the firmware */
+#define F3_TAG_HOST	0x30000u	/* fw +0x3f0 block, 8 x u32 */
+#define F3_MMU_ROOT	0x31000u	/* fw +0x400 block, 8 x u64 page-catalogue phys per slot */	/* GPU MMU partition 9 (VA 0xe1c4200000): MMIO windows, 66 MiB above the heap -> PD[33] */
 #define F3_MAGIC	0x31413346u	/* "F3A1" */
 #define F3_GPU_VA	0xe1c0000000ULL
 
@@ -755,12 +761,14 @@ static struct {
 	u32 chg, chg_off[3], chg_val[3], sum2, meta[6];
 	bool late, win, objs, mc1v;
 	u32 mc1;
+	u32 dc_prod, dc_ms;
 	u32 m2[8], m2sel, m2match;
 	u32 cur, chg4[8], chgsel;
 	u32 hpc[6], hcnt[6], hn;
 } f3;
 
 static int meta_wait_ready(u32 *ctrl1);
+static int f3_mread(u32 addr, u32 *v);
 
 static u32 f3_rd(u32 off)
 {
@@ -901,6 +909,7 @@ walk_done:
 			writel(readl(tb + 0x20), f3.cpu + 0x2b000 + 0x8f8);
 			iounmap(tb);
 		}
+		f3_put64(F3_MMU_ROOT, pc);	/* slot 0 = the firmware's own context: Orchard puts the kernel VM's page catalogue here before boot */
 	}
 	f3.snap = vmalloc(used);
 	if (f3.snap)
@@ -925,6 +934,8 @@ static int f3_poll(void)
 		msleep(1);
 	}
 	f3.polls += i;
+	if (f3.wr)
+		writel(f3.wr & 0xff, f3.cpu + f3.ev_ctl);	/* drain: advance the host read index (a full event ring stalls the firmware, request 19) */
 	if (f3.wr) {
 		f3.rec[0] = f3_rd(f3.ev_buf);
 		f3.rec[1] = f3_rd(f3.ev_buf + 4);
@@ -971,22 +982,15 @@ static int f3_sum(void)
 static int f3_meta(void)
 {
 	static const u32 addrs[6] = { 0x04800000, 0x04800010, 0x04801000, 0x04801010, 0x04850020, 0x04850024 };
-	u32 i, c1;
+	u32 i;
 	int ret;
 
 	if (state != ST_IDENTIFIED || !f3.loaded)
 		return -EBUSY;
 	for (i = 0; i < 6; i++) {
-		ret = meta_wait_ready(&c1);
+		ret = f3_mread(addrs[i], &f3.meta[i]);
 		if (ret)
-			return fail(ret, "f3meta-not-ready");
-		writel(addrs[i] | 1U, core_regs + MSLVCTRL0);
-		mb();
-		(void)readl(core_regs + MSLVCTRL0);
-		ret = meta_wait_ready(&c1);
-		if (ret)
-			return fail(ret, "f3meta-read-timeout");
-		f3.meta[i] = readl(core_regs + MSLVDATAX);
+			return fail(ret, "f3meta-read");
 	}
 	f3.late = true;
 	return 0;
@@ -1569,6 +1573,85 @@ static int f3_slc(void)
 	return 0;
 }
 
+/* Device-control ring (request 19): 20-byte entries {type, arg, 0, 0, 0}; consumer at ctl +0 (firmware), producer at ctl +0x10 (host); order: entry, wmb, producer, wmb, Fender +0x14 <- 7,
+ * RGX 0xb00 <- 0x10 (MTS_SCHEDULE DM0). Needs the alive record to have been seen (f3poll). Completion = the firmware moves the consumer. */
+static int f3_dc_submit(u32 type, u32 arg)
+{
+	u32 cons, prod, e[5] = { type, arg, 0, 0, 0 }, i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.wr)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3dc-not-state-1");
+	cons = f3_rd(F3_DC_CTL);
+	prod = f3_rd(F3_DC_CTL + 0x10);
+	if (cons == ((prod + 1) & 0xff))
+		return fail(-EBUSY, "f3dc-ring-full");
+	for (i = 0; i < 5; i++)
+		writel(e[i], f3.cpu + F3_DC_BUF + prod * 20 + 4 * i);
+	wmb();
+	f3.dc_prod = (prod + 1) & 0xff;
+	writel(f3.dc_prod, f3.cpu + F3_DC_CTL + 0x10);
+	wmb();
+	writel(7, gpc_regs + 0x14);
+	mb();
+	writel(0x10, core_regs + 0xb00);
+	mb();
+	f3.dc_ms = 0;
+	return 0;
+}
+
+/* f3dcE (C1): the empty command-list commit, type 8 (PerfCtrSamplerCommitCounterList) with state +0x1020 = 0 (payload size / 32 = 0). */
+static int f3_dc_empty(void)
+{
+	if (!f3.loaded)
+		return -EBUSY;
+	writel(0, f3.cpu + 0x24000 + 0x1020);
+	wmb();
+	return f3_dc_submit(8, 0);
+}
+
+/* f3dcS (C2): load slot 1: MMU_ROOT[1] = our page catalogue, TAG_HOST[1] = 0x00400000, then type 3 (DeviceSetGARTPhysical) with arg 1; the firmware copies the tag into TAG_SEEN[1]. */
+static int f3_dc_slot(void)
+{
+	if (!f3.loaded)
+		return -EBUSY;
+	f3_put64(F3_MMU_ROOT + 8, f3.dma + F3_PC);
+	writel(0x00400000, f3.cpu + F3_TAG_HOST + 4);
+	wmb();
+	return f3_dc_submit(3, 1);
+}
+
+/* f3dcp: poll the device-control consumer up to 250 ms per call (repeat for the 3 s deadline), draining the event ring. m2 = consumer, producer, event wr, TAG_SEEN[1], elapsed ms,
+ * first event record type, MMU_ROOT[0] low, MMU_ROOT[1] low. */
+static int f3_dc_poll(void)
+{
+	u32 i, c = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 250; i++) {
+		c = f3_rd(F3_DC_CTL);
+		if (c == f3.dc_prod)
+			break;
+		msleep(1);
+	}
+	f3.dc_ms += i;
+	f3.wr = f3_rd(f3.ev_ctl + 0x10);
+	writel(f3.wr & 0xff, f3.cpu + f3.ev_ctl);
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = c;
+	f3.m2[1] = f3.dc_prod;
+	f3.m2[2] = f3.wr;
+	f3.m2[3] = f3_rd(F3_TAG_SEEN + 4);
+	f3.m2[4] = f3.dc_ms;
+	f3.m2[5] = f3_rd(f3.ev_buf);
+	f3.m2[6] = f3_rd(F3_MMU_ROOT);
+	f3.m2[7] = f3_rd(F3_MMU_ROOT + 8);
+	f3.m2sel = 27;
+	return 0;
+}
+
 static ssize_t f3_img_write(struct file *file, struct kobject *kobj, const struct bin_attribute *attr, char *buf, loff_t off, size_t count)
 {
 	if (!f3.cpu || f3.loaded || off < 0 || off + count > F3_BLOB)
@@ -1999,6 +2082,12 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_kick();
 	else if (sysfs_streq(buf, "f3slc"))
 		ret = f3_slc();
+	else if (sysfs_streq(buf, "f3dcE"))
+		ret = f3_dc_empty();
+	else if (sysfs_streq(buf, "f3dcS"))
+		ret = f3_dc_slot();
+	else if (sysfs_streq(buf, "f3dcp"))
+		ret = f3_dc_poll();
 	else if (sysfs_streq(buf, "f3t1start"))
 		ret = f3_t1start();
 	else if (sysfs_streq(buf, "f3coreA"))
@@ -2127,6 +2216,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 					   f3.meta[0], f3.meta[1], f3.meta[2], f3.meta[3], f3.meta[4], f3.meta[5]);
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
+		else if (f3.m2sel == 27)
+			n += sysfs_emit_at(buf, n, " mDC=%08x,%08x,%08x,%08x,%u,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 26)
 			n += sysfs_emit_at(buf, n, " mSL=%08x,%08x,%08x,%08x,%u,%08x,%08x,%u", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 25)
