@@ -737,7 +737,10 @@ static int step_at(void)
 #define F3_PC		0x108000u
 #define F3_PD		0x109000u
 #define F3_PT		0x10a000u
-#define F3_PT2		0x10b000u	/* GPU MMU partition 9 (VA 0xe1c4200000): MMIO windows, 66 MiB above the heap -> PD[33] */
+#define F3_PT2		0x10b000u
+#define F3_PT3		0x10c000u	/* E4: hardware objects at GPU VA 0x8_00000000 (PC index 32, PD3 -> PT3) */
+#define F3_PD3		0x10d000u
+#define F3_OBJ		0x110000u	/* 4 x 0x4000 bytes of backing for the objects */	/* GPU MMU partition 9 (VA 0xe1c4200000): MMIO windows, 66 MiB above the heap -> PD[33] */
 #define F3_MAGIC	0x31413346u	/* "F3A1" */
 #define F3_GPU_VA	0xe1c0000000ULL
 
@@ -750,7 +753,8 @@ static struct {
 	u32 polls, wr, rec[3], fault, fault_valid;
 	void *snap;
 	u32 chg, chg_off[3], chg_val[3], sum2, meta[6];
-	bool late, win;
+	bool late, win, objs, mc1v;
+	u32 mc1;
 	u32 m2[8], m2sel, m2match;
 	u32 cur, chg4[8], chgsel;
 	u32 hpc[6], hcnt[6], hn;
@@ -822,7 +826,7 @@ static int f3_load(void)
 		wfl = 1 | (1ULL << 3);
 	}
 	/* GPU page tables: PT maps heap pages 0..used (4 KiB each); PD[0] -> PT; PC[va >> 30 & 0x3ff] -> PD */
-	memset(f3.cpu + F3_PC, 0, 0x4000);
+	memset(f3.cpu + F3_PC, 0, 0x6000);
 	for (i = 0; i < used / 0x1000; i++)
 		f3_put64(F3_PT + 8 * i, (f3.dma + (u64)i * 0x1000) | hfl);
 	f3_put64(F3_PD, pt | 1);
@@ -835,6 +839,18 @@ static int f3_load(void)
 		f3_put64(F3_PT2 + 8 * 6, 0x20e104000ULL | wfl);
 		f3_put64(F3_PD + 8 * 33, pt2 | 1);
 		f3.win = true;
+	}
+	if (f3_rd(hdr + 40) == 1) {	/* E4 (request 18): four 0x4000-byte hardware objects at GPU VA 0x8_00000000 + {0, 0x4000, 0x8000, 0x10000}, plain flags (valid | bit 3), zero-filled backing */
+		static const u32 ovs[4] = { 0x0, 0x4000, 0x8000, 0x10000 };
+		u64 pd3 = f3.dma + F3_PD3, pt3 = f3.dma + F3_PT3;
+		u32 o, q;
+
+		for (o = 0; o < 4; o++)
+			for (q = 0; q < 4; q++)
+				f3_put64(F3_PT3 + 8 * (ovs[o] / 0x1000 + q), (f3.dma + F3_OBJ + 0x4000ULL * o + 0x1000ULL * q) | wfl);
+		f3_put64(F3_PD3, pt3 | 1);
+		writel(((pd3 >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 32);
+		f3.objs = true;
 	}
 	writel(((pd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * ((F3_GPU_VA >> 30) & 0x3ff));
 	wmb();
@@ -865,16 +881,33 @@ static int f3_load(void)
 			goto walk_done;
 		f3.walk |= 8;
 	}
+	if (f3.objs) {
+		e = f3_rd(F3_PC + 4 * 32);
+		if (!(e & 1) || ((e >> 4) << 12) != f3.dma + F3_PD3)
+			goto walk_done;
+		v = f3_get64(F3_PT3 + 8 * 0x10);
+		if (v != ((f3.dma + F3_OBJ + 0xc000ULL) | wfl))
+			goto walk_done;
+		f3.walk |= 16;
+	}
 walk_done:
 	for (i = 0; i < used; i += 4)
 		sum += f3_rd(i);
 	f3.sum = sum;
+	if (f3_rd(hdr + 44) == 1) {	/* E3: POLICY +0x8f8 = a timestamp, taken from the AIC timebase the firmware reads (page 0x20e101000, +0x20); written after the checksum so it still matches the host's */
+		void __iomem *tb = ioremap_np(0x20e101000ULL, 0x1000);
+
+		if (tb) {
+			writel(readl(tb + 0x20), f3.cpu + 0x2b000 + 0x8f8);
+			iounmap(tb);
+		}
+	}
 	f3.snap = vmalloc(used);
 	if (f3.snap)
 		memcpy(f3.snap, f3.cpu, used);
 	f3.pw[0] = pc >> 32;
 	f3.pw[1] = (u32)pc;
-	f3.loaded = f3.walk == (f3.win ? 15 : 7);
+	f3.loaded = f3.walk == (7 | (f3.win ? 8 : 0) | (f3.objs ? 16 : 0));
 	return f3.loaded ? 0 : fail(-EIO, "f3-walk");
 }
 
@@ -1051,14 +1084,20 @@ static int f3_mread(u32 addr, u32 *v)
 	u32 c1;
 	int ret = meta_wait_ready(&c1);
 
-	if (ret)
+	if (ret) {
+		f3.mc1 = c1;
+		f3.mc1v = true;
 		return ret;
+	}
 	writel(addr | 1U, core_regs + MSLVCTRL0);
 	mb();
 	(void)readl(core_regs + MSLVCTRL0);
 	ret = meta_wait_ready(&c1);
-	if (ret)
+	if (ret) {
+		f3.mc1 = c1;
+		f3.mc1v = true;
 		return ret;
+	}
 	*v = readl(core_regs + MSLVDATAX);
 	return 0;
 }
@@ -1068,13 +1107,21 @@ static int f3_mwrite(u32 addr, u32 data)
 	u32 c1;
 	int ret = meta_wait_ready(&c1);
 
-	if (ret)
+	if (ret) {
+		f3.mc1 = c1;
+		f3.mc1v = true;
 		return ret;
+	}
 	writel(addr & ~1U, core_regs + MSLVCTRL0);
 	mb();
 	writel(data, core_regs + MSLVDATAT);
 	mb();
-	return meta_wait_ready(&c1);
+	ret = meta_wait_ready(&c1);
+	if (ret) {
+		f3.mc1 = c1;
+		f3.mc1v = true;
+	}
+	return ret;
 }
 
 /* f3pc: three samples of thread 0's PC through the core-register port (write TXUXXRXRQ 0x0480fff8 = 0x00010005 (thread 0, PC, read), poll
@@ -2071,6 +2118,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 		n += sysfs_emit_at(buf, n, " pa=%08x,%08x", pa_x[0], pa_x[1]);
 	if (f3.show) {
 		n += sysfs_emit_at(buf, n, " f3=%llx,%u,w%u,s%08x,pc%08x%08x,n%u,e%u,%08x/%08x,%08x,%08x,%08x,bif%d:%08x", (u64)f3.dma, f3.loaded, f3.walk, f3.sum, f3.pw[0], f3.pw[1], f3.nwords, f3.polls, f3.wr, f3.ev_ctl, f3.rec[0], f3.rec[1], f3.rec[2], f3.fault_valid, f3.fault);
+		if (f3.mc1v)
+			n += sysfs_emit_at(buf, n, " mc1=%08x", f3.mc1);
 		if (f3.chgsel)
 			n += sysfs_emit_at(buf, n, " chg@%u=%x:%08x,%x:%08x,%x:%08x,%x:%08x", f3.chgsel - 1, f3.chg4[0], f3.chg4[1], f3.chg4[2], f3.chg4[3], f3.chg4[4], f3.chg4[5], f3.chg4[6], f3.chg4[7]);
 		else if (f3.late)

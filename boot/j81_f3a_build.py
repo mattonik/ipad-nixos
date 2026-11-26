@@ -10,7 +10,7 @@ Firmware bytes (the Apple META LDR) come from a private, git-ignored file; the b
 Layout and field values: requests 4 (appendix-t2-ddk.md sec. 3/4), 8, 12, 13. Every value marked GUESS below is not decoded from the
 kext yet (research request 14): the first-boot run may fail on exactly those.
 
-usage: j81_f3a_build.py LDR_IMAGE OUT_DIR [CFG_2F0] [WINDOWS] [PTFLAGS]   (OUT_DIR must not exist and must be git-ignored; CFG_2F0 = u64 for config +0x2f0, default 0; WINDOWS=1 fills the MMIO window table and tells the module to map the pages; PTFLAGS=1 asks the module for SLC-bypass + PM/META-protect PTE flags on the heap and SLC-bypass on the windows, Orchard's A8/A9 flags)
+usage: j81_f3a_build.py LDR_IMAGE OUT_DIR [CFG_2F0] [WINDOWS] [PTFLAGS] [E234]   (OUT_DIR must not exist and must be git-ignored; CFG_2F0 = u64 for config +0x2f0, default 0; WINDOWS=1 fills the MMIO window table and tells the module to map the pages; PTFLAGS=1 asks the module for SLC-bypass + PM/META-protect PTE flags on the heap and SLC-bypass on the windows, Orchard's A8/A9 flags; E234=1 fills the perf-state table (E2), the POLICY minimum (E3) and the hardware-object fields (E4) and tells the module to map the four objects and stamp POLICY +0x8f8)
 """
 import hashlib
 import struct
@@ -40,13 +40,14 @@ def fwaddr(off):
 
 
 def main() -> int:
-    if len(sys.argv) not in (3, 4, 5, 6):
+    if len(sys.argv) not in (3, 4, 5, 6, 7):
         print(__doc__)
         return 2
     ldr, out = Path(sys.argv[1]), Path(sys.argv[2])
     cfg2f0 = int(sys.argv[3], 0) if len(sys.argv) >= 4 else 0
     windows = len(sys.argv) >= 5 and sys.argv[4] == "1"
-    ptflags = len(sys.argv) == 6 and sys.argv[5] == "1"
+    ptflags = len(sys.argv) >= 6 and sys.argv[5] == "1"
+    e234 = len(sys.argv) == 7 and sys.argv[6] == "1"
     out.mkdir(parents=True, mode=0o700)
     tool = Path(__file__).resolve().parent.parent / "tools" / "j81_meta_ldr_layout.py"
     tables, priv = out / "tables", out / "priv"
@@ -112,6 +113,24 @@ def main() -> int:
             p32(CONFIG, 0x1C0 + 16 * i + 8, fwa)
             p32(CONFIG, 0x1C0 + 16 * i + 12, size)
     # +0x2f0 (LDR record), +0x30..+0x1b8, +0x290..: see request 14 t1 (left zero unless set above)
+    if e234:
+        # E2 (request 18 t3): perf-state table in config: +0x29c gpu-num-perf-states = 4, +0x2a0 perf-state-count = 16, +0x2a4.. 16 x u32 MHz
+        p32(CONFIG, 0x29C, 4)
+        p32(CONFIG, 0x2A0, 16)
+        for i, mhz in enumerate((0, 365, 450, 500, 550, 182, 225, 250, 275) + (0,) * 7):
+            p32(CONFIG, 0x2A4 + 4 * i, mhz)
+        # E3: POLICY (0x938 block) minimum Apple's boot path writes (fw slot 0xa0): +0x10 = 1.0f, +0x28 = 0x1_00000001, +0x38 = 100, +0x6fc = +0x7cc = state count x 100; +0x8f8 (timestamp) is stamped by the module
+        p32(BLK938, 0x10, 0x3F800000)
+        p64(BLK938, 0x28, 0x100000001)
+        p32(BLK938, 0x38, 100)
+        p32(BLK938, 0x6FC, 400)
+        p32(BLK938, 0x7CC, 400)
+        # E4: hardware objects: YUV CSC buffer 0x8_00000000 (config +0x30), BRN44455 0x8_00004000, BorderColorTable 0x8_00008000 (config +0x1b8, kext data: left ZERO here), FenceBuffer 0x8_00010000 (config +0x2f8); fw +0x218 block = {BRN, fence}
+        p64(CONFIG, 0x30, 0x800000000)
+        p64(CONFIG, 0x1B8, 0x800008000)
+        p64(CONFIG, 0x2F8, 0x800010000)
+        p64(BLK218, 0, 0x800004000)
+        p64(BLK218, 8, 0x800010000)
     # list-head blocks: {0, self, 0, self+8} (two empty TAILQ heads), 0x8e0 also +0x778 = 0xffffffff
     for blk in (BLK990, BLK8E0, BLK8C0):
         p32(blk, 4, fwaddr(blk))
@@ -119,7 +138,7 @@ def main() -> int:
     p32(BLK8E0, 0x778, 0xFFFFFFFF)
     # header + ConfigRAM template
     ev_ctl, ev_buf = RINGS["EVENT"]
-    struct.pack_into("<10I", img, HDR, 0x31413346, len(words), rel_idx, ev_ctl, ev_buf, HEAP_USED, cat_hi, cat_lo, 1 if windows else 0, 1 if ptflags else 0)
+    struct.pack_into("<12I", img, HDR, 0x31413346, len(words), rel_idx, ev_ctl, ev_buf, HEAP_USED, cat_hi, cat_lo, 1 if windows else 0, 1 if ptflags else 0, 1 if e234 else 0, 1 if e234 else 0)
     for i, w in enumerate(words):
         struct.pack_into("<I", img, HDR + 0x40 + 4 * i, w)
     blob = out / "j81-f3a.blob"
