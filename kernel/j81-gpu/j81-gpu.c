@@ -796,7 +796,7 @@ static u64 f3_get64(u32 off)
 static int f3_load(void)
 {
 	u32 i, hdr = F3_HDR, sum = 0, cat_hi, cat_lo, used;
-	u64 pc = f3.dma + F3_PC, pd = f3.dma + F3_PD, pt = f3.dma + F3_PT, e, v;
+	u64 pc = f3.dma + F3_PC, pd = f3.dma + F3_PD, pt = f3.dma + F3_PT, e, v, hfl = 1, wfl = 1;
 
 	if (state != ST_IDENTIFIED || !f3.cpu || f3.loaded)
 		return -EBUSY;
@@ -815,18 +815,24 @@ static int f3_load(void)
 	/* patch BIF_CAT_BASE0 (page catalogue physical address) into the staged ConfigRAM word list */
 	writel(pc >> 32, f3.cpu + hdr + 0x40 + 4 * cat_hi);
 	writel((u32)pc, f3.cpu + hdr + 0x40 + 4 * cat_lo);
-	/* GPU page tables: PT maps heap pages 0..used (4 KiB each, valid bit only); PD[0] -> PT; PC[va >> 30 & 0x3ff] -> PD */
+	/* E1 (request 18): blob header word 9 == 1: heap pages valid | bit 3 (SLC bypass) | bit 62 (PM/META protect), window pages valid | bit 3 (Orchard's A8/A9 T7000_FW_FLAGS);
+	 * 0: valid-only (the first F3a runs, where the firmware's writes sat in the SLC). */
+	if (f3_rd(hdr + 36) == 1) {
+		hfl = 1 | (1ULL << 3) | (1ULL << 62);
+		wfl = 1 | (1ULL << 3);
+	}
+	/* GPU page tables: PT maps heap pages 0..used (4 KiB each); PD[0] -> PT; PC[va >> 30 & 0x3ff] -> PD */
 	memset(f3.cpu + F3_PC, 0, 0x4000);
 	for (i = 0; i < used / 0x1000; i++)
-		f3_put64(F3_PT + 8 * i, (f3.dma + (u64)i * 0x1000) | 1);
+		f3_put64(F3_PT + 8 * i, (f3.dma + (u64)i * 0x1000) | hfl);
 	f3_put64(F3_PD, pt | 1);
 	if (f3_rd(hdr + 32) == 1) {	/* C2 (request 14 t2): Fender 5 pages, AIC timer, AIC SW-int in partition 9; valid-only PT entries */
 		u64 pt2 = f3.dma + F3_PT2;
 
 		for (i = 0; i < 5; i++)
-			f3_put64(F3_PT2 + 8 * i, (0x201e00000ULL + (u64)i * 0x1000) | 1);
-		f3_put64(F3_PT2 + 8 * 5, 0x20e101000ULL | 1);
-		f3_put64(F3_PT2 + 8 * 6, 0x20e104000ULL | 1);
+			f3_put64(F3_PT2 + 8 * i, (0x201e00000ULL + (u64)i * 0x1000) | wfl);
+		f3_put64(F3_PT2 + 8 * 5, 0x20e101000ULL | wfl);
+		f3_put64(F3_PT2 + 8 * 6, 0x20e104000ULL | wfl);
 		f3_put64(F3_PD + 8 * 33, pt2 | 1);
 		f3.win = true;
 	}
@@ -839,23 +845,23 @@ static int f3_load(void)
 		goto walk_done;
 	f3.walk |= 1;
 	v = f3_get64(F3_PD);
-	if (!(v & 1) || (v & ~0xfffULL) != pt)
+	if (!(v & 1) || (v & 0xfffffff000ULL) != pt)
 		goto walk_done;
 	f3.walk |= 2;
 	for (i = 0; i < 3; i++) {
 		u32 pg = i == 0 ? 0 : i == 1 ? 0x22 : used / 0x1000 - 1;
 
 		v = f3_get64(F3_PT + 8 * pg);
-		if (!(v & 1) || (v & ~0xfffULL) != f3.dma + (u64)pg * 0x1000)
+		if (!(v & 1) || (v & 0xfffffff000ULL) != f3.dma + (u64)pg * 0x1000 || (v & ~0xfffffff000ULL) != hfl)
 			goto walk_done;
 	}
 	f3.walk |= 4;
 	if (f3.win) {
 		v = f3_get64(F3_PD + 8 * 33);
-		if (!(v & 1) || (v & ~0xfffULL) != f3.dma + F3_PT2)
+		if (!(v & 1) || (v & 0xfffffff000ULL) != f3.dma + F3_PT2)
 			goto walk_done;
 		v = f3_get64(F3_PT2 + 8 * 6);
-		if (v != (0x20e104000ULL | 1))
+		if (v != (0x20e104000ULL | wfl))
 			goto walk_done;
 		f3.walk |= 8;
 	}

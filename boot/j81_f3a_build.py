@@ -10,7 +10,7 @@ Firmware bytes (the Apple META LDR) come from a private, git-ignored file; the b
 Layout and field values: requests 4 (appendix-t2-ddk.md sec. 3/4), 8, 12, 13. Every value marked GUESS below is not decoded from the
 kext yet (research request 14): the first-boot run may fail on exactly those.
 
-usage: j81_f3a_build.py LDR_IMAGE OUT_DIR [CFG_2F0] [WINDOWS]   (OUT_DIR must not exist and must be git-ignored; CFG_2F0 = u64 for config +0x2f0, default 0; WINDOWS=1 fills the MMIO window table and tells the module to map the pages)
+usage: j81_f3a_build.py LDR_IMAGE OUT_DIR [CFG_2F0] [WINDOWS] [PTFLAGS]   (OUT_DIR must not exist and must be git-ignored; CFG_2F0 = u64 for config +0x2f0, default 0; WINDOWS=1 fills the MMIO window table and tells the module to map the pages; PTFLAGS=1 asks the module for SLC-bypass + PM/META-protect PTE flags on the heap and SLC-bypass on the windows, Orchard's A8/A9 flags)
 """
 import hashlib
 import struct
@@ -40,12 +40,13 @@ def fwaddr(off):
 
 
 def main() -> int:
-    if len(sys.argv) not in (3, 4, 5):
+    if len(sys.argv) not in (3, 4, 5, 6):
         print(__doc__)
         return 2
     ldr, out = Path(sys.argv[1]), Path(sys.argv[2])
     cfg2f0 = int(sys.argv[3], 0) if len(sys.argv) >= 4 else 0
-    windows = len(sys.argv) == 5 and sys.argv[4] == "1"
+    windows = len(sys.argv) >= 5 and sys.argv[4] == "1"
+    ptflags = len(sys.argv) == 6 and sys.argv[5] == "1"
     out.mkdir(parents=True, mode=0o700)
     tool = Path(__file__).resolve().parent.parent / "tools" / "j81_meta_ldr_layout.py"
     tables, priv = out / "tables", out / "priv"
@@ -118,7 +119,7 @@ def main() -> int:
     p32(BLK8E0, 0x778, 0xFFFFFFFF)
     # header + ConfigRAM template
     ev_ctl, ev_buf = RINGS["EVENT"]
-    struct.pack_into("<9I", img, HDR, 0x31413346, len(words), rel_idx, ev_ctl, ev_buf, HEAP_USED, cat_hi, cat_lo, 1 if windows else 0)
+    struct.pack_into("<10I", img, HDR, 0x31413346, len(words), rel_idx, ev_ctl, ev_buf, HEAP_USED, cat_hi, cat_lo, 1 if windows else 0, 1 if ptflags else 0)
     for i, w in enumerate(words):
         struct.pack_into("<I", img, HDR + 0x40 + 4 * i, w)
     blob = out / "j81-f3a.blob"
