@@ -902,14 +902,15 @@ walk_done:
 	for (i = 0; i < used; i += 4)
 		sum += f3_rd(i);
 	f3.sum = sum;
-	if (f3_rd(hdr + 44) == 1) {	/* E3: POLICY +0x8f8 = a timestamp, taken from the AIC timebase the firmware reads (page 0x20e101000, +0x20); written after the checksum so it still matches the host's */
+	if (f3_rd(hdr + 44) == 1 || f3_rd(hdr + 44) == 2) {	/* E3: POLICY +0x8f8 = a timestamp, taken from the AIC timebase the firmware reads (page 0x20e101000, +0x20); written after the checksum so it still matches the host's */
 		void __iomem *tb = ioremap_np(0x20e101000ULL, 0x1000);
 
 		if (tb) {
 			writel(readl(tb + 0x20), f3.cpu + 0x2b000 + 0x8f8);
 			iounmap(tb);
 		}
-		f3_put64(F3_MMU_ROOT, pc);	/* slot 0 = the firmware's own context: Orchard puts the kernel VM's page catalogue here before boot */
+		if (f3_rd(hdr + 44) == 2)	/* policy word 2 (not blob f): stamp slot 0; run 68 (stamp on) reset during h11 */
+			f3_put64(F3_MMU_ROOT, pc);	/* slot 0 = the firmware's own context: Orchard puts the kernel VM's page catalogue here before boot */
 	}
 	f3.snap = vmalloc(used);
 	if (f3.snap)
