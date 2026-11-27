@@ -740,6 +740,9 @@ static int step_at(void)
 #define F3_PT2		0x10b000u
 #define F3_PT3		0x10c000u	/* E4: hardware objects at GPU VA 0x8_00000000 (PC index 32, PD3 -> PT3) */
 #define F3_PD3		0x10d000u
+#define F3_PD0		0x120000u	/* X2: zero page at GPU VA 0 (PC index 0, PD0 -> PT0 -> ZP) */
+#define F3_PT0		0x121000u
+#define F3_ZP		0x122000u
 #define F3_OBJ		0x110000u	/* 4 x 0x4000 bytes of backing for the objects */
 /* heap layout fixed by boot/j81_f3a_build.py (request 19): device-control ring, slot tables */
 #define F3_DC_CTL	0x49000u
@@ -864,6 +867,12 @@ static int f3_load(void)
 		f3_put64(F3_PD3, pt3 | 1);
 		writel(((pd3 >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 32);
 		f3.objs = true;
+	}
+	if (f3_rd(hdr + 48) == 1) {	/* X2 (request 28): one zeroed page at GPU VA 0 (Orchard's A8 maps a plain zero page there), plain flags (valid | bit 3) */
+		memset(f3.cpu + F3_PD0, 0, 0x3000);
+		f3_put64(F3_PD0, (f3.dma + F3_PT0) | 1);
+		f3_put64(F3_PT0, (f3.dma + F3_ZP) | wfl);
+		writel((((f3.dma + F3_PD0) >> 12) << 4) | 1, f3.cpu + F3_PC);
 	}
 	writel(((pd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * ((F3_GPU_VA >> 30) & 0x3ff));
 	wmb();
@@ -1828,6 +1837,23 @@ static int f3_c1(void)
 	return 0;
 }
 
+/* f3x1a / f3x1b (request 28 X1, read-only fault census, state 1): A m2 = EVENT_STATUS 0x130, BANK0 0x12b0 / 0x12b8, BANK1 0x12c0 / 0x12c8, BIF_MMU_STATUS 0x12d0, TEXAS 0x1430 / 0x1438;
+ * B m2 = 0x1288, 0x1290, 0x13e0, 0xb50, 0xb54 (garten fence config upper half), 0x1200 (BIF_CAT_BASE0), 0x130 again, 0xb10. */
+static int f3_x1(int which)
+{
+	static const u16 off[2][8] = {{0x130, 0x12b0, 0x12b8, 0x12c0, 0x12c8, 0x12d0, 0x1430, 0x1438}, {0x1288, 0x1290, 0x13e0, 0xb50, 0xb54, 0x1200, 0x130, 0xb10}};
+	int i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3x1-not-state-1");
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = readl(core_regs + off[which][i]);
+	f3.m2sel = 38 + which;
+	return 0;
+}
+
 /* f3n2 (request 22 P1): RGX 0xb08 / 0xb10 / 0xb20 before the kick, right after it, and 0xb08 / 0xb10 10 ms later. f3dcN = the doorbell with MTS_SCHEDULE <- 0 (P3, the firmware's own self-kick value). */
 static int f3_n2(void)
 {
@@ -2350,6 +2376,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_dcK(2);
 	else if (sysfs_streq(buf, "f3dcM"))
 		ret = f3_dcK(0x30);
+	else if (sysfs_streq(buf, "f3x1a"))
+		ret = f3_x1(0);
+	else if (sysfs_streq(buf, "f3x1b"))
+		ret = f3_x1(1);
 	else if (sysfs_streq(buf, "f3c1"))
 		ret = f3_c1();
 	else if (sysfs_streq(buf, "f3s1a"))
@@ -2500,8 +2530,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 					   f3.meta[0], f3.meta[1], f3.meta[2], f3.meta[3], f3.meta[4], f3.meta[5]);
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
-		else if (f3.m2sel >= 30 && f3.m2sel <= 37)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 30 && f3.m2sel <= 39)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 28 || f3.m2sel == 29)
 			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)
