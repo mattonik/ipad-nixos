@@ -745,8 +745,10 @@ static int step_at(void)
 #define F3_STREAM	0x134000u	/* J1: CDM control stream page (GPU VA 0xe1c0000000 + offset) */
 #define F3_PDSPG	0x135000u	/* J1: PDS program page (also mapped at the payload's pds_va) */
 #define F3_USCPG	0x136000u	/* J2: USC kernel page (mapped at the J2 block's usc_va) */
+#define F3_PD4		0x138000u	/* J2: PD for a pipeline-heap VA above 4 MiB (PT4 follows at 0x139000) */
+#define F3_PT4		0x139000u
 #define F3_OUTPG	0x137000u	/* J2: output page (mapped at the J2 block's out_va; the host reads it back after f3j2r) */
-#define F3_J2		0x800u		/* J2 block in the blob header page: +0 magic 'J2PL', +4 stream_len, +8 pds_len, +0xc usc_len, +0x10 usc_va u64, +0x18 out_va u64, +0x20 out_init u32 (written at out +0 and +4 after zeroing), +0x28 pds_code_va u64, +0x30 pds_data_va u64, +0x38 W+0x244 descriptor word, +0x3c cluster mask, +0x40 stream bytes (0x100), +0x140 PDS bytes (0x200), +0x340 USC bytes (0x200). usc_va / out_va: page aligned inside the 0x200000..0x3fffff window, not 0x200000/0x201000 */
+#define F3_J2		0x800u		/* J2 block in the blob header page: +0 magic 'J2PL', +4 stream_len, +8 pds_len, +0xc usc_len, +0x10 usc_va u64, +0x18 out_va u64, +0x20 out_init u32 (written at out +0 and +4 after zeroing), +0x28 pds_code_va u64, +0x30 pds_data_va u64, +0x38 W+0x244 descriptor word, +0x3c cluster mask, +0x40 stream bytes (0x100), +0x140 PDS bytes (0x200), +0x340 USC bytes (0x200). usc_va: page aligned, either inside the 0x202000..0x3fffff window or above 0x400000 with its own PC index (not 0, 3, 32 or the firmware heap): the whole 0x200-byte image maps there (USC kernel, PDS programs and data); out_va: page aligned in 0x202000..0x3fffff */
 #define F3_PAYLOAD	0x400u		/* payload block in the blob header page: +0 magic 'J1PL', +4 stream_len, +8 pds_len, +0xc W+0x244 word, +0x10 cluster mask, +0x14 pds_va u64, +0x20 .. +0x3f spare, +0x40 stream bytes (0x100), +0x140 PDS bytes (0x300) */
 #define F3_CL_CTL	0x46000u
 #define F3_CL_BUF	0x47000u
@@ -906,8 +908,17 @@ static int f3_load(void)
 			u64 uva = f3_rd(hdr + F3_J2 + 0x10) | (u64)f3_rd(hdr + F3_J2 + 0x14) << 32;
 			u64 ova = f3_rd(hdr + F3_J2 + 0x18) | (u64)f3_rd(hdr + F3_J2 + 0x1c) << 32;
 
-			if (uva >= 0x202000 && uva < 0x400000 && !(uva & 0xfff) && ova >= 0x202000 && ova < 0x400000 && !(ova & 0xfff) && uva != ova) {
-				f3_put64(F3_PT0B + 8 * ((uva - 0x200000) >> 12), (f3.dma + F3_USCPG) | wfl);
+			bool uhigh = uva >= 0x400000 && uva < 0x4000000000ULL && !(uva & 0xfff) && ((uva >> 30) & 0x3ff) != 0 && ((uva >> 30) & 0x3ff) != 3 && ((uva >> 30) & 0x3ff) != 32 && ((uva >> 30) & 0x3ff) != ((F3_GPU_VA >> 30) & 0x3ff);
+
+			if ((uhigh || (uva >= 0x202000 && uva < 0x400000 && !(uva & 0xfff))) && ova >= 0x202000 && ova < 0x400000 && !(ova & 0xfff) && uva != ova) {
+				if (uhigh) {	/* the pipeline heap page (USC code + PDS programs and data): its own PC/PD/PT chain, e.g. GPU VA 0x3_00000000 */
+					memset(f3.cpu + F3_PD4, 0, 0x2000);
+					f3_put64(F3_PD4 + 8 * ((uva >> 21) & 0x1ff), (f3.dma + F3_PT4) | 1);
+					f3_put64(F3_PT4 + 8 * ((uva >> 12) & 0x1ff), (f3.dma + F3_USCPG) | wfl);
+					writel((((f3.dma + F3_PD4) >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * ((uva >> 30) & 0x3ff));
+				} else {
+					f3_put64(F3_PT0B + 8 * ((uva - 0x200000) >> 12), (f3.dma + F3_USCPG) | wfl);
+				}
 				f3_put64(F3_PT0B + 8 * ((ova - 0x200000) >> 12), (f3.dma + F3_OUTPG) | wfl);
 				f3.j2 = true;
 			}
