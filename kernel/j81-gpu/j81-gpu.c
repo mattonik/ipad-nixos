@@ -1896,6 +1896,24 @@ static int f3_clr(void)
 	return 0;
 }
 
+/* f3ctl (Orchard E5 notes sec. 6.3): the firmware-side effects of command 8, read-only: m2 = CONTROL (state) +0x1020, +0x1024 (counted up by the A9 firmware's handler), root +0x498, root +0x1480 (copy of +0x1020),
+ * DC consumer, DC producer, CONTROL +0x1028, +0x1030. */
+static int f3_ctl(void)
+{
+	if (!f3.loaded)
+		return -EBUSY;
+	f3.m2[0] = f3_rd(0x24000 + 0x1020);
+	f3.m2[1] = f3_rd(0x24000 + 0x1024);
+	f3.m2[2] = f3_rd(0x22000 + 0x498);
+	f3.m2[3] = f3_rd(0x22000 + 0x1480);
+	f3.m2[4] = f3_rd(F3_DC_CTL);
+	f3.m2[5] = f3_rd(F3_DC_CTL + 0x10);
+	f3.m2[6] = f3_rd(0x24000 + 0x1028);
+	f3.m2[7] = f3_rd(0x24000 + 0x1030);
+	f3.m2sel = 42;
+	return 0;
+}
+
 /* f3n2 (request 22 P1): RGX 0xb08 / 0xb10 / 0xb20 before the kick, right after it, and 0xb08 / 0xb10 10 ms later. f3dcN = the doorbell with MTS_SCHEDULE <- 0 (P3, the firmware's own self-kick value). */
 static int f3_n2(void)
 {
@@ -2420,6 +2438,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_dcK(0x30);
 	else if (sysfs_streq(buf, "f3x1c"))
 		ret = f3_x1c();
+	else if (sysfs_streq(buf, "f3ctl"))
+		ret = f3_ctl();
 	else if (sysfs_streq(buf, "f3clr"))
 		ret = f3_clr();
 	else if (sysfs_streq(buf, "f3x1a"))
@@ -2576,8 +2596,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 					   f3.meta[0], f3.meta[1], f3.meta[2], f3.meta[3], f3.meta[4], f3.meta[5]);
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
-		else if (f3.m2sel >= 30 && f3.m2sel <= 41)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : f3.m2sel == 41 ? "CL" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 30 && f3.m2sel <= 42)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : f3.m2sel == 41 ? "CL" : f3.m2sel == 42 ? "CT" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 28 || f3.m2sel == 29)
 			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)
