@@ -1872,6 +1872,30 @@ static int f3_x1c(void)
 	return 0;
 }
 
+/* f3clr (request 29 E1, HOST WRITE): the firmware's own event clear, RGX EVENT_CLEAR 0x138 <- 0x200 (MMU_PAGE_FAULT), then read EVENT_STATUS 0x130, BANK1 0x12c0 / 0x12c8, 0xb10, 0xb98, 0xbb0. State 1 only.
+ * m2 = 0x130 before, 0x130 after, 0x12c0 after, 0x12c8 after, 0xb10, 0xb98, 0xbb0, 0x138 read. */
+static int f3_clr(void)
+{
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3clr-not-state-1");
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = readl(core_regs + 0x130);
+	writel(0x200, core_regs + 0x138);
+	mb();
+	mdelay(5);
+	f3.m2[1] = readl(core_regs + 0x130);
+	f3.m2[2] = readl(core_regs + 0x12c0);
+	f3.m2[3] = readl(core_regs + 0x12c8);
+	f3.m2[4] = readl(core_regs + 0xb10);
+	f3.m2[5] = readl(core_regs + 0xb98);
+	f3.m2[6] = readl(core_regs + 0xbb0);
+	f3.m2[7] = readl(core_regs + 0x138);
+	f3.m2sel = 41;
+	return 0;
+}
+
 /* f3n2 (request 22 P1): RGX 0xb08 / 0xb10 / 0xb20 before the kick, right after it, and 0xb08 / 0xb10 10 ms later. f3dcN = the doorbell with MTS_SCHEDULE <- 0 (P3, the firmware's own self-kick value). */
 static int f3_n2(void)
 {
@@ -2396,6 +2420,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_dcK(0x30);
 	else if (sysfs_streq(buf, "f3x1c"))
 		ret = f3_x1c();
+	else if (sysfs_streq(buf, "f3clr"))
+		ret = f3_clr();
 	else if (sysfs_streq(buf, "f3x1a"))
 		ret = f3_x1(0);
 	else if (sysfs_streq(buf, "f3x1b"))
@@ -2550,8 +2576,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 					   f3.meta[0], f3.meta[1], f3.meta[2], f3.meta[3], f3.meta[4], f3.meta[5]);
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
-		else if (f3.m2sel >= 30 && f3.m2sel <= 40)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 30 && f3.m2sel <= 41)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : f3.m2sel == 41 ? "CL" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 28 || f3.m2sel == 29)
 			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)

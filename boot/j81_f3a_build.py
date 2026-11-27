@@ -10,7 +10,7 @@ Firmware bytes (the Apple META LDR) come from a private, git-ignored file; the b
 Layout and field values: requests 4 (appendix-t2-ddk.md sec. 3/4), 8, 12, 13. Every value marked GUESS below is not decoded from the
 kext yet (research request 14): the first-boot run may fail on exactly those.
 
-usage: j81_f3a_build.py LDR_IMAGE OUT_DIR [CFG_2F0] [WINDOWS] [PTFLAGS] [E234] [CTL20] [ZPAGE] [ALIAS]   (OUT_DIR must not exist and must be git-ignored; CFG_2F0 = u64 for config +0x2f0, default 0; WINDOWS=1 fills the MMIO window table and tells the module to map the pages; PTFLAGS=1 asks the module for SLC-bypass + PM/META-protect PTE flags on the heap and SLC-bypass on the windows, Orchard's A8/A9 flags; E234=1 fills the perf-state table (E2), the POLICY minimum (E3) and the hardware-object fields (E4) and tells the module to map the four objects and stamp POLICY +0x8f8)
+usage: j81_f3a_build.py LDR_IMAGE OUT_DIR [CFG_2F0] [WINDOWS] [PTFLAGS] [E234] [CTL20] [ZPAGE] [ALIAS] [INVAL]   (OUT_DIR must not exist and must be git-ignored; CFG_2F0 = u64 for config +0x2f0, default 0; WINDOWS=1 fills the MMIO window table and tells the module to map the pages; PTFLAGS=1 asks the module for SLC-bypass + PM/META-protect PTE flags on the heap and SLC-bypass on the windows, Orchard's A8/A9 flags; E234=1 fills the perf-state table (E2), the POLICY minimum (E3) and the hardware-object fields (E4) and tells the module to map the four objects and stamp POLICY +0x8f8)
 """
 import hashlib
 import struct
@@ -40,7 +40,7 @@ def fwaddr(off):
 
 
 def main() -> int:
-    if len(sys.argv) not in (3, 4, 5, 6, 7, 8, 9, 10):
+    if len(sys.argv) not in (3, 4, 5, 6, 7, 8, 9, 10, 11):
         print(__doc__)
         return 2
     ldr, out = Path(sys.argv[1]), Path(sys.argv[2])
@@ -50,7 +50,8 @@ def main() -> int:
     e234 = len(sys.argv) >= 7 and sys.argv[6] == "1"
     ctl20 = len(sys.argv) >= 8 and sys.argv[7] == "1"
     zpage = len(sys.argv) >= 9 and sys.argv[8] == "1"
-    alias = len(sys.argv) == 10 and sys.argv[9] == "1"
+    alias = len(sys.argv) >= 10 and sys.argv[9] == "1"
+    inval = len(sys.argv) == 11 and sys.argv[10] == "1"
     out.mkdir(parents=True, mode=0o700)
     tool = Path(__file__).resolve().parent.parent / "tools" / "j81_meta_ldr_layout.py"
     tables, priv = out / "tables", out / "priv"
@@ -68,10 +69,13 @@ def main() -> int:
     words = []
     for line in (tables / "fender-configram.tsv").read_text().splitlines()[1:]:
         words.append(int(line.split("\t")[1], 0))
-    assert len(words) == 31 and words[-1] == 0xFFFF0000
+    assert len(words) == 31 and words[-1] == 0xFFFF0000   # (INVAL inserts 2 words below)
     # indices of the BIF_CAT_BASE0 value words and of the final SOFT_RESET release entry
     cat_hi, cat_lo, rel_idx = 15, 17, 26
     assert words[cat_hi - 1] == 0x00FF1204 and words[cat_lo - 1] == 0x00FF1200 and words[rel_idx] == 0x00FF0104
+    if inval:   # request 29 E3: BIF_CTRL_INVAL 0x12a0 <- 0xf (invalidate the MMU caches) in the ConfigRAM list before the SOFT_RESET release, so Fender replays it before META starts
+        words[rel_idx:rel_idx] = [0x00FF12A0, 0xF]
+        rel_idx += 2
     img = bytearray(BLOB_SIZE)
     img[FWBUF:FWBUF + len(fwbuf)] = fwbuf
 
