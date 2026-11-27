@@ -763,7 +763,8 @@ static struct {
 	u32 mc1;
 	u32 dc_prod, dc_ms;
 	u32 m2[8], m2sel, m2match;
-	u32 n1[8], n2[8], b08_ms, b08_zero;
+	u32 n1[8], n2[8], b08_ms, b08_zero, s1_ms, s1_ready;
+	bool s1_issued;
 	u32 cur, chg4[8], chgsel;
 	u32 hpc[6], hcnt[6], hn;
 } f3;
@@ -1713,6 +1714,86 @@ static int f3_b08p(void)
 	return 0;
 }
 
+/* Request 24 S1/S2. f3s1a (read-only): m2 = MSLVCTRL1 0xa18, MSLVIRQSTATUS 0xac8, MSLVIRQENABLE 0xad0, level 0xad8, MSLVCTRL0 0xa10, EVENT_STATUS 0x130, TIMER 0x160, MTS 0xb10.
+ * f3s1b: issues ONE slave-port read request (T0 TXENABLE) without waiting, then polls MSLVCTRL1 for 250 ms per call (repeat): if READY (bit 24) ever rises the request completed, i.e. META woke;
+ * m2 = 0xa18 now, ms of first READY (0xffffffff none), total ms, 0xac8, data 0xa00. f3s2 (HOST WRITE): MSLVIRQSTATUS 0xac8 <- 0xfffffffb (Apple/upstream clear of TRIGVECT2 bit 2), read back, the doorbell
+ * (MTS_SCHEDULE 0x10), then poll 0xac8 bit 2 for 1 s: m2 = 0xac8 before, after clear, ms to bit 2 (0xffffffff none), 0xac8 last, 0xad0, 0xb10. */
+static int f3_s1a(void)
+{
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = readl(core_regs + MSLVCTRL1);
+	f3.m2[1] = readl(core_regs + 0xac8);
+	f3.m2[2] = readl(core_regs + 0xad0);
+	f3.m2[3] = readl(core_regs + 0xad8);
+	f3.m2[4] = readl(core_regs + MSLVCTRL0);
+	f3.m2[5] = readl(core_regs + 0x130);
+	f3.m2[6] = readl(core_regs + 0x160);
+	f3.m2[7] = readl(core_regs + 0xb10);
+	f3.m2sel = 34;
+	return 0;
+}
+
+static int f3_s1b(void)
+{
+	u32 i, c1 = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	if (!f3.s1_issued) {
+		f3.s1_issued = true;
+		f3.s1_ms = 0;
+		f3.s1_ready = 0xffffffffu;
+		writel(0x04800000U | 1U, core_regs + MSLVCTRL0);
+		mb();
+		(void)readl(core_regs + MSLVCTRL0);
+	}
+	for (i = 0; i < 250; i++) {
+		c1 = readl(core_regs + MSLVCTRL1);
+		if ((c1 & 0x01000000U) && f3.s1_ready == 0xffffffffu)
+			f3.s1_ready = f3.s1_ms + i;
+		msleep(1);
+	}
+	f3.s1_ms += i;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = c1;
+	f3.m2[1] = f3.s1_ready;
+	f3.m2[2] = f3.s1_ms;
+	f3.m2[3] = readl(core_regs + 0xac8);
+	f3.m2[4] = readl(core_regs + MSLVDATAX);
+	f3.m2sel = 35;
+	return 0;
+}
+
+static int f3_s2(void)
+{
+	u32 i, v = 0, hit = 0xffffffffu;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.wr)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3s2-not-state-1");
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = readl(core_regs + 0xac8);
+	writel(0xfffffffbU, core_regs + 0xac8);
+	mb();
+	f3.m2[1] = readl(core_regs + 0xac8);
+	f3_dc_kick(0x10);
+	for (i = 0; i < 1000; i++) {
+		v = readl(core_regs + 0xac8);
+		if ((v & 4) && hit == 0xffffffffu)
+			hit = i;
+		msleep(1);
+	}
+	f3.m2[2] = hit;
+	f3.m2[3] = v;
+	f3.m2[4] = readl(core_regs + 0xad0);
+	f3.m2[5] = readl(core_regs + 0xb10);
+	f3.m2sel = 36;
+	return 0;
+}
+
 /* f3n2 (request 22 P1): RGX 0xb08 / 0xb10 / 0xb20 before the kick, right after it, and 0xb08 / 0xb10 10 ms later. f3dcN = the doorbell with MTS_SCHEDULE <- 0 (P3, the firmware's own self-kick value). */
 static int f3_n2(void)
 {
@@ -2227,6 +2308,14 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_dcK(0x10);
 	else if (sysfs_streq(buf, "f3dcN"))
 		ret = f3_dcK(0);
+	else if (sysfs_streq(buf, "f3dcM"))
+		ret = f3_dcK(0x30);
+	else if (sysfs_streq(buf, "f3s1a"))
+		ret = f3_s1a();
+	else if (sysfs_streq(buf, "f3s1b"))
+		ret = f3_s1b();
+	else if (sysfs_streq(buf, "f3s2"))
+		ret = f3_s2();
 	else if (sysfs_streq(buf, "f3b08w"))
 		ret = f3_b08w();
 	else if (sysfs_streq(buf, "f3b08p"))
@@ -2369,8 +2458,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 					   f3.meta[0], f3.meta[1], f3.meta[2], f3.meta[3], f3.meta[4], f3.meta[5]);
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
-		else if (f3.m2sel >= 30 && f3.m2sel <= 33)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 30 && f3.m2sel <= 36)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 28 || f3.m2sel == 29)
 			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)
