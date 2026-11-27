@@ -763,7 +763,7 @@ static struct {
 	u32 mc1;
 	u32 dc_prod, dc_ms;
 	u32 m2[8], m2sel, m2match;
-	u32 n1[8], n2[8];
+	u32 n1[8], n2[8], b08_ms, b08_zero;
 	u32 cur, chg4[8], chgsel;
 	u32 hpc[6], hcnt[6], hn;
 } f3;
@@ -1667,6 +1667,49 @@ static int f3_n1(void)
 	return 0;
 }
 
+/* f3b08w / f3b08p (request 23 L1, HOST WRITE of RGX 0xb08): the firmware zeroes 0xb08 before every sleep, so a nonzero value written here returns to 0 once thread 0 runs its loop again (its own self-value is 2).
+ * f3b08w: m2 = 0xb08 before, after the write, 0xb10, 0xb20. f3b08p: poll up to 250 ms per call (repeat 120x for 30 s); m2 = 0xb08 now, ms since the write until first seen 0 (0xffffffff = not yet), total ms polled, 0xb10. */
+static int f3_b08w(void)
+{
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3b08w-not-state-1");
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = readl(core_regs + 0xb08);
+	writel(2, core_regs + 0xb08);
+	mb();
+	f3.m2[1] = readl(core_regs + 0xb08);
+	f3.m2[2] = readl(core_regs + 0xb10);
+	f3.m2[3] = readl(core_regs + 0xb20);
+	f3.b08_ms = 0;
+	f3.b08_zero = 0xffffffffu;
+	f3.m2sel = 33;
+	return 0;
+}
+
+static int f3_b08p(void)
+{
+	u32 i, v = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 250; i++) {
+		v = readl(core_regs + 0xb08);
+		if (!v && f3.b08_zero == 0xffffffffu)
+			f3.b08_zero = f3.b08_ms + i;
+		msleep(1);
+	}
+	f3.b08_ms += i;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = v;
+	f3.m2[1] = f3.b08_zero;
+	f3.m2[2] = f3.b08_ms;
+	f3.m2[3] = readl(core_regs + 0xb10);
+	f3.m2sel = 33;
+	return 0;
+}
+
 /* f3n2 (request 22 P1): RGX 0xb08 / 0xb10 / 0xb20 before the kick, right after it, and 0xb08 / 0xb10 10 ms later. f3dcN = the doorbell with MTS_SCHEDULE <- 0 (P3, the firmware's own self-kick value). */
 static int f3_n2(void)
 {
@@ -2181,6 +2224,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_dcK(0x10);
 	else if (sysfs_streq(buf, "f3dcN"))
 		ret = f3_dcK(0);
+	else if (sysfs_streq(buf, "f3b08w"))
+		ret = f3_b08w();
+	else if (sysfs_streq(buf, "f3b08p"))
+		ret = f3_b08p();
 	else if (sysfs_streq(buf, "f3n2"))
 		ret = f3_n2();
 	else if (sysfs_streq(buf, "f3n1"))
@@ -2319,8 +2366,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 					   f3.meta[0], f3.meta[1], f3.meta[2], f3.meta[3], f3.meta[4], f3.meta[5]);
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
-		else if (f3.m2sel >= 30 && f3.m2sel <= 32)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 30 && f3.m2sel <= 33)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 28 || f3.m2sel == 29)
 			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)
