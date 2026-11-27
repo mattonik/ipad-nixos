@@ -186,7 +186,7 @@ def main() -> int:
         stream = bytes.fromhex(kv["stream_hex"].replace(" ", ""))
         pds = bytes.fromhex(kv["pds_hex"].replace(" ", ""))
         usc = bytes.fromhex(kv.get("usc_hex", "").replace(" ", ""))
-        assert 0 < len(stream) <= 0x100 and 0 < len(pds) <= 0x200 and len(usc) <= 0x200
+        assert 0 < len(stream) <= 0x80 and 0 < len(pds) <= 0x40 and len(usc) <= 0x300
         base = HDR + 0x800
         struct.pack_into("<IIII", img, base, 0x4C50324A, len(stream), len(pds), len(usc))
         for off, key in ((0x10, "usc_va"), (0x18, "out_va"), (0x28, "pds_code_va"), (0x30, "pds_data_va")):
@@ -195,8 +195,8 @@ def main() -> int:
         struct.pack_into("<I", img, base + 0x20, int(kv.get("out_init", "0xcafe0001"), 0))
         struct.pack_into("<II", img, base + 0x38, int(kv["w244"], 0), int(kv.get("cmask", "0xff"), 0))
         img[base + 0x40:base + 0x40 + len(stream)] = stream
-        img[base + 0x140:base + 0x140 + len(pds)] = pds
-        img[base + 0x340:base + 0x340 + len(usc)] = usc
+        img[base + 0xc0:base + 0xc0 + len(pds)] = pds
+        img[base + 0x100:base + 0x100 + len(usc)] = usc
     for i, w in enumerate(words):
         struct.pack_into("<I", img, HDR + 0x40 + 4 * i, w)
     blob = out / "j81-f3a.blob"

@@ -748,7 +748,7 @@ static int step_at(void)
 #define F3_PD4		0x138000u	/* J2: PD for a pipeline-heap VA above 4 MiB (PT4 follows at 0x139000) */
 #define F3_PT4		0x139000u
 #define F3_OUTPG	0x137000u	/* J2: output page (mapped at the J2 block's out_va; the host reads it back after f3j2r) */
-#define F3_J2		0x800u		/* J2 block in the blob header page: +0 magic 'J2PL', +4 stream_len, +8 pds_len, +0xc usc_len, +0x10 usc_va u64, +0x18 out_va u64, +0x20 out_init u32 (written at out +0 and +4 after zeroing), +0x28 pds_code_va u64, +0x30 pds_data_va u64, +0x38 W+0x244 descriptor word, +0x3c cluster mask, +0x40 stream bytes (0x100), +0x140 PDS bytes (0x200), +0x340 USC bytes (0x200). usc_va: page aligned, either inside the 0x202000..0x3fffff window or above 0x400000 with its own PC index (not 0, 3, 32 or the firmware heap): the whole 0x200-byte image maps there (USC kernel, PDS programs and data); out_va: page aligned in 0x202000..0x3fffff */
+#define F3_J2		0x800u		/* J2 block in the blob header page: +0 magic 'J2PL', +4 stream_len, +8 pds_len, +0xc usc_len, +0x10 usc_va u64, +0x18 out_va u64, +0x20 out_init u32 (written at out +0 and +4 after zeroing), +0x28 pds_code_va u64, +0x30 pds_data_va u64, +0x38 W+0x244 descriptor word, +0x3c cluster mask, +0x40 stream bytes (0x80), +0xc0 PDS bytes (0x40), +0x100 pipeline-heap image bytes (0x300). usc_va: page aligned, either inside the 0x202000..0x3fffff window or above 0x400000 with its own PC index (not 0, 3, 32 or the firmware heap): the whole pipeline-heap image (up to 0x300 bytes) maps there (USC kernel, PDS programs and data); out_va: page aligned in 0x202000..0x3fffff */
 #define F3_PAYLOAD	0x400u		/* payload block in the blob header page: +0 magic 'J1PL', +4 stream_len, +8 pds_len, +0xc W+0x244 word, +0x10 cluster mask, +0x14 pds_va u64, +0x20 .. +0x3f spare, +0x40 stream bytes (0x100), +0x140 PDS bytes (0x300) */
 #define F3_CL_CTL	0x46000u
 #define F3_CL_BUF	0x47000u
@@ -2058,15 +2058,15 @@ static int f3_j1(void)
 
 		slen = f3_rd(ib + 4);
 		plen = f3_rd(ib + 8);
-		if (slen > 0x100 || plen > 0x200 || ulen > 0x200 || !slen || !plen)
+		if (slen > 0x80 || plen > 0x40 || ulen > 0x300 || !slen || !plen)
 			return fail(-EINVAL, "f3j2-payload-size");
 		memset(f3.cpu + F3_STREAM, 0, 0x1000);
 		memset(f3.cpu + F3_PDSPG, 0, 0x1000);
 		memset(f3.cpu + F3_USCPG, 0, 0x1000);
 		memset(f3.cpu + F3_OUTPG, 0, 0x1000);
 		memcpy(f3.cpu + F3_STREAM, f3.cpu + ib + 0x40, slen);
-		memcpy(f3.cpu + F3_PDSPG, f3.cpu + ib + 0x140, plen);
-		memcpy(f3.cpu + F3_USCPG, f3.cpu + ib + 0x340, ulen);
+		memcpy(f3.cpu + F3_PDSPG, f3.cpu + ib + 0xc0, plen);
+		memcpy(f3.cpu + F3_USCPG, f3.cpu + ib + 0x100, ulen);
 		writel(f3_rd(ib + 0x20), f3.cpu + F3_OUTPG);
 		writel(f3_rd(ib + 0x20), f3.cpu + F3_OUTPG + 4);
 		wmb();
