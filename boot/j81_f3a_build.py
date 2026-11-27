@@ -10,7 +10,7 @@ Firmware bytes (the Apple META LDR) come from a private, git-ignored file; the b
 Layout and field values: requests 4 (appendix-t2-ddk.md sec. 3/4), 8, 12, 13. Every value marked GUESS below is not decoded from the
 kext yet (research request 14): the first-boot run may fail on exactly those.
 
-usage: j81_f3a_build.py LDR_IMAGE OUT_DIR [CFG_2F0] [WINDOWS] [PTFLAGS] [E234] [CTL20] [ZPAGE] [ALIAS] [INVAL] [GOV] [STAMP] [JOB] [PAYLOAD_FILE]   (OUT_DIR must not exist and must be git-ignored; CFG_2F0 = u64 for config +0x2f0, default 0; WINDOWS=1 fills the MMIO window table and tells the module to map the pages; PTFLAGS=1 asks the module for SLC-bypass + PM/META-protect PTE flags on the heap and SLC-bypass on the windows, Orchard's A8/A9 flags; E234=1 fills the perf-state table (E2), the POLICY minimum (E3) and the hardware-object fields (E4) and tells the module to map the four objects and stamp POLICY +0x8f8)
+usage: j81_f3a_build.py LDR_IMAGE OUT_DIR [CFG_2F0] [WINDOWS] [PTFLAGS] [E234] [CTL20] [ZPAGE] [ALIAS] [INVAL] [GOV] [STAMP] [JOB] [PAYLOAD_FILE|-] [J2_FILE]   (OUT_DIR must not exist and must be git-ignored; CFG_2F0 = u64 for config +0x2f0, default 0; WINDOWS=1 fills the MMIO window table and tells the module to map the pages; PTFLAGS=1 asks the module for SLC-bypass + PM/META-protect PTE flags on the heap and SLC-bypass on the windows, Orchard's A8/A9 flags; E234=1 fills the perf-state table (E2), the POLICY minimum (E3) and the hardware-object fields (E4) and tells the module to map the four objects and stamp POLICY +0x8f8)
 """
 import hashlib
 import struct
@@ -40,7 +40,7 @@ def fwaddr(off):
 
 
 def main() -> int:
-    if len(sys.argv) not in (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15):
+    if len(sys.argv) not in (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):
         print(__doc__)
         return 2
     ldr, out = Path(sys.argv[1]), Path(sys.argv[2])
@@ -55,7 +55,8 @@ def main() -> int:
     gov = len(sys.argv) >= 12 and sys.argv[11] == "1"
     stamp = len(sys.argv) >= 13 and sys.argv[12] == "1"
     job = len(sys.argv) >= 14 and sys.argv[13] == "1"
-    payload = Path(sys.argv[14]) if len(sys.argv) == 15 else None
+    payload = Path(sys.argv[14]) if len(sys.argv) >= 15 and sys.argv[14] != "-" else None
+    j2file = Path(sys.argv[15]) if len(sys.argv) == 16 else None
     out.mkdir(parents=True, mode=0o700)
     tool = Path(__file__).resolve().parent.parent / "tools" / "j81_meta_ldr_layout.py"
     tables, priv = out / "tables", out / "priv"
@@ -175,6 +176,27 @@ def main() -> int:
         struct.pack_into("<II", img, base + 0x14, va & 0xFFFFFFFF, va >> 32)
         img[base + 0x40:base + 0x40 + len(stream)] = stream
         img[base + 0x140:base + 0x140 + len(pds)] = pds
+    if j2file is not None:   # J2 kernel job: text file with lines stream_hex, pds_hex, usc_hex, usc_va, out_va, out_init, pds_code_va, pds_data_va, w244, cmask; header page +0x800 (module F3_J2)
+        kv = {}
+        for line in j2file.read_text().splitlines():
+            line = line.split("#")[0].strip()
+            if line:
+                k, v = line.split(None, 1)
+                kv[k] = v.strip()
+        stream = bytes.fromhex(kv["stream_hex"].replace(" ", ""))
+        pds = bytes.fromhex(kv["pds_hex"].replace(" ", ""))
+        usc = bytes.fromhex(kv.get("usc_hex", "").replace(" ", ""))
+        assert 0 < len(stream) <= 0x100 and 0 < len(pds) <= 0x200 and len(usc) <= 0x200
+        base = HDR + 0x800
+        struct.pack_into("<IIII", img, base, 0x4C50324A, len(stream), len(pds), len(usc))
+        for off, key in ((0x10, "usc_va"), (0x18, "out_va"), (0x28, "pds_code_va"), (0x30, "pds_data_va")):
+            v = int(kv[key], 0)
+            struct.pack_into("<II", img, base + off, v & 0xFFFFFFFF, v >> 32)
+        struct.pack_into("<I", img, base + 0x20, int(kv.get("out_init", "0xcafe0001"), 0))
+        struct.pack_into("<II", img, base + 0x38, int(kv["w244"], 0), int(kv.get("cmask", "0xff"), 0))
+        img[base + 0x40:base + 0x40 + len(stream)] = stream
+        img[base + 0x140:base + 0x140 + len(pds)] = pds
+        img[base + 0x340:base + 0x340 + len(usc)] = usc
     for i, w in enumerate(words):
         struct.pack_into("<I", img, HDR + 0x40 + 4 * i, w)
     blob = out / "j81-f3a.blob"

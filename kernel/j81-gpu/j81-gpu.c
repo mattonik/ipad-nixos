@@ -744,6 +744,9 @@ static int step_at(void)
 #define F3_PT0B		0x125000u	/* J1: PT for GPU VA 0x200000..0x3fffff (PD0[1]) */
 #define F3_STREAM	0x134000u	/* J1: CDM control stream page (GPU VA 0xe1c0000000 + offset) */
 #define F3_PDSPG	0x135000u	/* J1: PDS program page (also mapped at the payload's pds_va) */
+#define F3_USCPG	0x136000u	/* J2: USC kernel page (mapped at the J2 block's usc_va) */
+#define F3_OUTPG	0x137000u	/* J2: output page (mapped at the J2 block's out_va; the host reads it back after f3j2r) */
+#define F3_J2		0x800u		/* J2 block in the blob header page: +0 magic 'J2PL', +4 stream_len, +8 pds_len, +0xc usc_len, +0x10 usc_va u64, +0x18 out_va u64, +0x20 out_init u32 (written at out +0 and +4 after zeroing), +0x28 pds_code_va u64, +0x30 pds_data_va u64, +0x38 W+0x244 descriptor word, +0x3c cluster mask, +0x40 stream bytes (0x100), +0x140 PDS bytes (0x200), +0x340 USC bytes (0x200). usc_va / out_va: page aligned inside the 0x200000..0x3fffff window, not 0x200000/0x201000 */
 #define F3_PAYLOAD	0x400u		/* payload block in the blob header page: +0 magic 'J1PL', +4 stream_len, +8 pds_len, +0xc W+0x244 word, +0x10 cluster mask, +0x14 pds_va u64, +0x20 .. +0x3f spare, +0x40 stream bytes (0x100), +0x140 PDS bytes (0x300) */
 #define F3_CL_CTL	0x46000u
 #define F3_CL_BUF	0x47000u
@@ -772,7 +775,7 @@ static struct {
 	bool late, win, objs, mc1v;
 	u32 mc1;
 	u32 dc_prod, dc_ms, cl_prod, cl_ms;
-	bool job, payload;
+	bool job, payload, j2;
 	u64 pds_va;
 	u32 m2[8], m2sel, m2match;
 	u32 n1[8], n2[8], b08_ms, b08_zero, s1_ms, s1_ready;
@@ -888,7 +891,7 @@ static int f3_load(void)
 		f3_put64(F3_PT0, (f3.dma + F3_ZP) | wfl);
 		writel((((f3.dma + F3_PD0) >> 12) << 4) | 1, f3.cpu + F3_PC);
 	}
-	if (f3_rd(hdr + 56) == 1 && f3_rd(hdr + F3_PAYLOAD) == 0x4c50314aU) {	/* applied AFTER the zero-page block: that block clears PD0 (run 90: the PD0[1] entry was wiped and the CDM faulted at VA 0x200000 in context 1) */
+	if (f3_rd(hdr + 56) == 1 && (f3_rd(hdr + F3_PAYLOAD) == 0x4c50314aU || f3_rd(hdr + F3_J2) == 0x4c50324aU)) {	/* applied AFTER the zero-page block: that block clears PD0 (run 90: the PD0[1] entry was wiped and the CDM faulted at VA 0x200000 in context 1) */
 		if (f3_rd(hdr + 48) != 1) {	/* no zero-page blob flag: PD0 is not built yet */
 			memset(f3.cpu + F3_PD0, 0, 0x3000);
 			writel((((f3.dma + F3_PD0) >> 12) << 4) | 1, f3.cpu + F3_PC);
@@ -899,6 +902,16 @@ static int f3_load(void)
 		f3_put64(F3_PT0B + 8, (f3.dma + F3_PDSPG) | wfl);
 		f3.pds_va = 0x201000;
 		f3.payload = true;
+		if (f3_rd(hdr + F3_J2) == 0x4c50324aU) {	/* J2: map the USC kernel page and the output page inside the PT0B window */
+			u64 uva = f3_rd(hdr + F3_J2 + 0x10) | (u64)f3_rd(hdr + F3_J2 + 0x14) << 32;
+			u64 ova = f3_rd(hdr + F3_J2 + 0x18) | (u64)f3_rd(hdr + F3_J2 + 0x1c) << 32;
+
+			if (uva >= 0x202000 && uva < 0x400000 && !(uva & 0xfff) && ova >= 0x202000 && ova < 0x400000 && !(ova & 0xfff) && uva != ova) {
+				f3_put64(F3_PT0B + 8 * ((uva - 0x200000) >> 12), (f3.dma + F3_USCPG) | wfl);
+				f3_put64(F3_PT0B + 8 * ((ova - 0x200000) >> 12), (f3.dma + F3_OUTPG) | wfl);
+				f3.j2 = true;
+			}
+		}
 	}
 	if (f3_rd(hdr + 52) == 1)	/* X3 (request 28 run 81): the fault address read at 0x12c8 was 0xc000df80 (low word): the META-side address of heap offset 0xdf80 used as a GPU VA; alias the same heap PD at PC[3] (VA 0xc0000000..0xffffffff), so a GPU access at fwaddr works too */
 		writel(((pd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 3);
@@ -2029,6 +2042,24 @@ static int f3_j1(void)
 		return -EBUSY;
 	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
 		return fail(-EBUSY, "f3j1-not-state-1");
+	if (f3.j2) {	/* J2: kernel job; payload block at F3_J2 */
+		u32 ulen = f3_rd(hdr + F3_J2 + 0xc), ib = hdr + F3_J2;
+
+		slen = f3_rd(ib + 4);
+		plen = f3_rd(ib + 8);
+		if (slen > 0x100 || plen > 0x200 || ulen > 0x200 || !slen || !plen)
+			return fail(-EINVAL, "f3j2-payload-size");
+		memset(f3.cpu + F3_STREAM, 0, 0x1000);
+		memset(f3.cpu + F3_PDSPG, 0, 0x1000);
+		memset(f3.cpu + F3_USCPG, 0, 0x1000);
+		memset(f3.cpu + F3_OUTPG, 0, 0x1000);
+		memcpy(f3.cpu + F3_STREAM, f3.cpu + ib + 0x40, slen);
+		memcpy(f3.cpu + F3_PDSPG, f3.cpu + ib + 0x140, plen);
+		memcpy(f3.cpu + F3_USCPG, f3.cpu + ib + 0x340, ulen);
+		writel(f3_rd(ib + 0x20), f3.cpu + F3_OUTPG);
+		writel(f3_rd(ib + 0x20), f3.cpu + F3_OUTPG + 4);
+		wmb();
+	} else {
 	slen = f3_rd(hdr + F3_PAYLOAD + 4);
 	plen = f3_rd(hdr + F3_PAYLOAD + 8);
 	if (slen > 0x100 || plen > 0x300 || !slen || !plen)
@@ -2037,6 +2068,7 @@ static int f3_j1(void)
 	memset(f3.cpu + F3_PDSPG, 0, 0x1000);
 	memcpy(f3.cpu + F3_STREAM, f3.cpu + hdr + F3_PAYLOAD + 0x40, slen);
 	memcpy(f3.cpu + F3_PDSPG, f3.cpu + hdr + F3_PAYLOAD + 0x140, plen);
+	}
 	memset(ch, 0, 0x1000);
 	writel(fw + 0x100, ch + 0x000);
 	writel(fw + 0x200, ch + 0x004);
@@ -2070,9 +2102,16 @@ static int f3_j1(void)
 	writel(3, work + 0x0);
 	writel(slot, work + 0x8);
 	writel(fw + 0x980, work + 0xc);
+	if (f3.j2) {
+		writel(f3_rd(hdr + F3_J2 + 0x3c), work + 0x18);
+		w244 = f3_rd(hdr + F3_J2 + 0x38);
+		hdesc = (f3_rd(hdr + F3_J2 + 0x28) | (u64)f3_rd(hdr + F3_J2 + 0x2c) << 32) & 0xffffffffULL;
+		hdesc |= (f3_rd(hdr + F3_J2 + 0x30) | (u64)f3_rd(hdr + F3_J2 + 0x34) << 32) << 32;	/* code | data << 32 */
+	} else {
 	writel(f3_rd(hdr + F3_PAYLOAD + 0x10), work + 0x18);	/* cluster mask */
 	w244 = f3_rd(hdr + F3_PAYLOAD + 0xc);
 	hdesc = f3.pds_va | (f3.pds_va << 32);		/* PDS program field = code | data << 32: the HALT at 0x201000 for both */
+	}
 	f3_put64(F3_CHAN + 0x400 + 0x60, stream_va);		/* tail */
 	f3_put64(F3_CHAN + 0x400 + 0x68, hdesc);		/* PDS terminate program */
 	f3_put64(F3_CHAN + 0x400 + 0x70, stream_va);		/* CDM control stream base */
@@ -2106,6 +2145,37 @@ static int f3_j1(void)
 	wmb();
 	f3_dc_kick(0x12);
 	f3.cl_ms = 0;
+	return 0;
+}
+
+/* f3j2r (J2): flush the SLC (RGX 0x3818 <- 1, poll 0x3898), then read the output page back from RAM. m2 = out +0, +4, +8, +0xc, 0x3898, stamp +0x944, 0x130, 0x12b0. */
+static int f3_j2r(void)
+{
+	u32 i, v = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.j2)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3j2r-not-state-1");
+	writel(1, core_regs + 0x3818);
+	mb();
+	for (i = 0; i < 200; i++) {
+		v = readl(core_regs + 0x3898);
+		if ((v & 0xff) == 0xff)
+			break;
+		msleep(1);
+	}
+	msleep(5);
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = f3_rd(F3_OUTPG);
+	f3.m2[1] = f3_rd(F3_OUTPG + 4);
+	f3.m2[2] = f3_rd(F3_OUTPG + 8);
+	f3.m2[3] = f3_rd(F3_OUTPG + 12);
+	f3.m2[4] = v;
+	f3.m2[5] = f3_rd(F3_CHAN + 0x944);
+	f3.m2[6] = readl(core_regs + 0x130);
+	f3.m2[7] = readl(core_regs + 0x12b0);
+	f3.m2sel = 45;
 	return 0;
 }
 
@@ -2666,6 +2736,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_j0();
 	else if (sysfs_streq(buf, "f3j1"))
 		ret = f3_j1();
+	else if (sysfs_streq(buf, "f3j2r"))
+		ret = f3_j2r();
 	else if (sysfs_streq(buf, "f3j1p"))
 		ret = f3_j1p();
 	else if (sysfs_streq(buf, "f3j0p"))
@@ -2829,7 +2901,7 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
 		else if (f3.m2sel >= 30 && f3.m2sel <= 44)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : f3.m2sel == 41 ? "CL" : f3.m2sel == 42 ? "CT" : f3.m2sel == 43 ? "J0" : f3.m2sel == 44 ? "J1" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : f3.m2sel == 41 ? "CL" : f3.m2sel == 42 ? "CT" : f3.m2sel == 43 ? "J0" : f3.m2sel == 44 ? "J1" : f3.m2sel == 45 ? "J2" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 28 || f3.m2sel == 29)
 			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)
