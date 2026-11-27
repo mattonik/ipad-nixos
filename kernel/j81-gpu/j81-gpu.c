@@ -874,6 +874,8 @@ static int f3_load(void)
 		f3_put64(F3_PT0, (f3.dma + F3_ZP) | wfl);
 		writel((((f3.dma + F3_PD0) >> 12) << 4) | 1, f3.cpu + F3_PC);
 	}
+	if (f3_rd(hdr + 52) == 1)	/* X3 (request 28 run 81): the fault address read at 0x12c8 was 0xc000df80 (low word): the META-side address of heap offset 0xdf80 used as a GPU VA; alias the same heap PD at PC[3] (VA 0xc0000000..0xffffffff), so a GPU access at fwaddr works too */
+		writel(((pd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 3);
 	writel(((pd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * ((F3_GPU_VA >> 30) & 0x3ff));
 	wmb();
 	/* walk back: heap offsets 0, 0x22000 and the last page must resolve to dma + offset */
@@ -1854,6 +1856,22 @@ static int f3_x1(int which)
 	return 0;
 }
 
+/* f3x1c: the high words of the fault request registers (run 81: 0x12c8 = 0xc000df80, high word unread): m2 = 0x12b4, 0x12bc, 0x12c4, 0x12cc, 0x12d4, 0x1434, 0x143c, 0x1294. Read-only. */
+static int f3_x1c(void)
+{
+	static const u16 off[8] = { 0x12b4, 0x12bc, 0x12c4, 0x12cc, 0x12d4, 0x1434, 0x143c, 0x1294 };
+	int i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3x1c-not-state-1");
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = readl(core_regs + off[i]);
+	f3.m2sel = 40;
+	return 0;
+}
+
 /* f3n2 (request 22 P1): RGX 0xb08 / 0xb10 / 0xb20 before the kick, right after it, and 0xb08 / 0xb10 10 ms later. f3dcN = the doorbell with MTS_SCHEDULE <- 0 (P3, the firmware's own self-kick value). */
 static int f3_n2(void)
 {
@@ -2376,6 +2394,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_dcK(2);
 	else if (sysfs_streq(buf, "f3dcM"))
 		ret = f3_dcK(0x30);
+	else if (sysfs_streq(buf, "f3x1c"))
+		ret = f3_x1c();
 	else if (sysfs_streq(buf, "f3x1a"))
 		ret = f3_x1(0);
 	else if (sysfs_streq(buf, "f3x1b"))
@@ -2530,8 +2550,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 					   f3.meta[0], f3.meta[1], f3.meta[2], f3.meta[3], f3.meta[4], f3.meta[5]);
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
-		else if (f3.m2sel >= 30 && f3.m2sel <= 39)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 30 && f3.m2sel <= 40)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 28 || f3.m2sel == 29)
 			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)
