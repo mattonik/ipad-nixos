@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the J2c payload file (store kernel, request 34) for boot/j81_f3a_build.py's 16th argument.
 
-usage: j81_j2c_payload.py OUT_FILE [IMM=0xcafe0001] [ENTRY_OUT_VA=0x203000]   (ENTRY_OUT_VA = the address the kernel stores to; the readback page stays at 0x203000, so an unmapped value such as 0x700000000 makes the store fault visibly)
+usage: j81_j2c_payload.py OUT_FILE [IMM=0xcafe0001] [ENTRY_OUT_VA=0x203000] [VARIANT]   (VARIANT: shared = store-kernel record K1 |= 2 (usc_common_shared), common = its K0 usc_common = 1 (0x42106), both = both; ENTRY_OUT_VA = the address the kernel stores to; the readback page stays at 0x203000, so an unmapped value such as 0x700000000 makes the store fault visibly)
 
 Pipeline heap image (0x2c0 bytes at VA 0x3_00000000, offsets relative to the PDS exec base / USC code base):
   +0x040 A8 store kernel (0x82 bytes, request 34 t2: captured prologue/store/padding, derived moves)   +0x100 store PDS data {0x40,0x10,0x80000000,0}   +0x120 store PDS code (c2c00002 d3000000 f0024001 fc000002 d3000000)
@@ -57,6 +57,9 @@ def main():
     out = sys.argv[1]
     imm = int(sys.argv[2], 0) if len(sys.argv) > 2 else 0xCAFE0001
     entry_out = int(sys.argv[3], 0) if len(sys.argv) > 3 else OUT_VA
+    var = sys.argv[4] if len(sys.argv) > 4 else ""
+    k1s = 0x2 if var in ("shared", "both") else 0
+    k0s = 0x00042106 if var in ("common", "both") else 0x00002106
     img = bytearray(0x2C0)
     sk = store_kernel(imm)
     assert len(sk) == 0x82, len(sk)
@@ -72,7 +75,7 @@ def main():
     struct.pack_into("<IIII", img, 0x260, 0xC2C00002, 0xD3000000, 0xFC000002, 0xD3000000)
     struct.pack_into("<IIII", img, 0x2A0, 0xC2C00002, 0xD3000000, 0xF0000005, 0xD3000000)
     rec = lambda k0, k1, k2: [k0, k1, k2, 0, 0, 0, 0x40000000]
-    words = rec(0x00040008, 0x140 | 0x2, 0x180) + rec(0x00002106, 0x100, 0x120) + rec(0x00000004, 0x240 | 0xA, 0x260) + rec(0x00000007, 0x280 | 0x4, 0x2A0) + [0x80000000]
+    words = rec(0x00040008, 0x140 | 0x2, 0x180) + rec(k0s, 0x100 | k1s, 0x120) + rec(0x00000004, 0x240 | 0xA, 0x260) + rec(0x00000007, 0x280 | 0x4, 0x2A0) + [0x80000000]
     stream = b"".join(struct.pack("<I", w) for w in words)
     assert len(stream) <= 0x80
     lines = [f"stream_hex {stream.hex()}", "pds_hex 000000d3", f"usc_hex {bytes(img).hex()}", f"usc_va {HEAP_VA:#x}", f"out_va {OUT_VA:#x}",
