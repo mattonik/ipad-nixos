@@ -740,6 +740,9 @@ static int step_at(void)
 #define F3_PT2		0x10b000u
 #define F3_PT3		0x10c000u	/* E4: hardware objects at GPU VA 0x8_00000000 (PC index 32, PD3 -> PT3) */
 #define F3_PD3		0x10d000u
+#define F3_CHAN		0x130000u	/* J0 (request 30): one compute channel page in the firmware heap (fwaddr 0xc0130000), 16 pages 0x130000..0x13ffff mapped with the heap flags when the blob header word +56 is 1 */
+#define F3_CL_CTL	0x46000u
+#define F3_CL_BUF	0x47000u
 #define F3_PD0		0x120000u	/* X2: zero page at GPU VA 0 (PC index 0, PD0 -> PT0 -> ZP) */
 #define F3_PT0		0x121000u
 #define F3_ZP		0x122000u
@@ -764,7 +767,8 @@ static struct {
 	u32 chg, chg_off[3], chg_val[3], sum2, meta[6];
 	bool late, win, objs, mc1v;
 	u32 mc1;
-	u32 dc_prod, dc_ms;
+	u32 dc_prod, dc_ms, cl_prod, cl_ms;
+	bool job;
 	u32 m2[8], m2sel, m2match;
 	u32 n1[8], n2[8], b08_ms, b08_zero, s1_ms, s1_ready;
 	bool s1_issued, dc_nokick;
@@ -845,6 +849,11 @@ static int f3_load(void)
 	memset(f3.cpu + F3_PC, 0, 0x6000);
 	for (i = 0; i < used / 0x1000; i++)
 		f3_put64(F3_PT + 8 * i, (f3.dma + (u64)i * 0x1000) | hfl);
+	if (f3_rd(hdr + 56) == 1) {	/* J0: map the compute channel page region */
+		for (i = 0x130; i < 0x140; i++)
+			f3_put64(F3_PT + 8 * i, (f3.dma + (u64)i * 0x1000) | hfl);
+		f3.job = true;
+	}
 	f3_put64(F3_PD, pt | 1);
 	if (f3_rd(hdr + 32) == 1) {	/* C2 (request 14 t2): Fender 5 pages, AIC timer, AIC SW-int in partition 9; valid-only PT entries */
 		u64 pt2 = f3.dma + F3_PT2;
@@ -1914,6 +1923,78 @@ static int f3_ctl(void)
 	return 0;
 }
 
+/* f3j0 (request 30 J0): CL-lane plumbing without a job. Initialises one compute channel page (A9/Orchard layout, request 30 t2) at heap offset 0x130000 (fwaddr 0xc0130000), queues the CL entry
+ * {2, channel fwaddr, end = 0, 0, 0} (producer + 1, channel +0x140 = 0 so no new record), then Fender +0x14 <- 7 and MTS_SCHEDULE 0xb00 <- 0x12 (counted DM2). Nothing is executed (end 0).
+ * f3j0p polls the CL consumer 250 ms per call and drains the event ring: m2 = CL consumer, producer, ch +0x100, ch +0x140, ch +0x940, ch +0x944, EVENT_STATUS 0x130, 0x12c0. Needs blob header word +56 = 1. */
+static int f3_j0(void)
+{
+	u32 fw = 0xc0000000u | F3_CHAN, o, prod, cons;
+	int i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.job || !f3.wr)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3j0-not-state-1");
+	memset(f3.cpu + F3_CHAN, 0, 0x1000);
+	writel(fw + 0x100, f3.cpu + F3_CHAN + 0x000);
+	writel(fw + 0x200, f3.cpu + F3_CHAN + 0x004);
+	writel(fw + 0x900, f3.cpu + F3_CHAN + 0x008);
+	writel(4, f3.cpu + F3_CHAN + 0x00c);
+	writel(0xffffffffu, f3.cpu + F3_CHAN + 0x018);
+	writel(16, f3.cpu + F3_CHAN + 0x150);
+	writel(fw + 0x900, f3.cpu + F3_CHAN + 0x904);
+	f3_put64(F3_CHAN + 0x980 + 0x30, 1);
+	f3_put64(F3_CHAN + 0x980 + 0x48, ~0ULL);
+	writel(0xffffffffu, f3.cpu + F3_CHAN + 0x980 + 0x50);
+	for (o = 0x70; o <= 0x260; o += 0x10)
+		writel(0xf, f3.cpu + F3_CHAN + 0x980 + o + 8);
+	cons = f3_rd(F3_CL_CTL);
+	prod = f3_rd(F3_CL_CTL + 0x10);
+	if (cons == ((prod + 1) & 0xff))
+		return fail(-EBUSY, "f3j0-ring-full");
+	{
+		u32 e[5] = { 2, fw, 0, 0, 0 };
+
+		for (i = 0; i < 5; i++)
+			writel(e[i], f3.cpu + F3_CL_BUF + prod * 20 + 4 * i);
+	}
+	wmb();
+	f3.cl_prod = (prod + 1) & 0xff;
+	writel(f3.cl_prod, f3.cpu + F3_CL_CTL + 0x10);
+	wmb();
+	f3_dc_kick(0x12);
+	f3.cl_ms = 0;
+	return 0;
+}
+
+static int f3_j0p(void)
+{
+	u32 i, c = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.job)
+		return -EBUSY;
+	for (i = 0; i < 250; i++) {
+		c = f3_rd(F3_CL_CTL);
+		if (c == f3.cl_prod)
+			break;
+		msleep(1);
+	}
+	f3.cl_ms += i;
+	f3.wr = f3_rd(f3.ev_ctl + 0x10);
+	writel(f3.wr & 0xff, f3.cpu + f3.ev_ctl);
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = c;
+	f3.m2[1] = f3.cl_prod;
+	f3.m2[2] = f3_rd(F3_CHAN + 0x100);
+	f3.m2[3] = f3_rd(F3_CHAN + 0x140);
+	f3.m2[4] = f3_rd(F3_CHAN + 0x940);
+	f3.m2[5] = f3_rd(F3_CHAN + 0x944);
+	f3.m2[6] = readl(core_regs + 0x130);
+	f3.m2[7] = readl(core_regs + 0x12c0);
+	f3.m2sel = 43;
+	return 0;
+}
+
 /* f3n2 (request 22 P1): RGX 0xb08 / 0xb10 / 0xb20 before the kick, right after it, and 0xb08 / 0xb10 10 ms later. f3dcN = the doorbell with MTS_SCHEDULE <- 0 (P3, the firmware's own self-kick value). */
 static int f3_n2(void)
 {
@@ -2438,6 +2519,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_dcK(0x30);
 	else if (sysfs_streq(buf, "f3x1c"))
 		ret = f3_x1c();
+	else if (sysfs_streq(buf, "f3j0"))
+		ret = f3_j0();
+	else if (sysfs_streq(buf, "f3j0p"))
+		ret = f3_j0p();
 	else if (sysfs_streq(buf, "f3ctl"))
 		ret = f3_ctl();
 	else if (sysfs_streq(buf, "f3clr"))
@@ -2596,8 +2681,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 					   f3.meta[0], f3.meta[1], f3.meta[2], f3.meta[3], f3.meta[4], f3.meta[5]);
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
-		else if (f3.m2sel >= 30 && f3.m2sel <= 42)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : f3.m2sel == 41 ? "CL" : f3.m2sel == 42 ? "CT" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 30 && f3.m2sel <= 43)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : f3.m2sel == 41 ? "CL" : f3.m2sel == 42 ? "CT" : f3.m2sel == 43 ? "J0" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 28 || f3.m2sel == 29)
 			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)
