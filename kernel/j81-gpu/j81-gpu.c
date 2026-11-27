@@ -764,7 +764,7 @@ static struct {
 	u32 dc_prod, dc_ms;
 	u32 m2[8], m2sel, m2match;
 	u32 n1[8], n2[8], b08_ms, b08_zero, s1_ms, s1_ready;
-	bool s1_issued;
+	bool s1_issued, dc_nokick;
 	u32 cur, chg4[8], chgsel;
 	u32 hpc[6], hcnt[6], hn;
 } f3;
@@ -1627,7 +1627,8 @@ static int f3_dc_submit(u32 type, u32 arg)
 	f3.dc_prod = (prod + 1) & 0xff;
 	writel(f3.dc_prod, f3.cpu + F3_DC_CTL + 0x10);
 	wmb();
-	f3_dc_kick(0x10);
+	if (!f3.dc_nokick)
+		f3_dc_kick(0x10);
 	return 0;
 }
 
@@ -1639,6 +1640,18 @@ static int f3_dc_empty(void)
 	writel(0, f3.cpu + 0x24000 + 0x1020);
 	wmb();
 	return f3_dc_submit(8, 0);
+}
+
+/* f3dcQ (request 27 W1): queue the empty type-8 entry WITHOUT any doorbell (Fender +0x14 and MTS stay untouched), so a later non-counted kick (f3dcN = 0, f3dcN1 = 1, f3dcN2 = 2: the firmware's own self-kick values) meets a
+ * clean MTS. Pair it with f3s1b (one pending slave-port request as the wake detector). */
+static int f3_dcQ(void)
+{
+	int ret;
+
+	f3.dc_nokick = true;
+	ret = f3_dc_empty();
+	f3.dc_nokick = false;
+	return ret;
 }
 
 /* f3dcS (C2): load slot 1: MMU_ROOT[1] = our page catalogue, TAG_HOST[1] = 0x00400000, then type 3 (DeviceSetGARTPhysical) with arg 1; the firmware copies the tag into TAG_SEEN[1]. */
@@ -2329,6 +2342,12 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_dcK(0x10);
 	else if (sysfs_streq(buf, "f3dcN"))
 		ret = f3_dcK(0);
+	else if (sysfs_streq(buf, "f3dcQ"))
+		ret = f3_dcQ();
+	else if (sysfs_streq(buf, "f3dcN1"))
+		ret = f3_dcK(1);
+	else if (sysfs_streq(buf, "f3dcN2"))
+		ret = f3_dcK(2);
 	else if (sysfs_streq(buf, "f3dcM"))
 		ret = f3_dcK(0x30);
 	else if (sysfs_streq(buf, "f3c1"))
