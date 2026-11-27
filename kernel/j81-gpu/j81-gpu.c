@@ -741,6 +741,11 @@ static int step_at(void)
 #define F3_PT3		0x10c000u	/* E4: hardware objects at GPU VA 0x8_00000000 (PC index 32, PD3 -> PT3) */
 #define F3_PD3		0x10d000u
 #define F3_CHAN		0x130000u	/* J0 (request 30): one compute channel page in the firmware heap (fwaddr 0xc0130000), 16 pages 0x130000..0x13ffff mapped with the heap flags when the blob header word +56 is 1 */
+#define F3_PDPD		0x123000u	/* J1: PD / PT pages that map the PDS program page at its GPU VA (blob payload pds_va) */
+#define F3_PDPT		0x124000u
+#define F3_STREAM	0x134000u	/* J1: CDM control stream page (GPU VA 0xe1c0000000 + offset) */
+#define F3_PDSPG	0x135000u	/* J1: PDS program page (also mapped at the payload's pds_va) */
+#define F3_PAYLOAD	0x400u		/* payload block in the blob header page: +0 magic 'J1PL', +4 stream_len, +8 pds_len, +0xc W+0x244 word, +0x10 cluster mask, +0x14 pds_va u64, +0x20 .. +0x3f spare, +0x40 stream bytes (0x100), +0x140 PDS bytes (0x300) */
 #define F3_CL_CTL	0x46000u
 #define F3_CL_BUF	0x47000u
 #define F3_PD0		0x120000u	/* X2: zero page at GPU VA 0 (PC index 0, PD0 -> PT0 -> ZP) */
@@ -768,7 +773,8 @@ static struct {
 	bool late, win, objs, mc1v;
 	u32 mc1;
 	u32 dc_prod, dc_ms, cl_prod, cl_ms;
-	bool job;
+	bool job, payload;
+	u64 pds_va;
 	u32 m2[8], m2sel, m2match;
 	u32 n1[8], n2[8], b08_ms, b08_zero, s1_ms, s1_ready;
 	bool s1_issued, dc_nokick;
@@ -853,6 +859,17 @@ static int f3_load(void)
 		for (i = 0x130; i < 0x140; i++)
 			f3_put64(F3_PT + 8 * i, (f3.dma + (u64)i * 0x1000) | hfl);
 		f3.job = true;
+		if (f3_rd(hdr + F3_PAYLOAD) == 0x4c50314aU) {	/* 'J1PL': map the PDS page at the payload's GPU VA (PC -> PD -> PT -> page) */
+			u64 va = ((u64)f3_rd(hdr + F3_PAYLOAD + 0x18) << 32) | f3_rd(hdr + F3_PAYLOAD + 0x14);
+			u64 pdpd = f3.dma + F3_PDPD, pdpt = f3.dma + F3_PDPT;
+
+			memset(f3.cpu + F3_PDPD, 0, 0x2000);
+			f3_put64(F3_PDPD + 8 * ((va >> 21) & 0x1ff), pdpt | 1);
+			f3_put64(F3_PDPT + 8 * ((va >> 12) & 0x1ff), (f3.dma + F3_PDSPG) | wfl);
+			writel(((pdpd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * ((va >> 30) & 0x3ff));
+			f3.pds_va = va;
+			f3.payload = true;
+		}
 	}
 	f3_put64(F3_PD, pt | 1);
 	if (f3_rd(hdr + 32) == 1) {	/* C2 (request 14 t2): Fender 5 pages, AIC timer, AIC SW-int in partition 9; valid-only PT entries */
@@ -1995,6 +2012,123 @@ static int f3_j0p(void)
 	return 0;
 }
 
+/* f3j1 (request 31/32 J1, the empty compute job): builds the A9/J81 channel page (request 30 t2), the 0x290-byte record (request 31 t1), the 39-word microsequence (t2) and ring[0], copies the payload (CDM control stream, PDS
+ * fence-terminate program) from the blob header into its pages, then queues the CL entry {2, channel fwaddr, end = 1}, channel +0x140 = 1 before the producer, Fender +0x14 <- 7, 0xb00 <- 0x12. seq = 1, slot = 1.
+ * Needs blob header word +56 = 1 and a 'J1PL' payload. f3j1p polls: m2 = CL consumer, producer, stamp +0x940, +0x944, watermark +0x100, +0x140, EVENT_STATUS 0x130, BANK0 0x12b0. */
+static int f3_j1(void)
+{
+	u32 fw = 0xc0000000u | F3_CHAN, w = fw + 0x400, g = 0xc002a000u + 0x720, slot = 1, seq = 1;
+	u32 slen, plen, i, prod, cons, e[5], hdr = 0x100000;
+	u64 stream_va = 0xe1c0000000ULL + F3_STREAM;
+	u8 *ch = f3.cpu + F3_CHAN, *work = ch + 0x400;
+	u32 useq[39];
+	int n = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.job || !f3.payload || !f3.wr)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3j1-not-state-1");
+	slen = f3_rd(hdr + F3_PAYLOAD + 4);
+	plen = f3_rd(hdr + F3_PAYLOAD + 8);
+	if (slen > 0x100 || plen > 0x300 || !slen || !plen)
+		return fail(-EINVAL, "f3j1-payload-size");
+	memset(f3.cpu + F3_STREAM, 0, 0x1000);
+	memset(f3.cpu + F3_PDSPG, 0, 0x1000);
+	memcpy(f3.cpu + F3_STREAM, f3.cpu + hdr + F3_PAYLOAD + 0x40, slen);
+	memcpy(f3.cpu + F3_PDSPG, f3.cpu + hdr + F3_PAYLOAD + 0x140, plen);
+	memset(ch, 0, 0x1000);
+	writel(fw + 0x100, ch + 0x000);
+	writel(fw + 0x200, ch + 0x004);
+	writel(fw + 0x900, ch + 0x008);
+	writel(4, ch + 0x00c);
+	writel(0xffffffffu, ch + 0x018);
+	writel(16, ch + 0x150);
+	writel(fw + 0x900, ch + 0x904);
+	f3_put64(F3_CHAN + 0x980 + 0x30, 1);
+	f3_put64(F3_CHAN + 0x980 + 0x48, ~0ULL);
+	writel(0xffffffffu, ch + 0x980 + 0x50);
+	for (i = 0x70; i <= 0x260; i += 0x10)
+		writel(0xf, ch + 0x980 + i + 8);
+	/* microsequence (39 words, request 31 t2) */
+	{
+		const u32 u[39] = {
+			0x32, w + 0x10, w + 0x60, g, fw, slot, 0, 0, 0, w + 0x1e8, 0, 0, seq,
+			0x80000018, w + 0x278, w + 0x280, w + 0x280, seq,
+			0x101, 0x004a000a, 1, 1,
+			0x18, w + 0x278, w + 0x280, w + 0x284, seq,
+			0x33, g, fw, slot, w + 0x1e8, 0, 0, seq, fw + 0x944, seq, (u32)-0x6c,
+			0x40000017,
+		};
+
+		for (n = 0; n < 39; n++)
+			useq[n] = u[n];
+	}
+	for (i = 0; i < 39; i++)
+		writel(useq[i], ch + 0x800 + 4 * i);
+	/* record W (0x290 bytes, request 31 t1) */
+	writel(3, work + 0x0);
+	writel(slot, work + 0x8);
+	writel(fw + 0x980, work + 0xc);
+	writel(f3_rd(hdr + F3_PAYLOAD + 0x10), work + 0x18);	/* cluster mask */
+	f3_put64(F3_CHAN + 0x400 + 0x68, f3.pds_va);		/* PDS terminate program */
+	f3_put64(F3_CHAN + 0x400 + 0x70, stream_va);		/* CDM control stream base */
+	writel(fw + 0x800, work + 0x1e0);
+	writel(39 * 4, work + 0x1e4);
+	f3_put64(F3_CHAN + 0x400 + 0x214, f3.pds_va);		/* terminate (empty job: the same fence-terminate program) */
+	f3_put64(F3_CHAN + 0x400 + 0x23c, f3.pds_va);
+	writel(f3_rd(hdr + F3_PAYLOAD + 0xc), work + 0x244);	/* the terminate descriptor word: from the payload (A9 0x00a00004 or A8 0x00900004) */
+	writel(fw + 0x940, work + 0x258);
+	writel(fw + 0x944, work + 0x25c);
+	writel(seq, work + 0x260);
+	writel(seq, work + 0x270);
+	writel(w, ch + 0x200 + ((seq - 1) % 16) * 4);		/* ring[0] = the record's fwaddr */
+	writel(1, ch + 0x140);				/* host watermark = end */
+	wmb();
+	cons = f3_rd(F3_CL_CTL);
+	prod = f3_rd(F3_CL_CTL + 0x10);
+	if (cons == ((prod + 1) & 0xff))
+		return fail(-EBUSY, "f3j1-ring-full");
+	e[0] = 2; e[1] = fw; e[2] = 1; e[3] = 0; e[4] = 0;
+	for (i = 0; i < 5; i++)
+		writel(e[i], f3.cpu + F3_CL_BUF + prod * 20 + 4 * i);
+	wmb();
+	f3.cl_prod = (prod + 1) & 0xff;
+	writel(f3.cl_prod, f3.cpu + F3_CL_CTL + 0x10);
+	wmb();
+	f3_dc_kick(0x12);
+	f3.cl_ms = 0;
+	return 0;
+}
+
+static int f3_j1p(void)
+{
+	u32 i, c = 0, st1 = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.job)
+		return -EBUSY;
+	for (i = 0; i < 250; i++) {
+		c = f3_rd(F3_CL_CTL);
+		st1 = f3_rd(F3_CHAN + 0x944);
+		if (c == f3.cl_prod && st1)
+			break;
+		msleep(1);
+	}
+	f3.cl_ms += i;
+	f3.wr = f3_rd(f3.ev_ctl + 0x10);
+	writel(f3.wr & 0xff, f3.cpu + f3.ev_ctl);
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = c;
+	f3.m2[1] = f3.cl_prod;
+	f3.m2[2] = f3_rd(F3_CHAN + 0x940);
+	f3.m2[3] = st1;
+	f3.m2[4] = f3_rd(F3_CHAN + 0x100);
+	f3.m2[5] = f3_rd(F3_CHAN + 0x140);
+	f3.m2[6] = readl(core_regs + 0x130);
+	f3.m2[7] = readl(core_regs + 0x12b0);
+	f3.m2sel = 44;
+	return 0;
+}
+
 /* f3n2 (request 22 P1): RGX 0xb08 / 0xb10 / 0xb20 before the kick, right after it, and 0xb08 / 0xb10 10 ms later. f3dcN = the doorbell with MTS_SCHEDULE <- 0 (P3, the firmware's own self-kick value). */
 static int f3_n2(void)
 {
@@ -2521,6 +2655,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_x1c();
 	else if (sysfs_streq(buf, "f3j0"))
 		ret = f3_j0();
+	else if (sysfs_streq(buf, "f3j1"))
+		ret = f3_j1();
+	else if (sysfs_streq(buf, "f3j1p"))
+		ret = f3_j1p();
 	else if (sysfs_streq(buf, "f3j0p"))
 		ret = f3_j0p();
 	else if (sysfs_streq(buf, "f3ctl"))
@@ -2681,8 +2819,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 					   f3.meta[0], f3.meta[1], f3.meta[2], f3.meta[3], f3.meta[4], f3.meta[5]);
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
-		else if (f3.m2sel >= 30 && f3.m2sel <= 43)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : f3.m2sel == 41 ? "CL" : f3.m2sel == 42 ? "CT" : f3.m2sel == 43 ? "J0" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 30 && f3.m2sel <= 44)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : f3.m2sel == 41 ? "CL" : f3.m2sel == 42 ? "CT" : f3.m2sel == 43 ? "J0" : f3.m2sel == 44 ? "J1" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 28 || f3.m2sel == 29)
 			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)
