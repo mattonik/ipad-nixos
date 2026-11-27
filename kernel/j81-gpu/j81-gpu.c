@@ -858,18 +858,6 @@ static int f3_load(void)
 		for (i = 0x130; i < 0x140; i++)
 			f3_put64(F3_PT + 8 * i, (f3.dma + (u64)i * 0x1000) | hfl);
 		f3.job = true;
-		if (f3_rd(hdr + F3_PAYLOAD) == 0x4c50314aU) {	/* 'J1PL' (request 32): mirror Orchard's slot layout: the CDM control stream at GPU VA 0x200000 and the PDS HALT at 0x201000 (two pages, PD0[1] -> PT0b) */
-			if (f3_rd(hdr + 48) != 1) {	/* no zero-page blob flag: PD0 is not built yet */
-				memset(f3.cpu + F3_PD0, 0, 0x3000);
-				writel((((f3.dma + F3_PD0) >> 12) << 4) | 1, f3.cpu + F3_PC);
-			}
-			memset(f3.cpu + F3_PT0B, 0, 0x1000);
-			f3_put64(F3_PD0 + 8, (f3.dma + F3_PT0B) | 1);
-			f3_put64(F3_PT0B, (f3.dma + F3_STREAM) | wfl);
-			f3_put64(F3_PT0B + 8, (f3.dma + F3_PDSPG) | wfl);
-			f3.pds_va = 0x201000;
-			f3.payload = true;
-		}
 	}
 	f3_put64(F3_PD, pt | 1);
 	if (f3_rd(hdr + 32) == 1) {	/* C2 (request 14 t2): Fender 5 pages, AIC timer, AIC SW-int in partition 9; valid-only PT entries */
@@ -899,6 +887,18 @@ static int f3_load(void)
 		f3_put64(F3_PD0, (f3.dma + F3_PT0) | 1);
 		f3_put64(F3_PT0, (f3.dma + F3_ZP) | wfl);
 		writel((((f3.dma + F3_PD0) >> 12) << 4) | 1, f3.cpu + F3_PC);
+	}
+	if (f3_rd(hdr + 56) == 1 && f3_rd(hdr + F3_PAYLOAD) == 0x4c50314aU) {	/* applied AFTER the zero-page block: that block clears PD0 (run 90: the PD0[1] entry was wiped and the CDM faulted at VA 0x200000 in context 1) */
+		if (f3_rd(hdr + 48) != 1) {	/* no zero-page blob flag: PD0 is not built yet */
+			memset(f3.cpu + F3_PD0, 0, 0x3000);
+			writel((((f3.dma + F3_PD0) >> 12) << 4) | 1, f3.cpu + F3_PC);
+		}
+		memset(f3.cpu + F3_PT0B, 0, 0x1000);
+		f3_put64(F3_PD0 + 8, (f3.dma + F3_PT0B) | 1);
+		f3_put64(F3_PT0B, (f3.dma + F3_STREAM) | wfl);
+		f3_put64(F3_PT0B + 8, (f3.dma + F3_PDSPG) | wfl);
+		f3.pds_va = 0x201000;
+		f3.payload = true;
 	}
 	if (f3_rd(hdr + 52) == 1)	/* X3 (request 28 run 81): the fault address read at 0x12c8 was 0xc000df80 (low word): the META-side address of heap offset 0xdf80 used as a GPU VA; alias the same heap PD at PC[3] (VA 0xc0000000..0xffffffff), so a GPU access at fwaddr works too */
 		writel(((pd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 3);
