@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the J2c payload file (store kernel, request 34) for boot/j81_f3a_build.py's 16th argument.
 
-usage: j81_j2c_payload.py OUT_FILE [IMM=0xcafe0001]
+usage: j81_j2c_payload.py OUT_FILE [IMM=0xcafe0001] [ENTRY_OUT_VA=0x203000]   (ENTRY_OUT_VA = the address the kernel stores to; the readback page stays at 0x203000, so an unmapped value such as 0x700000000 makes the store fault visibly)
 
 Pipeline heap image (0x2c0 bytes at VA 0x3_00000000, offsets relative to the PDS exec base / USC code base):
   +0x040 A8 store kernel (0x82 bytes, request 34 t2: captured prologue/store/padding, derived moves)   +0x100 store PDS data {0x40,0x10,0x80000000,0}   +0x120 store PDS code (c2c00002 d3000000 f0024001 fc000002 d3000000)
@@ -56,6 +56,7 @@ def empty_kernel():
 def main():
     out = sys.argv[1]
     imm = int(sys.argv[2], 0) if len(sys.argv) > 2 else 0xCAFE0001
+    entry_out = int(sys.argv[3], 0) if len(sys.argv) > 3 else OUT_VA
     img = bytearray(0x2C0)
     sk = store_kernel(imm)
     assert len(sk) == 0x82, len(sk)
@@ -65,7 +66,7 @@ def main():
     entry = HEAP_VA + 0x1A0
     struct.pack_into("<QQII", img, 0x140, entry, entry + 8, 0x10000002, 0x90004001)
     struct.pack_into("<III", img, 0x180, 0xF0040000, 0xF4060100, 0xD3000000)
-    struct.pack_into("<QI", img, 0x1A0, OUT_VA, 0x00010001)
+    struct.pack_into("<QI", img, 0x1A0, entry_out, 0x00010001)
     img[0x1C0:0x1C0 + 66] = empty_kernel()
     struct.pack_into("<IIII", img, 0x240, 0x1C0, 0x10, 0, 0)
     struct.pack_into("<IIII", img, 0x260, 0xC2C00002, 0xD3000000, 0xFC000002, 0xD3000000)
