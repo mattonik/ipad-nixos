@@ -2190,6 +2190,24 @@ static int f3_j2r(void)
 	return 0;
 }
 
+/* f3j2z (J2c diagnostics, read only): zero page words 0..3 (a store through a zero address pair lands there), the argument entry in the pipeline heap page (+0x1a0, +0x1a4, +0x1a8), the stream page word 0. m2 = zp0, zp1, zp2, zp3, entry lo, entry hi, entry word 2, stream0. */
+static int f3_j2z(void)
+{
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.j2)
+		return -EBUSY;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = f3_rd(F3_ZP);
+	f3.m2[1] = f3_rd(F3_ZP + 4);
+	f3.m2[2] = f3_rd(F3_ZP + 8);
+	f3.m2[3] = f3_rd(F3_ZP + 12);
+	f3.m2[4] = f3_rd(F3_USCPG + 0x1a0);
+	f3.m2[5] = f3_rd(F3_USCPG + 0x1a4);
+	f3.m2[6] = f3_rd(F3_USCPG + 0x1a8);
+	f3.m2[7] = f3_rd(F3_STREAM);
+	f3.m2sel = 46;
+	return 0;
+}
+
 static int f3_j1p(void)
 {
 	u32 i, c = 0, st1 = 0;
@@ -2747,6 +2765,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_j0();
 	else if (sysfs_streq(buf, "f3j1"))
 		ret = f3_j1();
+	else if (sysfs_streq(buf, "f3j2z"))
+		ret = f3_j2z();
 	else if (sysfs_streq(buf, "f3j2r"))
 		ret = f3_j2r();
 	else if (sysfs_streq(buf, "f3j1p"))
@@ -2912,7 +2932,7 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
 		else if (f3.m2sel >= 30 && f3.m2sel <= 44)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : f3.m2sel == 41 ? "CL" : f3.m2sel == 42 ? "CT" : f3.m2sel == 43 ? "J0" : f3.m2sel == 44 ? "J1" : f3.m2sel == 45 ? "J2" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : f3.m2sel == 31 ? "BC" : f3.m2sel == 33 ? "B8" : f3.m2sel == 34 ? "S1" : f3.m2sel == 35 ? "SB" : f3.m2sel == 36 ? "S2" : f3.m2sel == 37 ? "C1" : f3.m2sel == 38 ? "XA" : f3.m2sel == 39 ? "XB" : f3.m2sel == 40 ? "XC" : f3.m2sel == 41 ? "CL" : f3.m2sel == 42 ? "CT" : f3.m2sel == 43 ? "J0" : f3.m2sel == 44 ? "J1" : f3.m2sel == 45 ? "J2" : f3.m2sel == 46 ? "JZ" : "N2", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 28 || f3.m2sel == 29)
 			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)
