@@ -763,6 +763,7 @@ static struct {
 	u32 mc1;
 	u32 dc_prod, dc_ms;
 	u32 m2[8], m2sel, m2match;
+	u32 n1[8];
 	u32 cur, chg4[8], chgsel;
 	u32 hpc[6], hcnt[6], hn;
 } f3;
@@ -1576,6 +1577,26 @@ static int f3_slc(void)
 
 /* Device-control ring (request 19): 20-byte entries {type, arg, 0, 0, 0}; consumer at ctl +0 (firmware), producer at ctl +0x10 (host); order: entry, wmb, producer, wmb, Fender +0x14 <- 7,
  * RGX 0xb00 <- 0x10 (MTS_SCHEDULE DM0). Needs the alive record to have been seen (f3poll). Completion = the firmware moves the consumer. */
+/* Apple's doorbell with reads around it (request 21 N1): n1 = Fender +0x8 (KICK_STATUS) before the +0x14 ack, after it, after the MTS write; RGX 0xba8, 0xba0, 0xb98 right after the MTS write;
+ * 0xba8 and GPC state 10 ms later. All plain reads. */
+static void f3_dc_kick(void)
+{
+	f3.n1[0] = readl(gpc_regs + 0x8);
+	writel(7, gpc_regs + 0x14);
+	mb();
+	f3.n1[1] = readl(gpc_regs + 0x8);
+	writel(0x10, core_regs + 0xb00);
+	mb();
+	f3.n1[2] = readl(gpc_regs + 0x8);
+	f3.n1[3] = readl(core_regs + 0xba8);
+	f3.n1[4] = readl(core_regs + 0xba0);
+	f3.n1[5] = readl(core_regs + 0xb98);
+	mdelay(10);
+	f3.n1[6] = readl(core_regs + 0xba8);
+	f3.n1[7] = readl(gpc_regs + GPC_STATE);
+	f3.dc_ms = 0;
+}
+
 static int f3_dc_submit(u32 type, u32 arg)
 {
 	u32 cons, prod, e[5] = { type, arg, 0, 0, 0 }, i;
@@ -1594,11 +1615,7 @@ static int f3_dc_submit(u32 type, u32 arg)
 	f3.dc_prod = (prod + 1) & 0xff;
 	writel(f3.dc_prod, f3.cpu + F3_DC_CTL + 0x10);
 	wmb();
-	writel(7, gpc_regs + 0x14);
-	mb();
-	writel(0x10, core_regs + 0xb00);
-	mb();
-	f3.dc_ms = 0;
+	f3_dc_kick();
 	return 0;
 }
 
@@ -1621,6 +1638,44 @@ static int f3_dc_slot(void)
 	writel(0x00400000, f3.cpu + F3_TAG_HOST + 4);
 	wmb();
 	return f3_dc_submit(3, 1);
+}
+
+/* f3dcK: the doorbell again without a new entry (N2 repeats the kick after writing 0xbc8). f3n1: the n1 readings of the last doorbell. f3bc8 (N2, HOST WRITE): RGX 0xbc8 <- 1 (DM0 only), read back,
+ * with 0xba8 and 0xbb0; m2 = 0xbc8 before, after write, after 10 ms, 0xba8, 0xbb0. Apple's host never writes 0xbc8 (request 21). */
+static int f3_dcK(void)
+{
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.wr)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3dcK-not-state-1");
+	f3_dc_kick();
+	return 0;
+}
+
+static int f3_n1(void)
+{
+	memcpy(f3.m2, f3.n1, sizeof(f3.m2));
+	f3.m2sel = 30;
+	return 0;
+}
+
+static int f3_bc8(void)
+{
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "f3bc8-not-state-1");
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = readl(core_regs + 0xbc8);
+	writel(1, core_regs + 0xbc8);
+	mb();
+	f3.m2[1] = readl(core_regs + 0xbc8);
+	mdelay(10);
+	f3.m2[2] = readl(core_regs + 0xbc8);
+	f3.m2[3] = readl(core_regs + 0xba8);
+	f3.m2[4] = readl(core_regs + 0xbb0);
+	f3.m2sel = 31;
+	return 0;
 }
 
 /* f3mtsA / f3mtsB (request 20 M1): plain RGX reads of the MTS state, state 1 only. A: 0xb30 0xb38 (BG DM assoc thread 0/1), 0xb40 0xb48 (INT DM assoc), 0xb50 (wrapper cfg), 0xb98 0xba0 (INT/BG ctx),
@@ -2106,6 +2161,12 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_dc_slot();
 	else if (sysfs_streq(buf, "f3dcp"))
 		ret = f3_dc_poll();
+	else if (sysfs_streq(buf, "f3dcK"))
+		ret = f3_dcK();
+	else if (sysfs_streq(buf, "f3n1"))
+		ret = f3_n1();
+	else if (sysfs_streq(buf, "f3bc8"))
+		ret = f3_bc8();
 	else if (sysfs_streq(buf, "f3mtsA"))
 		ret = f3_mts(0);
 	else if (sysfs_streq(buf, "f3mtsB"))
@@ -2238,6 +2299,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 					   f3.meta[0], f3.meta[1], f3.meta[2], f3.meta[3], f3.meta[4], f3.meta[5]);
 		if (f3.m2sel == 10)
 			n += sysfs_emit_at(buf, n, " mH%u=%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u,%08x*%u", f3.hn, f3.hpc[0], f3.hcnt[0], f3.hpc[1], f3.hcnt[1], f3.hpc[2], f3.hcnt[2], f3.hpc[3], f3.hcnt[3], f3.hpc[4], f3.hcnt[4], f3.hpc[5], f3.hcnt[5]);
+		else if (f3.m2sel == 30 || f3.m2sel == 31)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 30 ? "N1" : "BC", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 28 || f3.m2sel == 29)
 			n += sysfs_emit_at(buf, n, " mM%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 28 ? 'A' : 'B', f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel == 27)
