@@ -46,7 +46,7 @@ def main() -> int:
     ldr, out = Path(sys.argv[1]), Path(sys.argv[2])
     cfg2f0 = int(sys.argv[3], 0) if len(sys.argv) >= 4 else 0
     windows = len(sys.argv) >= 5 and sys.argv[4] == "1"
-    ptflags = len(sys.argv) >= 6 and sys.argv[5] == "1"
+    ptflags = int(sys.argv[5]) if len(sys.argv) >= 6 and sys.argv[5] in ("1", "2") else 0
     e234 = len(sys.argv) >= 7 and sys.argv[6] == "1"
     ctl20 = len(sys.argv) == 8 and sys.argv[7] == "1"
     out.mkdir(parents=True, mode=0o700)
@@ -141,7 +141,7 @@ def main() -> int:
     p32(BLK8E0, 0x778, 0xFFFFFFFF)
     # header + ConfigRAM template
     ev_ctl, ev_buf = RINGS["EVENT"]
-    struct.pack_into("<12I", img, HDR, 0x31413346, len(words), rel_idx, ev_ctl, ev_buf, HEAP_USED, cat_hi, cat_lo, 1 if windows else 0, 1 if ptflags else 0, 1 if e234 else 0, 1 if e234 else 0)
+    struct.pack_into("<12I", img, HDR, 0x31413346, len(words), rel_idx, ev_ctl, ev_buf, HEAP_USED, cat_hi, cat_lo, 1 if windows else 0, ptflags, 1 if e234 else 0, 1 if e234 else 0)
     for i, w in enumerate(words):
         struct.pack_into("<I", img, HDR + 0x40 + 4 * i, w)
     blob = out / "j81-f3a.blob"

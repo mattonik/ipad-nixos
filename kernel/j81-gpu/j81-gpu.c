@@ -833,6 +833,9 @@ static int f3_load(void)
 	if (f3_rd(hdr + 36) == 1) {
 		hfl = 1 | (1ULL << 3) | (1ULL << 62);
 		wfl = 1 | (1ULL << 3);
+	} else if (f3_rd(hdr + 36) == 2) {	/* B1: SLC bypass only, no PM/META protect (bit 62): does the META slave port then work? */
+		hfl = 1 | (1ULL << 3);
+		wfl = 1 | (1ULL << 3);
 	}
 	/* GPU page tables: PT maps heap pages 0..used (4 KiB each); PD[0] -> PT; PC[va >> 30 & 0x3ff] -> PD */
 	memset(f3.cpu + F3_PC, 0, 0x6000);
