@@ -741,8 +741,7 @@ static int step_at(void)
 #define F3_PT3		0x10c000u	/* E4: hardware objects at GPU VA 0x8_00000000 (PC index 32, PD3 -> PT3) */
 #define F3_PD3		0x10d000u
 #define F3_CHAN		0x130000u	/* J0 (request 30): one compute channel page in the firmware heap (fwaddr 0xc0130000), 16 pages 0x130000..0x13ffff mapped with the heap flags when the blob header word +56 is 1 */
-#define F3_PDPD		0x123000u	/* J1: PD / PT pages that map the PDS program page at its GPU VA (blob payload pds_va) */
-#define F3_PDPT		0x124000u
+#define F3_PT0B		0x125000u	/* J1: PT for GPU VA 0x200000..0x3fffff (PD0[1]) */
 #define F3_STREAM	0x134000u	/* J1: CDM control stream page (GPU VA 0xe1c0000000 + offset) */
 #define F3_PDSPG	0x135000u	/* J1: PDS program page (also mapped at the payload's pds_va) */
 #define F3_PAYLOAD	0x400u		/* payload block in the blob header page: +0 magic 'J1PL', +4 stream_len, +8 pds_len, +0xc W+0x244 word, +0x10 cluster mask, +0x14 pds_va u64, +0x20 .. +0x3f spare, +0x40 stream bytes (0x100), +0x140 PDS bytes (0x300) */
@@ -859,15 +858,16 @@ static int f3_load(void)
 		for (i = 0x130; i < 0x140; i++)
 			f3_put64(F3_PT + 8 * i, (f3.dma + (u64)i * 0x1000) | hfl);
 		f3.job = true;
-		if (f3_rd(hdr + F3_PAYLOAD) == 0x4c50314aU) {	/* 'J1PL': map the PDS page at the payload's GPU VA (PC -> PD -> PT -> page) */
-			u64 va = ((u64)f3_rd(hdr + F3_PAYLOAD + 0x18) << 32) | f3_rd(hdr + F3_PAYLOAD + 0x14);
-			u64 pdpd = f3.dma + F3_PDPD, pdpt = f3.dma + F3_PDPT;
-
-			memset(f3.cpu + F3_PDPD, 0, 0x2000);
-			f3_put64(F3_PDPD + 8 * ((va >> 21) & 0x1ff), pdpt | 1);
-			f3_put64(F3_PDPT + 8 * ((va >> 12) & 0x1ff), (f3.dma + F3_PDSPG) | wfl);
-			writel(((pdpd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * ((va >> 30) & 0x3ff));
-			f3.pds_va = va;
+		if (f3_rd(hdr + F3_PAYLOAD) == 0x4c50314aU) {	/* 'J1PL' (request 32): mirror Orchard's slot layout: the CDM control stream at GPU VA 0x200000 and the PDS HALT at 0x201000 (two pages, PD0[1] -> PT0b) */
+			if (f3_rd(hdr + 48) != 1) {	/* no zero-page blob flag: PD0 is not built yet */
+				memset(f3.cpu + F3_PD0, 0, 0x3000);
+				writel((((f3.dma + F3_PD0) >> 12) << 4) | 1, f3.cpu + F3_PC);
+			}
+			memset(f3.cpu + F3_PT0B, 0, 0x1000);
+			f3_put64(F3_PD0 + 8, (f3.dma + F3_PT0B) | 1);
+			f3_put64(F3_PT0B, (f3.dma + F3_STREAM) | wfl);
+			f3_put64(F3_PT0B + 8, (f3.dma + F3_PDSPG) | wfl);
+			f3.pds_va = 0x201000;
 			f3.payload = true;
 		}
 	}
@@ -2019,7 +2019,8 @@ static int f3_j1(void)
 {
 	u32 fw = 0xc0000000u | F3_CHAN, w = fw + 0x400, g = 0xc002a000u + 0x720, slot = 1, seq = 1;
 	u32 slen, plen, i, prod, cons, e[5], hdr = 0x100000;
-	u64 stream_va = 0xe1c0000000ULL + F3_STREAM;
+	u64 stream_va = 0x200000, hdesc;
+	u32 w244;
 	u8 *ch = f3.cpu + F3_CHAN, *work = ch + 0x400;
 	u32 useq[39];
 	int n = 0;
@@ -2070,13 +2071,21 @@ static int f3_j1(void)
 	writel(slot, work + 0x8);
 	writel(fw + 0x980, work + 0xc);
 	writel(f3_rd(hdr + F3_PAYLOAD + 0x10), work + 0x18);	/* cluster mask */
-	f3_put64(F3_CHAN + 0x400 + 0x68, f3.pds_va);		/* PDS terminate program */
+	w244 = f3_rd(hdr + F3_PAYLOAD + 0xc);
+	hdesc = f3.pds_va | (f3.pds_va << 32);		/* PDS program field = code | data << 32: the HALT at 0x201000 for both */
+	f3_put64(F3_CHAN + 0x400 + 0x60, stream_va);		/* tail */
+	f3_put64(F3_CHAN + 0x400 + 0x68, hdesc);		/* PDS terminate program */
 	f3_put64(F3_CHAN + 0x400 + 0x70, stream_va);		/* CDM control stream base */
 	writel(fw + 0x800, work + 0x1e0);
 	writel(39 * 4, work + 0x1e4);
-	f3_put64(F3_CHAN + 0x400 + 0x214, f3.pds_va);		/* terminate (empty job: the same fence-terminate program) */
-	f3_put64(F3_CHAN + 0x400 + 0x23c, f3.pds_va);
-	writel(f3_rd(hdr + F3_PAYLOAD + 0xc), work + 0x244);	/* the terminate descriptor word: from the payload (A9 0x00a00004 or A8 0x00900004) */
+	f3_put64(F3_CHAN + 0x400 + 0x20c, stream_va);		/* tail */
+	f3_put64(F3_CHAN + 0x400 + 0x214, stream_va);		/* terminate: the address of the control stream's terminate word */
+	f3_put64(F3_CHAN + 0x400 + 0x21c, hdesc);		/* pds_store */
+	writel(w244, work + 0x224);				/* pds_store1: the descriptor word */
+	f3_put64(F3_CHAN + 0x400 + 0x22c, hdesc);		/* pds_resume */
+	writel(w244, work + 0x234);				/* pds_resume1 */
+	f3_put64(F3_CHAN + 0x400 + 0x23c, stream_va);		/* terminate */
+	writel(w244, work + 0x244);				/* the descriptor word (A8-family 0x00900004 first, A9 0x00a00004 second) */
 	writel(fw + 0x940, work + 0x258);
 	writel(fw + 0x944, work + 0x25c);
 	writel(seq, work + 0x260);
