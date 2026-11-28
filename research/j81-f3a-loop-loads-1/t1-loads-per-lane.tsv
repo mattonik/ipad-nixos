@@ -1,0 +1,18 @@
+test	loads per lane (emulator)	backward jumps taken per group	stores per lane	hardware	source of the result
+ldcopy4, ldk6_4, ldk6_outpg, ldk32_4, ldcombo4	1	0	1	PASS	runs 101-111 (ldcopy4, ldcombo4); request 44 controls
+vadd*, vaddgid4x64	2	0	1	PASS (vaddgid4x64)	runs 101-111
+saxpy256, saxr16, saxst12, saxhi	2	0	1	PASS (saxr16, saxst12, saxhi)	request 44 controls
+matk1	2	0	1	PASS	request 44
+matk2	4	1	1	PASS	request 44
+matk4	8	3	1	FAIL, silent	request 44
+matk8	16	7	1	FAIL, silent	request 44
+matmul16	32	15	1	FAIL, silent	request 44
+loop5x4, looplong, cfcombo32, loopdiv32	0	3-4	1	PASS	request 44 controls
+mandel32 / mandit1	0	25.4 / 1	1	mandel32 not run alone	request 41
+new: matu4	8	0	1	to run	this result
+matk3	6	2	1	FAIL, silent	addendum 1 (run 125)
+new: ldloop3	3	2	1	to run	this result
+new: ldloop4	4	3	1	to run	this result
+new: ldloop8	8	7	1	to run	this result
+new: matk4nm, matk4lo	8	3	1	to run	this result
+new: matmul16u	32	0	1	to run	this result

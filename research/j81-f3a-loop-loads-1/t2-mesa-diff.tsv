@@ -1,0 +1,10 @@
+item	our k_matmul loop (kernels/matk2.txt)	Orchard's A8 compiler (g9p_compile.c, g9p_isa.h; OrchardLinux/mesa 7df85604e5)	same?
+loop structure	loop_begin 21c8 ..18 0130 86d0; body; compare; break 86d7; JMP_NONE to after; JMP_ANY back; pop 2 levels 86d2	emit_loop (3994-4016): loop_begin, body, JMP_ANY back; emit_break (3861-3888): break 86d7 then JMP_NONE to the exit; pop_levels(2) after	yes; NIR puts the break test at the top of the body, ours at the bottom (same words, other order)
+last-read bit on stack ops	clear on loop_begin, break and the loop's pop (0130); set only on the final pop (01b0)	g9p_pop_levels: Apple's A9/A8 rule, last-read only on the program's last stack op; an intermediate last-read pop lost the GPU on A9 (g9p_isa.h 655-661)	yes
+stack register	r12, the register after the program's own (r0-r11)	"execution-mask stack in the register after the program's own" (g9p_compile.c 7-8)	yes
+address build	A8 carry form: 119d, 0198, 3199, 1199 (4 instructions)	g9p_addr A8 branch (g9p_isa.h 441-451): the same four words	yes; Orchard sets the kill bit 0x8000 on the offset register's last read; ours never kills (r6/r7 stay live)
+load	2510 0508 0104 0020 (r4 <- [r2:r3])	g9p_mem_at A8 form (g9p_isa.h 468-481): size << 11 | 0x0510, 0x0500 | reg << 1, 0x0100 | pair << 1, 0x0020	yes
+wait	004d right after every load, before the next address build	emit_mem for SSBO loads (g9p_compile.c 2060-2070): g9p_wait right after each load; the deferred-wait path (2146-2155, flush_loads) is for another load kind	yes
+address registers	r2:r3 for both loads in turn; r4, r5 load results	alloc_pair: the lowest free pair below r16 (707-731); the pair stays busy until the load has read it	yes (ours reuse the pair only after the wait)
+one-source forms	cmp_imm on r9, add_imm on r6	one-source forms reach r15 outside fragment code (691-700)	yes
+induction	pointers stepped (r6 += 4, r7 += 64)	recomputed from k each iteration (NIR has no strength reduction)	different instructions, same forms (shift, add)
