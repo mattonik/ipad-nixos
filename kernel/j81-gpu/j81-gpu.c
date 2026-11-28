@@ -2262,6 +2262,34 @@ static int f3_draw(void)
 	return 0;
 }
 
+/* g0r (request 43 G0, read only): the TA and 3D lanes and the TA/3D channel objects. m2 = TA lane consumer/producer (root +0x00 ctl), 3D lane consumer/producer (root +0x08 ctl), CHANNEL 0x47 (root +0x64) +0x724 / +0x72c, CHANNEL 0x48 (root +0x68) +0x724 / +0x72c. 0xdeadbeef when a pointer is outside the heap. Label mKk (m2sel 53). */
+static u32 f3_g0_word(u32 fw, u32 add)
+{
+	u32 off = fw & 0x00ffffffu;
+
+	if ((fw & 0xff000000u) != 0xc0000000u || (fw & 3) || off + add + 4 > f3.heap_used)
+		return 0xdeadbeef;
+	return f3_rd(off + add);
+}
+
+static int f3_g0(void)
+{
+	u32 ta = f3_rd(F3_ROOT + 0x00), td = f3_rd(F3_ROOT + 0x08), c47 = f3_rd(F3_ROOT + 0x64), c48 = f3_rd(F3_ROOT + 0x68);
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	f3.m2[0] = f3_g0_word(ta, 0);
+	f3.m2[1] = f3_g0_word(ta, 0x10);
+	f3.m2[2] = f3_g0_word(td, 0);
+	f3.m2[3] = f3_g0_word(td, 0x10);
+	f3.m2[4] = f3_g0_word(c47, 0x724);
+	f3.m2[5] = f3_g0_word(c47, 0x72c);
+	f3.m2[6] = f3_g0_word(c48, 0x724);
+	f3.m2[7] = f3_g0_word(c48, 0x72c);
+	f3.m2sel = 53;
+	return 0;
+}
+
 /* f3j2r (J2): flush the SLC (RGX 0x3818 <- 1, poll 0x3898), then read the output page back from RAM. m2 = out +0, +4, +8, +0xc, 0x3898, stamp +0x944, 0x130, 0x12b0. */
 static int f3_j2r(void)
 {
@@ -2913,6 +2941,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_j2r();
 	else if (sysfs_streq(buf, "f3j2q"))
 		ret = f3_j2q();
+	else if (sysfs_streq(buf, "g0r"))
+		ret = f3_g0();
 	else if (sysfs_streq(buf, "f3jn"))
 		ret = f3_jn();
 	else if (sysfs_streq(buf, "f3draw"))
