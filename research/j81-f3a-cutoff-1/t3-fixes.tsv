@@ -1,0 +1,5 @@
+rank	fix	why	payload	cost
+1	the store/terminate descriptor waits for the USC: usc_seq_dep (and pds_seq_dep, fence) in W+0x244, which the module writes to W+0x224/0x234/0x244	the CDM's store/terminate task runs our HALT program; cr.xml's "USC Sequential Dependency" bit is the documented way to order a PDS task after the USC work before it	spin256q1, q2, q3	payload only (the J2 block's w244 word)
+2	a real context store and resume program, so a stored kernel continues	Apple's driver supplies pds_store/pds_resume programs (W+0x21c/0x22c); with them a context-stored compute job resumes (the firmware's start op re-runs the store path when the work area says so)	not built: needs the A8's store/resume program words (not in the files) and the context state buffer (W+0x60)	large
+3	keep the kernel short: split long work into jobs	request 46's 16-job matmul (mmj00-15) and the multi-job module change	mmj00-15	module change (keep the output page, >4 jobs)
+4	request 47's untested tails	the end of the CDM pass may still be the trigger	spin256f2-f4	payload only

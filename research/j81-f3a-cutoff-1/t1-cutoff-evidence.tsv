@@ -1,0 +1,12 @@
+item	what	source	status
+spin256early (run 131)	the marker stored before the loop lands (256/256); the sum after it never does, not after 2 s	hardware	capture
+compute start loads the context-store program	op 0x32 -> 0x80007290 -> 0x8000a114 -> 0x10018dac: RGX 0x4a8 (u64) and 0x4b0 <- work area W+0x1e8 + 0x34/0x38/0x3c = W+0x21c/0x220/0x224 on every start	core memory / seg0	fwdis
+the names of 0x4a8/0x4b0	CDM_CONTEXT_PDS0 / CDM_CONTEXT_PDS1: "the PDS task data to produce the Store/Load PDS program task" (cr.xml docs; Rogue's register order puts them after CONTEXT_STORE_STATUS 0x4a0)	Mesa rogue/cr.xml; addresses from Rogue's layout	inferred
+what our module puts there	W+0x21c pds_store = the payload's PDS program (a lone HALT, code | data << 32), W+0x224 = 0x00900004; W+0x22c pds_resume = the same HALT, W+0x234 = 0x00900004; W+0x23c/0x244 = stream address / 0x00900004	j81-gpu.c f3_job	code
+0x00900004 decoded	CDM_CONTEXT_PDS1 / CDM_TERMINATE_PDS1 fields: data_size 2, unified_size 4, common_shared 1, fence 0, usc_seq_dep 0, pds_seq_dep 0	csbpack.py on cr.xml	code
+the context-store request	seg0 0x10018e34: 0x4a8/0x4b0 <- W+0x1e8 + 0x54/0x58/0x5c (W+0x23c..0x244), then RGX 0x490 = 1 and a poll of 0x490 bit 0; called by the compute start when the work area's first word (W+0x1e8) is non-zero	seg0 decode	fwdis
+another CDM trigger	seg0 0x10002fc4: for data master 2 (compute) with an object flag (+0x728) == 1, a trace event 0x15, then RGX 0x488 = 1 (0x10018ec0)	seg0 decode	fwdis; meaning of 0x488 unknown
+the finish	op 0x33 waits for RGX 0x4a0 bit 1 to clear (Rogue: CDM_CONTEXT_STORE_STATUS, bit 1 = need resume: inferred), after an SLC flush (0x3818 = 8)	request 47 t2	fwdis; name inferred
+reading	the running compute tasks are context-stored (stopped) at some point; the store program is our HALT, so nothing is saved, and the resume program is a HALT too, so nothing resumes: the early store survives, the rest of the kernel is lost, no fault, the job completes	-	inferred (rank 1)
+alternatives	(b) the kernel stuck in the loop: ruled out for straight lines (matu4, matmul16u fail with no loop) and unlikely for spin256 (the same loop words pass with 5 rounds); (c) a fixed USC time limit: possible, the progress counter measures it	-	inferred
+what triggers the store	not found: no timer or scheduler path into 0x10018e34 or 0x488 was traced besides the two above	-	unknown
