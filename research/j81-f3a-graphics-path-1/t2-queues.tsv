@@ -1,0 +1,17 @@
+item	value	source	status
+queue entry types	TA 0, 3D 1, compute 2 (the kext's three writers at 0x...668a570 / 668a6f8 / 668a884 store 0, 1, 2 as word 0 of a 20-byte entry)	J81 19H394 AGX kext (agx.ann)	code (19H394)
+queue entry	{type, channel fwaddr, end watermark, word 3, 0}; A8 driver: word 3 = 1 on a render channel	kext; Orchard t7000_publish 4743-4770	type/channel/end: code; word 3 on J81 unknown
+queue control in the kext	TA [obj+0x2b8]/[+0x2c0], 3D [+0x2d8]/[+0x2e0], compute [+0x2f8]/[+0x300]; producer at ctl+0x10, 8-bit wrap, full when ctl+0 == producer+1	kext	code
+our rings	INIT root lanes: TA ctl 0x40000 / buf 0x41000, 3D ctl 0x43000 / buf 0x44000 (already built by j81_f3a_build.py; never used)	builder RINGS	tested as allocated (firmware boots with them)
+doorbell	Fender +0x14 = 7, then RGX 0xb00 (MTS_SCHEDULE) = 0x10 TA (DM0), 0x11 3D (DM1), 0x12 compute (DM2)	kext submitTAChannel/submit3DChannel/CL: str 0x10/0x11 to [regs+0xb00]; module f3_dc_kick	code (19H394); 0x12 tested
+firmware's own self-kicks	0xb00 = 0/1/2 (non-counted)	f1-f2 result 592	fwdis
+channel page (A9 form)	+0 addr+0x100, +4 addr+0x200, +8 addr+0x1800, +0xc 4, +0x18 ~0; +0x100 five watermarks (host +0x140, count 16 at +0x150); +0x200 ring of 16 u32; odd seq: cmd +0x300, W +0x400, useq +0xa00 (TA) / +0xd00 (3D), times +0x2800; even seq: +0x1c00 / +0x1c40 / +0x2500 / +0x2810; +0x1800 timestamp queue (+0x1804 = its address); stamps +0x1840/+0x1844; dependency object +0x1900 (+0x30 = 1 u64, +0x48 = ~0 u64, +0x50 = ~0, +0x78+0x10n = 0xf, n < 32)	Orchard 1357-1441, 2350-2361	A9 inferred; our compute channel (0x980 dependency, stamps +0x940) is a different, compute layout
+pointer ring	two entries per job at 2(seq-1) % 16: cmd address, W address; end = 2 seq % 16	Orchard 2399, 2480	A9 inferred
+command ahead of W (0x40 bytes)	3D: {4 CMD_WAIT, TA chan + 0x1844, ta_seq, seq & 0x7fffffff}; TA with PM record: {6 CMD_PM, slot, pm_id, PM page}	Orchard 2463-2479	A9 inferred
+TA -> 3D dependency	the 3D's CMD_WAIT on the TA channel's finish stamp (+0x1844); the host also orders (3D after TA)	Orchard; A8 BRINGUP 137-138	A8/A9; J81 unknown
+microsequence ops	0x23 TA start, 0x24 TA finish, 0x25 3D start, 0x26 3D finish, 0x80000018/0x18 timestamps, 0x801 wait TA, 0x40000017 end	Orchard 2428-2459	A9; whether 19H394 uses these numbers: inferred (compute's useq matched the A9 word for word)
+A9 TA useq (43 words)	0x23, w+0x3a4, w+0x20, rec, ch47+0x724, chan, slot, 0, pm_id, 0, 0, 0, w+0x464, W[0x51c], W[0x520], 0, seq; 0x80000018, w+0x550, w+0x558, w+0x558, seq; 0x801; 0x18, w+0x550, w+0x558, w+0x55c, seq; 0x24, rec, pm, ch47+0x724, chan, slot, 0, w+0x464, W[0x51c], W[0x520], seq, stamp+4, seq, -0x70; 0x40000017	Orchard 2445-2459	A9 inferred; ch47 = our BLK990 (CHANNEL 0x47, root +0x64)
+A9 3D useq (84 words)	0x25 + 20 args (w+0x3a0, w+0x58, rec, ch48+0x724, w+0x7f0, w+0x7f4, w+0x878, chan, w, slot, 0, pm_id, W[0x800], 0, 1, w+0x6d8, W[0x87c], W[0x884], 0, seq); time start; s8003_3d_wait (34 fixed words, Orchard 2364-2370); time end; 0x26 finish (..., -0x104); 0x40000017	Orchard 2428-2443	A9 inferred; ch48 = our BLK8E0 (root +0x68); A8 3D start takes 23 args
+completion	stamps +0x1840/+0x1844 >= seq and the five watermarks within the published span	Orchard 1550-1580	A9 inferred
+TA out of parameter memory	CHANNEL 0x47 +0x72c == 2 ("a stall has no event")	Orchard 5844, 5909-5957	A8
+lockup event type 4	05 81 81 81 TA, 81 05 81 81 3D	Orchard 5832-5906	A8

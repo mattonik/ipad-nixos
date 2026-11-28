@@ -1,0 +1,284 @@
+From 1c81f6c04087fe218bf1a2d1a02f1173d054c9f3 Mon Sep 17 00:00:00 2001
+From: Martin Puskac <martin@example.invalid>
+Date: Sat, 28 Nov 2026 17:10:28 +0100
+Subject: [PATCH 4/5] drm/imagination: apple: The A8X's firmware variant:
+ objects, init data, boot
+
+iPadOS 15's (19H394) GPU firmware for the A8X, which the j81-gpu
+bring-up module boots to its alive event on the iPad Air 2 and runs
+compute jobs on, takes the A9's objects and job records with the A8's
+slots (8, the host's from 1), doorbell and SoC steps. This adds that
+variant:
+
+- the objects: the A9's sizes, 8-slot tag and MMU-root arrays, a
+  0x318-byte PLATFORM and the 16-byte {BRN44455, FenceBuffer} block;
+- the init data as the module's blob builder fills it: rings and objects
+  at the A9's INIT offsets, the tail with TAG_SEEN, the slots' arrays
+  named in CONTROL, PLATFORM's register windows, flags and thread, the
+  firmware's catalogue in MMU_ROOT[0] (run 87);
+- the governor pins Orchard's A9 host writes (run 85), without the A9's
+  PLATFORM perf table, which lies past the A8X's PLATFORM;
+- the A8 boot stream with per-SoC SLC values, and the A8's mapping with
+  the variant's sizes.
+
+The rings are drained from the first poll by the existing s8003_drain()
+(log lanes, stats, trace): a full trace ring stalls this firmware
+(request 38).
+
+Still unknown and marked FIXME: the 19H394 image's segments and size
+(the LDR target), the ring-control size, core memory's address in INIT,
+the heaps' bases, the perf-state table and the hardware objects.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/gpu/drm/imagination/pvr_apple_s8003.c | 194 +++++++++++++++++-
+ 1 file changed, 185 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
+index 841c5be..c2f72a1 100755
+--- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
++++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
+@@ -260,6 +260,7 @@ struct t7000_soc {
+ 	/* The A8X (T7001) */
+ 	u32 rev;			/* CORE_REVISION accepted exactly (0: the rev_major rule) */
+ 	bool no_perf_records;		/* no check of the GPU perf records at PMGR 0x1c000 */
++	u32 slc_misc, slc_3808;		/* the boot stream's SLC writes (0: the A8's 0x200001, 1) */
+ 	u32 tvm_status;			/* PMGR word that reads 1 once SOC_TVM is on (0: none) */
+ 	int (*prereq)(struct pvr_apple_s8003 *s);	/* PMGR steps before the GPU powers */
+ 	const char *bridge_fw;		/* the bridge settings as a firmware file, not in the driver */
+@@ -3624,11 +3625,11 @@ static int t7000_map(struct pvr_apple *apple)
+ 	unsigned int i;
+ 	int err;
+ 
+-	err = s8003_mem_init(apple, &s->fw, S8003_IMAGE_VA, T7000_IMAGE_SIZE, T7000_FW_FLAGS);
++	err = s8003_mem_init(apple, &s->fw, S8003_IMAGE_VA, s->v->image_size, T7000_FW_FLAGS);
+ 	if (!err)
+-		err = s8003_mem_init(apple, &s->root, S8003_ROOT_VA, T7000_ROOT_SIZE, T7000_FW_FLAGS);
++		err = s8003_mem_init(apple, &s->root, S8003_ROOT_VA, s->v->root_size, T7000_FW_FLAGS);
+ 	if (!err)
+-		err = s8003_mem_init(apple, &s->shared, S8003_SHARED_VA, T7000_SHARED_SIZE,
++		err = s8003_mem_init(apple, &s->shared, S8003_SHARED_VA, s->v->shared_size,
+ 				     T7000_FW_FLAGS);
+ 	if (!err)
+ 		err = s8003_mem_init(apple, &s->zero, 0, PVR_DEVICE_PAGE_SIZE, T7000_FW_FLAGS);
+@@ -3823,7 +3824,9 @@ static const struct t7000_soc t7000_soc_t7001 = {
+ 	.tvm_status = T7001_PMGR_TVM_STATUS,	/* reads 1 after SOC_TVM, tested */
+ 	.prereq = t7001_prereq,
+ 	.bridge_fw = "apple/gfx-t7001-bridges.bin",
+-	.slc = true,				/* FIXME(unknown): J81's SLC_CTRL_MISC/0x3808 values (P2) */
++	.slc = true,
++	.slc_misc = 0,				/* FIXME(unknown): J81's SLC_CTRL_MISC from its ConfigRAM list (reads 0x00300001 after the walk) */
++	.slc_3808 = 0,				/* FIXME(unknown): J81's 0x3808 value */
+ 	.rev_major = 7,
+ 	.rev = 0x00070500,			/* CORE_REVISION on J81, tested; CORE_ID 0x011b0803 */
+ 	.chip_info = { 0, 0, 0 },		/* FIXME(unknown): the A8X's readChipInfo (A8: {2, 4}) */
+@@ -4504,8 +4507,9 @@ static int t7000_release(struct pvr_apple *apple, u32 q)
+ 	t7000_stream_write64(&stream, ROGUE_CR_BIF_CAT_BASE0,
+ 			     pvr_vm_get_page_table_root_addr(apple->pvr_dev->kernel_vm_ctx));
+ 	if (s->v->soc->slc) {
+-		t7000_stream_write64(&stream, ROGUE_CR_SLC_CTRL_MISC, 0x200001);
+-		t7000_stream_write64(&stream, T7000_CR_SLC_3808, 1);
++		t7000_stream_write64(&stream, ROGUE_CR_SLC_CTRL_MISC,
++				     s->v->soc->slc_misc ?: 0x200001);
++		t7000_stream_write64(&stream, T7000_CR_SLC_3808, s->v->soc->slc_3808 ?: 1);
+ 	}
+ 	t7000_stream_write64(&stream, ROGUE_CR_SOFT_RESET, 0);
+ 	t7000_stream_word(&stream, FENDER_STREAM_END);
+@@ -6548,19 +6552,191 @@ static const struct s8003_variant s8003_variant_a7 = {
+ 	.event_fault = t7000_event_fault,
+ };
+ 
++/*
++ * The A8X's objects with iPadOS 15's (19H394) firmware, as the j81-gpu
++ * module's blob builder lays them out and the firmware has booted from on J81
++ * (runs 65-117): the A9's sizes, slot arrays for 8 slots, a 0x318-byte
++ * PLATFORM and the 16-byte {BRN44455, FenceBuffer} block.
++ */
++#define T7001_RING_CTL_SIZE		0x20	/* FIXME(unknown): the A9's 0x20 or the A8's 0x30 (log lanes 1-3 only) */
++#define T7001_IMAGE_SIZE		0x22000	/* FIXME(unknown): 19H394's unpacked image (the layout tool's buffer ends there) */
++
++static const struct s8003_object_size s8003_objects_a8x[] = {
++	{ S8003_INIT, false, 0x1490 },
++	{ S8003_CHANNEL, false, 0x990 },
++	{ S8003_CHANNEL + 1, false, 0x8e0 },
++	{ S8003_CHANNEL + 2, false, 0x8c0 },
++	{ S8003_POLICY, false, 0x938 },
++	{ 0x4b, false, 0x28 },
++	{ 0x4c, false, 0x10 },
++	{ S8003_PLATFORM, false, 0x318 },
++	{ 0x4e, false, 0x84 },
++	{ S8003_TAG_SEEN, false, 0x20 },
++	{ S8003_CONTROL, true, 0x2058 },
++	{ S8003_EVENT_CTL, true, T7001_RING_CTL_SIZE },
++	{ S8003_LOG_CTL, true, 4 * T7001_RING_CTL_SIZE },
++	{ S8003_STATS_CTL, true, T7001_RING_CTL_SIZE },
++	{ S8003_TRACE_CTL, true, T7001_RING_CTL_SIZE },
++	{ S8003_EVENTS, true, 0x2c00 },
++	{ S8003_LOGS, true, 0xb000 },
++	{ 0x4f, true, 0x36000 },
++	{ S8003_STATS, true, 0x2c00 },
++	{ S8003_TRACE, true, 0x2400 },
++	{ S8003_DC_CTL, true, T7001_RING_CTL_SIZE },
++	{ S8003_DC_RING, true, 0x1400 },
++	{ S8003_WORK_CTL, true, T7001_RING_CTL_SIZE },
++	{ S8003_WORK_CTL + 4, true, T7001_RING_CTL_SIZE },
++	{ S8003_WORK_CTL + 8, true, T7001_RING_CTL_SIZE },
++	{ S8003_WORK_RING, true, 0x1400 },
++	{ S8003_WORK_RING + 4, true, 0x1400 },
++	{ S8003_WORK_RING + 8, true, 0x1400 },
++	{ S8003_TAG_HOST, true, 0x20 },
++	{ S8003_MMU_ROOT, true, 0x40 },
++};
++
++/*
++ * The governor pins of Orchard's A9 host (OrchardLinux/gpu PR 11), which the
++ * J81 firmware needs to take its first command (run 85): CONTROL and POLICY
++ * as s8003_init_perf() writes them, without its A9 PLATFORM table (+0x710 is
++ * past the A8X's 0x318-byte PLATFORM). N = 4 states.
++ */
++static void t7001_init_perf(struct pvr_apple_s8003 *s, u32 q)
++{
++	u8 *control = s8003_object(s, S8003_CONTROL);
++	u8 *policy = s8003_object(s, S8003_POLICY);
++	u32 top = 400, pin = 100 * q;
++
++	put32(policy + 0x0c, 4);
++	put32(control + 0x1028, 3348);		/* the A9's power envelope; FIXME(unknown): the A8X's */
++	put32(control + 0x102c, pin);
++	put32(control + 0x1030, top);
++	put32(control + 0x1038, top);
++	put32(control + 0x1040, pin);
++	put32(policy + 0x688, top);
++	put32(policy + 0x68c, top);
++	put32(policy + 0x6f0, pin);
++	put32(policy + 0x6f4, pin);
++	/* Apple's boot-path minimum (request 18): 1.0f, {1, 1}, 100, the state count x 100 */
++	put32(policy + 0x10, 0x3f800000);
++	put64(policy + 0x28, 0x100000001ull);
++	put32(policy + 0x38, 100);
++	put32(policy + 0x6fc, top);
++	put32(policy + 0x7cc, top);
++	put64(policy + 0x8f8, arch_timer_read_counter());
++	/* FIXME(unknown): the perf-state table at PLATFORM +0x29c..+0x2e3 (counts 4 and 16, MHz per state): the device's ADT values, not in the driver */
++}
++
++/*
++ * INIT, CONTROL and PLATFORM as the module's blob builder fills them
++ * (j81_f3a_build.py): the rings and objects at the A9's INIT offsets, the
++ * tail {0x4e, 0x4c, PLATFORM, TAG_SEEN, 0x4f}, the slots' tag and MMU-root
++ * arrays named in CONTROL, and the A8X's 0x318-byte PLATFORM.
++ */
++static void t7001_init_build(struct pvr_apple *apple, u32 q)
++{
++	static const u8 rings[] = {
++		S8003_WORK_CTL, S8003_WORK_RING, S8003_WORK_CTL + 4, S8003_WORK_RING + 4,
++		S8003_WORK_CTL + 8, S8003_WORK_RING + 8, S8003_DC_CTL, S8003_DC_RING,
++		S8003_EVENT_CTL, S8003_EVENTS, S8003_LOG_CTL, S8003_LOGS,
++		S8003_STATS_CTL, S8003_STATS, S8003_TRACE_CTL, S8003_TRACE,
++	};
++	static const u8 objects[] = {
++		S8003_CHANNEL, S8003_CHANNEL + 1, S8003_CHANNEL + 2, S8003_POLICY, 0x4b,
++	};
++	static const u8 tail[] = { 0x4e, 0x4c, S8003_PLATFORM, S8003_TAG_SEEN, 0x4f };
++	struct pvr_apple_s8003 *s = apple->chip_data;
++	const struct s8003_layout *layout = &s->layout;
++	/* The firmware's register windows (PLATFORM +0x1c0, {phys, fwaddr, size}): RGX has no fwaddr */
++	const struct {
++		u64 phys;
++		u32 addr;
++		u32 size;
++	} pio[] = {
++		{ s->fender_phys, s8003_meta_addr(S8003_PIO_VA + T7000_PIO_FENDER), T7000_PIO_FENDER_SIZE },
++		{ s->aic_phys + 0x1000, s8003_meta_addr(S8003_PIO_VA + T7000_PIO_AIC_TIME), T7000_PIO_AIC_SIZE },
++		{ s->aic_phys + AIC_SW_SET, s8003_meta_addr(S8003_PIO_VA + T7000_PIO_AIC_SET), T7000_PIO_AIC_SIZE },
++		{ s->rgx_phys, 0, 0x20000 },
++	};
++	u8 *init, *platform, *control;
++	unsigned int i;
++
++	memset(s->root.map, 0, s->v->root_size);
++	memset(s->shared.map, 0, s->v->shared_size);
++	init = s8003_object(s, S8003_INIT);
++	platform = s8003_object(s, S8003_PLATFORM);
++	control = s8003_object(s, S8003_CONTROL);
++
++	for (i = 0; i < ARRAY_SIZE(rings); i++)
++		put32(init + 4 * i, s8003_object_addr(layout, rings[i]));
++	for (i = 0; i < ARRAY_SIZE(objects); i++)
++		put32(init + 0x64 + 4 * i, s8003_object_addr(layout, objects[i]));
++	for (i = 0; i < ARRAY_SIZE(tail); i++)
++		put32(init + 0x44c + 4 * i, s8003_object_addr(layout, tail[i]));
++	for (i = 0; i < 3; i++) {
++		u8 *channel = s8003_object(s, S8003_CHANNEL + i);
++		u32 addr = s8003_object_addr(layout, S8003_CHANNEL + i);
++
++		put32(channel + 4, addr);
++		put32(channel + 12, addr + 8);
++	}
++	put32(s8003_object(s, S8003_CHANNEL + 1) + 0x778, 0xffffffff);
++	/* FIXME(unknown): core memory's {uncached address, GPU address, size} at +0x480/+0x484/+0x48c from the 19H394 image */
++
++	put32(control + 0x24, 120);
++	put32(control + 0x30, 1);		/* inferred (the module's builder) */
++	put32(control + 0x1044, s8003_object_addr(layout, S8003_TAG_HOST));
++	put32(control + 0x1048, s8003_object_addr(layout, S8003_MMU_ROOT));
++
++	/* FIXME(unknown): PLATFORM +0x00..+0x2f, the heaps' bases (the builder's are guesses) */
++	for (i = 0; i < ARRAY_SIZE(pio); i++) {
++		put64(platform + 0x1c0 + 16 * i, pio[i].phys);
++		put32(platform + 0x1c0 + 16 * i + 8, pio[i].addr);
++		put32(platform + 0x1c0 + 16 * i + 12, pio[i].size);
++	}
++	for (i = 0; i < 6; i++)
++		put32(platform + (u32[]){ 0x250, 0x258, 0x26c, 0x270, 0x274, 0x288 }[i], 1);
++	put32(platform + 0x2e4, 0x10);
++	put32(platform + 0x2e8, 0x400);
++	put32(platform + 0x2ec, 0x20);
++	put64(platform + 0x2f0, (u64)s->thread_sp << 32 | s->thread_pc);	/* thread 1: sp high, pc low */
++	put64(platform + 0x300, S8003_IMAGE_VA);
++	put32(platform + 0x30c, 7);
++	/* FIXME(unknown): the hardware objects (+0x30 CSC, +0x1b8 border, +0x2f8 fence, block 0x4c) as t7000_init_build() maps them */
++
++	/* the firmware's own context in slot 0 (run 87: without it the slot load faults) */
++	put64(s8003_object(s, S8003_MMU_ROOT), pvr_vm_get_page_table_root_addr(apple->pvr_dev->kernel_vm_ctx));
++	t7001_init_perf(s, q);
++}
++
+ /*
+  * The A8X (T7001, J81) with the 19H394 firmware: the A9's objects and job
+- * records with the A8's slots, doorbell and SoC steps (request 39). This step
+- * powers the GPU and reads its ID only; the firmware follows.
++ * records with the A8's slots, doorbell and SoC steps (request 39).
+  */
+ static const struct s8003_variant s8003_variant_a8x = {
+ 	.name = "A8X",
+ 	.soc = &t7000_soc_t7001,
+ 	.page_size = SZ_4K,
+-	.identity_only = true,
++	.image_size = T7001_IMAGE_SIZE,
++	.root_size = S8003_ROOT_SIZE,
++	.shared_size = S8003_SHARED_SIZE,
++	.root_objects_end = S8003_ROOT_SIZE,
++	.shared_objects_end = S8003_TA_CHANNEL,
++	.objects = s8003_objects_a8x,
++	.nr_objects = ARRAY_SIZE(s8003_objects_a8x),
++	.ring_ctl_size = T7001_RING_CTL_SIZE,
++	.slots = T7000_SLOTS,
++	.slot_first = T7000_SLOT_FIRST,
++	.vm_slots = 1,
++	.channel = { S8003_TA_CHANNEL, S8003_3D_CHANNEL, S8003_CU_CHANNEL },
++	.ldr = &s8003_ldr_target,		/* FIXME(unknown): 19H394's segments (the module's layout tool) */
++	.image_configure = s8003_image_configure,	/* FIXME(unknown): as .ldr */
+ 	.init = t7000_init,
++	.map = t7000_map,
+ 	.unmap = t7000_unmap,
++	.init_build = t7001_init_build,
++	.channels_init = s8003_channels_init,
+ 	.boot = t7000_boot,
++	.release = t7000_release,
+ 	.core_off = t7000_core_off,
+ 	.idle = t7000_idle,
+ 	.doorbell = t7000_doorbell,
+-- 
+2.50.1 (Apple Git-155)
+

@@ -1,0 +1,34 @@
+item	A9 record (Orchard s8003)	A8 record (Orchard t7000)	value for the first jobs (64x64, 1 sample, no draws)	source	status on 19H394
+TA record size	0x560	0x568 (+8 from 0x20 and from 0x3a4)	-	pvr_apple_s8003.c 1374, 5225	unknown which; A9 inferred (19H394's compute record, microsequence, CHANNEL objects 0x990/0x8e0/0x8c0 and INIT are the A9's)
+3D record size	0x8c0	0x8b0	-	1375; t7000 3D	same
+TA useq / 3D useq size	0xc0 / 0x180	0xc0 / 0x140	-	1376-1377	same
+TA: frag flag, VM slot	+0x00 = 0, +0x04 slot	same	0, 1 (our VM slot)	2411-2412	A9 inferred
+TA: dependency object	+0x0c = TA channel +0x1900	same	fwaddr(TA chan) + 0x1900	2413	A9 inferred
+TA: PM id / PM control / PM record	+0x10 set+1 / +0x14 / +0x18 = +0x14 + 0x80	+0x10 slot-1 / +0x14 control block / +0x18 S[1]	1 / our PM page / +0x80	2414-2417, 4857-5012	unknown which PM model (A9 sets or A8 control block)
+TA: wclamp pair	+0x20, +0x24 = 0x1e3ce508	+0x28, +0x2c	0x1e3ce508	2187	A9/A8 fixed
+TA: region headers / TPC	+0x28 / +0x30 (TPC again +0x444, size +0x44c)	+0x30 (ring slice) / +0x38 (+0x44c, +0x454)	VA of the headers / tail pointers; TPC size 0x800	2217-2222	A9 inferred
+TA: ta_state / sample positions	+0x38 = 0 / +0x40 = 0x88	+0x40 / +0x48	0 / 0x88	2219-2220	-
+TA: context, resume, TA PDS words; TA program	+0x58..+0x84, +0xa0..+0xbc, +0xc0..+0xc8; +0x88	A8: zero except +0x60/+0x78 context, +0x90 program	TA end-of-stream program (t4 row P5); other words 0 (no partial render)	2201-2212	unknown which words 19H394 needs zero
+TA: VDM control stream	+0x98 = base & ~3	+0xa0	VA of the control stream page	2206	-
+TA: tiling words	+0x3a4 0x88, +0x3a8 2, +0x3ac/+0x3b4 tiling, +0x3bc mx*my, +0x3c0 TE_PSG 0x00020000	+0x3ac.., +0x3c8 = 0x00022000	tiling[0] = 0x00001001003f003f, tiling[1] = 0x0010100c0010100c, word 16 (s8003_rt_derive for 64x64; A10 RENDER 1027 has 0x10100c at 64x64)	2187-2225, s8003_rt_derive	TE_PSG A9 0x20000 vs A8 0x22000: unknown which
+TA: microsequence address, size	+0x454, +0x458 = 0xc0	+0x45c, +0x460	-	2418-2419	-
+TA: stamps, seq	+0x52c stamp, +0x530 stamp+4, +0x534 seq, +0x544 seq	+0x534/+0x538, +0x53c k+1, +0x54c seq, +0x550 k	TA channel +0x1840/+0x1844, seq 1	2420-2425	-
+TA: times	+0x558, +0x55c = channel +0x2800, +0x2808	+0x560/+0x564	-	2407-2408	-
+TA: fixed words	+0x514 0x08002358, +0x528 1	-	same	2188-2189	A9 inferred
+3D: frag flag, slot, useq	+0x00 1, +0x04 slot, +0x0c useq, +0x10 0x180	same, size 0x140	1, 1	2411-2419	-
+3D: dependency object	+0x14 = 3D channel +0x1900	+0x14 = TA channel +0x1900	-	2413, 5739	unknown which
+3D: PM	+0x18 control, +0x1c record	+0x18, +0x1c S[1]	-	2414-2417	-
+3D: region headers, positions, state, padded, region	+0x20, +0x28 0x88, +0x30 0, +0x34, +0x38	same	padded = 0x00040004, region = 80	2312-2316	-
+3D: scale words	+0x3c, +0x44, +0x4c, +0x3d0.., +0x3e0/+0x3e4	none	A9 only	2317-2326	unknown whether 19H394 reads them
+3D: scissor, dbias, occlusion bases	+0x60/+0x4a0, +0x68/+0x490, +0x70/+0x78	+0x68, +0x70, +0x78	0 (no scissor/dbias tables: unknown if 0 is accepted; A10 used real tables)	2292-2297	unknown
+3D: ZLS words	+0x80..+0xa0 / +0x618..+0x650, +0x138/+0x6d0	first five pairs	all 0 (colour only, no depth)	2254-2305	A10 tested 0
+3D: background object	+0xb0/+0xb4, +0xc0..+0xcc, copy +0x5b8..+0x5d4; texture +0xb8/+0x5f0	+0x5c0 copy, texture +0x5e0	PDS_BGRND0..3 words: packing NOT in the context (pvr_arch_g5p.c)	2274-2299	unknown packing
+3D: bgobj depth / vals	+0x3a4/+0x6a8 = 0x3f800000, +0x3a8/+0x6ac = 0x300	+0x3ac/+0x698, +0x3b0/+0x69c	0x3f800000, 0x300	2300-2303	A10 tested
+3D: end-of-tile	+0x3b4/+0x3b8/+0x3bc = eot[1], eot[0], eot[2] (first pair swapped); copy +0x680..; info eot[2]	+0x3bc..+0x3c4, copy +0x670	eot[2] = EVENT_PIXEL_PDS_INFO: A8 0x202, A9 0x402	2279-2284; Mesa g5p_mrt_programs.h 69-76	A8X: unknown which (core family says A8's 0x202)
+3D: ISP_CTL	+0x3c0 = 0x0023000f	+0x3c8 = 0x0003700f (0x0001700f | BIT17)	bit 17 (process empty tiles) is what makes a no-draw clear write every tile	2249, 5326; A10 RENDER 1006-1013	A10 tested; A8X value unknown
+3D: other fixed	+0x3b0 0x1f, +0x3c4 0x408, +0x3c8 8, +0x3cc 0xf8 | width code, +0x868 0x08002358	+0x3b8 0x1f, +0x3cc 0x1fc, +0x3d4 0x1200, +0x858 1	-	2236-2308	A9 inferred
+3D: output partitions	+0x108..+0x130: code | (count-1)<<7 | 0x43	(A8 doc: do not reuse these offsets)	width 2: count 8, code 0 -> 0x3c3	2238-2246	conflicts with the A8 PBE words at +0x118: decides which layout
+3D: PBE state	none (A9 PBE = image state through the EOT DMA)	+0x118+16i, +0x4c0+16i, +0x540+16i = REG_WORD0/1, i = 0..7; unused = 0x40 / 0x4000<<32	t4 row PBE	5310-5317; Mesa g5p_pbe.h 18-52	unknown which form the A8X core takes (the kext family is G4 = the A8's: inferred A8 form)
+3D: pixel output width	+0x6b0 = 2	+0x6a0 = 2	2	2309	-
+3D: stamps, seq, times	+0x888/+0x88c, +0x890 seq, +0x894/+0x898 1, +0x8a0 seq, +0x8b4/+0x8b8 times	+0x870/+0x874, +0x878 k+1, +0x888 seq, +0x88c k, +0x8a8/+0x8ac times	3D channel +0x1840/+0x1844, seq 1	2420-2425	-
+per-cluster arrays	none in A9/A8 render records	none	-	agent read of the whole file	the A8X claim (4 -> 8) is for 16G77; on 19H394 unknown

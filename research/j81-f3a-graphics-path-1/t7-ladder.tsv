@@ -1,0 +1,10 @@
+step	boot	adds	expect	if it fails
+G0	read-only	g0r after alive: the TA/3D lanes and CHANNEL 0x47/0x48 words	consumer == producer == 0, +0x72c == 0	the lanes were never initialised by the firmware: compare with the CL lane
+G1	empty TA	g1pm + g1ta, A9 record and microsequence, VDM stream = terminate only, 64x64	TA stamp 1; region headers written for every tile (A10); no fault; 0x47+0x72c != 2	G1b: the A8 record (0x568, TE_PSG 0x22000, A8 PM control block, page stack); fault decode as runs 100/115
+G1c	empty TA, second job	G1 twice (seq 2) with the PM record clean	stamp 2	PM reuse rules (A9 CMD_PM vs rec_seq wait)
+G2	clear 32x32	G1 + g2fr: background P1/P3, EOT P2/P4, PBE twiddled 32x32, ISP_CTL with bit 17	3D stamp 1; 1024 words = the clear colour (RGBA8 of e.g. (1, 0, 0, 1) = 0xff0000ff)	stamps but no pixels: ISP_CTL / PBE form (try the A9 record's partition words vs the A8 PBE offsets); no stamp: the record layout
+G2a	3D alone (informational)	g2fr without a TA and without CMD_WAIT	unknown: Apple's 3D-only command is unknown	-
+G3	clear 64x64	2 x 2 tiles over 8 clusters	4096 words	a tile pattern of missing pixels = macrotile / cluster config
+G4	show it	g3draw	a red square on the panel	-
+G5	one flat triangle	VDM stream with one draw (t5), fetch PDS, vertex USC, fragment = P1 with a second colour; clear colour as the background; linear PBE	pixel mask = the CPU reference; background elsewhere	fault = VDM/PPP words; all background = the vertex path (try output to half 0 forms)
+G6	interpolated colour (optional)	one varying, the A8 iterator (f32, 1-2 components, explicit wait)	gradient matching the reference within 1 LSB	the A8 iterator family (SHADERS 76-84)

@@ -1,0 +1,73 @@
+From a0aebbc544832de7fd61fe3fa5144223f7609b14 Mon Sep 17 00:00:00 2001
+From: Martin Puskac <martin@example.invalid>
+Date: Sat, 28 Nov 2026 17:05:46 +0100
+Subject: [PATCH 2/5] arm64: dts: apple: t7001: Add the GPU node, enable it on
+ J81
+
+The A8X's GPU with the bases the j81-gpu bring-up module uses on the
+iPad Air 2 (J81) and the five interrupts of the J81 ADT's sgx node
+(AIC 134-138; 138 is the firmware's software interrupt). Disabled in
+the SoC tree; J81 enables it with its firmware file, Apple's META LDR
+taken from the device's own kernelcache.
+
+The rgx and fender sizes are the A8/A9 nodes' and not measured on the
+A8X; the bridges range covers both bridges the module maps.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/apple/t7001-j81.dts |  6 ++++++
+ arch/arm64/boot/dts/apple/t7001.dtsi    | 24 ++++++++++++++++++++++++
+ 2 files changed, 30 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/apple/t7001-j81.dts b/arch/arm64/boot/dts/apple/t7001-j81.dts
+index aaf8b41..ce3be94 100755
+--- a/arch/arm64/boot/dts/apple/t7001-j81.dts
++++ b/arch/arm64/boot/dts/apple/t7001-j81.dts
+@@ -20,3 +20,9 @@
+ &touchscreen {
+ 	firmware-name = "apple/j81-fwstart.z2fw";
+ };
++
++&gpu {
++	/* The META LDR from the device's own 19H394 kernelcache, never shipped */
++	firmware-name = "apple/gfx-t7001.bin";
++	status = "okay";
++};
+diff --git a/arch/arm64/boot/dts/apple/t7001.dtsi b/arch/arm64/boot/dts/apple/t7001.dtsi
+index 8716534..e47fb1c 100755
+--- a/arch/arm64/boot/dts/apple/t7001.dtsi
++++ b/arch/arm64/boot/dts/apple/t7001.dtsi
+@@ -147,6 +147,30 @@
+ 		nonposted-mmio;
+ 		ranges;
+ 
++		/*
++		 * Bases tested by the j81-gpu bring-up module (rgx 0x201000000,
++		 * fender 0x201e00000, pmgr 0x20e000000 with 0x40000 mapped,
++		 * bridges 0x201f00000 and 0x201f80000); the rgx and fender
++		 * sizes are the A8/A9 nodes' (inferred). Interrupts: the J81
++		 * ADT's sgx node lists AIC 134-138, the last being the
++		 * firmware's software interrupt (SW_SET 0x20e104010 bit 10).
++		 */
++		gpu: gpu@201000000 {
++			compatible = "apple,t7001-gpu";
++			reg = <0x2 0x01000000 0x0 0x100000>,
++			      <0x2 0x01e00000 0x0 0x100000>,
++			      <0x2 0x0e000000 0x0 0x40000>,
++			      <0x2 0x01f00000 0x0 0x101000>;
++			reg-names = "rgx", "fender", "pmgr", "bridges";
++			interrupt-parent = <&aic>;
++			interrupts = <AIC_IRQ 134 IRQ_TYPE_LEVEL_HIGH>,
++				     <AIC_IRQ 135 IRQ_TYPE_LEVEL_HIGH>,
++				     <AIC_IRQ 136 IRQ_TYPE_LEVEL_HIGH>,
++				     <AIC_IRQ 137 IRQ_TYPE_LEVEL_HIGH>,
++				     <AIC_IRQ 138 IRQ_TYPE_LEVEL_HIGH>;
++			status = "disabled";
++		};
++
+ 		cpufreq: performance-controller@202220000 {
+ 			compatible = "apple,t7000-cluster-cpufreq", "apple,s5l8960x-cluster-cpufreq";
+ 			reg = <0x2 0x02220000 0 0x1000>;
+-- 
+2.50.1 (Apple Git-155)
+

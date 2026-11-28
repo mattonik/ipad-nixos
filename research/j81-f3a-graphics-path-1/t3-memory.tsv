@@ -1,0 +1,15 @@
+object	size for 64x64, 1 sample	GPU VA (proposed)	DMA region offset (proposed)	page flags	source	status
+TA channel (A9 form)	0x2c00 (stamps +0x1840, dependency +0x1900, times +0x2800..+0x2817) -> 3 pages	firmware heap 0xe1c0000000 + 0x140000 (fwaddr 0xc0140000)	0x140000-0x142fff	heap flags (as F3_CHAN)	Orchard channel layout	A9 inferred
+3D channel (A9 form)	3 pages	heap + 0x144000 (fwaddr 0xc0144000)	0x144000-0x146fff	heap flags	same	A9 inferred
+PM set, A9 form: control, block list, free list	3 x 16 KiB	heap + 0x148000 (A9: every VM maps the sets at the same shared VA)	0x148000-0x153fff	heap flags	Orchard 1347-1354, 1994-2081	A9 inferred
+PM aux tables, A9 form (MList, macrotile array, VHEAP)	5 pages	VM VA 0x1_01000000 (PC index 4)	0x154000-0x158fff	PM/FW-protect (DRM_PVR_BO_PM_FW_PROTECT)	Orchard 2683-2696	A9 inferred
+PM set, A8 form (instead of the two rows above): control block 0x2000 (36 S records), list, page stack 0x18000, aux tables	0x2000 + 0x2000 + 0x18000 + 36 x 0x80 + 36 x 0x10000 + 0x600 (2.3 MiB)	control in the heap; page stack VM VA 0x1_f0400000, aux 0x1_f0000000 (PC index 7)	0x160000-0x3fffff	page stack: plain; aux: PM-protect	Orchard 4857-5012; A8 BRINGUP 186-199	A8; use only if the A9 form fails at G1
+PM pool	2 blocks x 128 KiB (floor ceil((50 + 4 tiles) / 32) = 2; A8 default 32 blocks)	not mapped (PFNs in the block list or page stack)	0x400000-0x43ffff	-	Orchard 2663-2669, 4889	A9/A8; J81 size unknown (A8X claim: 144 MiB default on iOS)
+region headers	px*py*5 = 16*16*5 = 1280 bytes; A8: a 16-slice ring of 4 KiB mapped twice	VM VA 0x210000 (A8 ring: 0x210000-0x22ffff)	0x440000 (+16 pages for the A8 ring)	plain	s8003_rt_derive; Orchard 5060-5130	A9/A8
+tail pointer cache	roundup_pow2(16)^2 * 8 = 0x800	VM VA 0x230000	0x450000	plain	s8003_rt_derive	-
+VDM control stream	one page	VM VA 0x231000	0x451000	plain (as F3_STREAM)	-	-
+render target 64x64 RGBA8	16 KiB	VM VA 0x240000 (32x32: 4 KiB)	0x452000-0x455fff, sentinel-filled	plain, read back after an SLC flush (as f3j2r)	-	-
+scissor / depth-bias tables	one page, zero	VM VA 0x232000	0x456000	plain	Orchard 2292-2295	needed or not: unknown
+programs: background USC, EOT USC, TA end program, vertex/fragment USC and all PDS programs and data	one page	pipeline heap 0x3_00001000 (single code base 0x3_00000000 on the A8; USC/PDS offsets count from it)	0x457000	as F3_USCPG	A8 SHADERS 17-18; J81 runs 93/95	base tested (compute)
+zero page at VA 0	exists (X2)	VA 0	F3_ZP	-	A10: the EOT store makes a data-less write to VA 0	tested as mapped
+hardware objects at 0x8_00000000 (fence buffer)	exists (E4)	0x8_00000000	F3_OBJ	plain (PM/META-protect stops alive)	A8 BRINGUP 106-112, 172-177	A8: a TA went silent until the fence buffer was mapped in the job's VM; ours is the one VM

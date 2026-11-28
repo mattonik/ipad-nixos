@@ -1,0 +1,52 @@
+From 39bddc02c3e9e2a9a11a2a509f22e086a468d215 Mon Sep 17 00:00:00 2001
+From: Martin Puskac <martin@example.invalid>
+Date: Sat, 28 Nov 2026 17:05:46 +0100
+Subject: [PATCH 1/5] dt-bindings: gpu: apple,s8003-gpu: Add the T7001 (A8X)
+ GPU
+
+The A8X's GPU (T7001, a PowerVR GXA6850 with eight clusters behind
+Apple's Fender block) is powered and booted the A8's way: the node names
+the Rogue core, Fender, the power manager and the two bus bridges, and
+no power domain, as the A8's does.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../devicetree/bindings/gpu/apple,s8003-gpu.yaml          | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml b/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
+index 4ab9aff..6093884 100755
+--- a/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
++++ b/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
+@@ -16,7 +16,8 @@ description: |
+   (apple,t8010-gpu), without that chip's coprocessor and mailbox.
+ 
+   The A8's GPU (GX6450, Apple's G4P) runs the same family of firmware the
+-  same way. Its driver powers the GPU itself, in the order Apple's kernel
++  same way. The A8X's (T7001, GXA6850, eight clusters) has the A8's node:
++  its driver powers it the A8's way, with the A8X's own bridge settings. Its driver powers the GPU itself, in the order Apple's kernel
+   does: the power manager's GPU power state, its PLL and two of its global
+   enables, and the two bus bridges in front of the GPU, so the node names
+   those registers instead of a power domain.
+@@ -37,6 +38,7 @@ properties:
+           - apple,s5l8960x-gpu
+           - apple,s8003-gpu
+           - apple,t7000-gpu
++          - apple,t7001-gpu
+       - items:
+           - const: apple,s8000-gpu
+           - const: apple,s8003-gpu
+@@ -90,7 +92,9 @@ allOf:
+   - if:
+       properties:
+         compatible:
+-          const: apple,t7000-gpu
++          enum:
++            - apple,t7000-gpu
++            - apple,t7001-gpu
+     then:
+       properties:
+         reg:
+-- 
+2.50.1 (Apple Git-155)
+

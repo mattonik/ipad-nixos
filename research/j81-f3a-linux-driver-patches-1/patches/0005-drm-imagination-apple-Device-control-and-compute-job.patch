@@ -1,0 +1,129 @@
+From 6f38fbc8c4289fcfe448f851595496e85dd3c4e0 Mon Sep 17 00:00:00 2001
+From: Martin Puskac <martin@example.invalid>
+Date: Sat, 28 Nov 2026 17:11:27 +0100
+Subject: [PATCH 5/5] drm/imagination: apple: Device control and compute jobs
+ on the A8X
+
+The A8X's 19H394 firmware takes device-control commands as the A9's
+(the first command, slot loads with the firmware's catalogue in slot 0:
+runs 85-87) and compute jobs in the A9's 0x290-byte record and
+39-word microsequence with three differences the j81-gpu bring-up
+module proved on the iPad Air 2 (runs 91-117, one and two jobs per
+boot): the cluster mask at W+0x18 (0xff, eight clusters), the A8
+family's terminate descriptor 0x00900004 at W+0x244, and the A8's
+publish and doorbell (compute on DM2 after Fender's wake).
+
+s8003_submit_compute() takes those as variant fields; the A9's path is
+unchanged. Render jobs are refused by name on the A8X until its TA/3D
+records are established.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/gpu/drm/imagination/pvr_apple_s8003.c | 43 ++++++++++++++++++-
+ 1 file changed, 42 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
+index c2f72a1..732d309 100755
+--- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
++++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
+@@ -300,6 +300,9 @@ struct s8003_variant {
+ 	bool touch;			/* the firmware needs s8003_touch() */
+ 	const struct pvr_meta_ldr_target *ldr;
+ 	bool identity_only;		/* power up and read the core's ID only: no firmware yet */
++	u32 cu_terminate1;		/* W+0x244, the terminate program's descriptor (0: the A9's) */
++	u32 cu_cluster_mask;		/* W+0x18 (0: not written, the A9) */
++	bool cu_dm2;			/* compute is published and rung the A8's way (DM2) */
+ 
+ 	int (*init)(struct pvr_apple *apple);
+ 	void (*image_configure)(struct pvr_apple_s8003 *s);
+@@ -2894,6 +2897,9 @@ static int s8003_submit_frag(struct pvr_apple *apple, struct s8003_vm *vm, struc
+  * it is done first. The microsequence: start, wait for the engine's
+  * "finished" event and its status, finish.
+  */
++static int t7000_publish_check(struct pvr_apple *apple, enum pvr_apple_engine engine);
++static void t7000_publish(struct pvr_apple *apple, enum pvr_apple_engine engine, u32 end);
++
+ static int s8003_submit_compute(struct pvr_apple *apple, struct s8003_vm *vm, struct pvr_job *job)
+ {
+ 	const struct pvr_apple_g5p_cmd_compute *cmd = job->cmd;
+@@ -2911,6 +2917,13 @@ static int s8003_submit_compute(struct pvr_apple *apple, struct s8003_vm *vm, st
+ 	if (err)
+ 		return s8003_submit_error(apple, vm, "compute", err, S8003_REFUSED_SLOT_WAIT,
+ 					  "record slot wait");
++	if (s->v->cu_dm2) {
++		/* the A8's order: everything that can refuse before the record moves */
++		err = t7000_publish_check(apple, APPLE_ENGINE_COMPUTE);
++		if (err)
++			return s8003_submit_error(apple, vm, "compute", err, S8003_REFUSED_PUBLISH,
++						  "publish");
++	}
+ 	seq = apple->last_seq + 1;
+ 	{
+ 		const u32 useq[] = {
+@@ -2934,6 +2947,8 @@ static int s8003_submit_compute(struct pvr_apple *apple, struct s8003_vm *vm, st
+ 	put32(work + 0xc, addr + S8003_CU_DEP);
+ 	put32(work + 0x10, g->config[0]);
+ 	put32(work + 0x14, g->config[1]);
++	if (s->v->cu_cluster_mask)
++		put32(work + 0x18, s->v->cu_cluster_mask);
+ 	put64(work + 0x60, g->tail);
+ 	put64(work + 0x68, g->pds_terminate);
+ 	put64(work + 0x70, cmd->cmd.regs.cdm_ctrl_stream_base);
+@@ -2948,13 +2963,17 @@ static int s8003_submit_compute(struct pvr_apple *apple, struct s8003_vm *vm, st
+ 	put64(work + 0x22c, g->pds_resume);
+ 	put32(work + 0x234, g->pds_resume1);
+ 	put64(work + 0x23c, g->terminate);
+-	put32(work + 0x244, 0x00a00004);
++	put32(work + 0x244, s->v->cu_terminate1 ?: 0x00a00004);
+ 	put32(work + 0x258, addr + S8003_CU_STAMP);
+ 	put32(work + 0x25c, addr + S8003_CU_STAMP + 4);
+ 	put32(work + 0x260, seq);
+ 	put32(work + 0x270, seq);
+ 	put32(p + S8003_CH_RING + ((seq - 1) % S8003_CH_ENTRIES) * 4, w);
+ 	apple->last_seq = seq;
++	if (s->v->cu_dm2) {
++		t7000_publish(apple, APPLE_ENGINE_COMPUTE, seq % S8003_CH_ENTRIES);
++		return seq;
++	}
+ 	err = s8003_publish(apple, APPLE_ENGINE_COMPUTE, seq, seq % S8003_CH_ENTRIES);
+ 	if (err)
+ 		return s8003_submit_error(apple, vm, "compute", err, S8003_REFUSED_PUBLISH,
+@@ -6708,6 +6727,13 @@ static void t7001_init_build(struct pvr_apple *apple, u32 q)
+ 	t7001_init_perf(s, q);
+ }
+ 
++/* No render job on the A8X yet: its TA/3D records are not established (request 43) */
++static int t7001_submit_render(struct pvr_apple *apple, struct s8003_vm *vm, struct pvr_job *job)
++{
++	return s8003_submit_error(apple, vm, "render", -EOPNOTSUPP, S8003_REFUSED_PUBLISH,
++				  "no A8X render path");
++}
++
+ /*
+  * The A8X (T7001, J81) with the 19H394 firmware: the A9's objects and job
+  * records with the A8's slots, doorbell and SoC steps (request 39).
+@@ -6741,6 +6767,21 @@ static const struct s8003_variant s8003_variant_a8x = {
+ 	.idle = t7000_idle,
+ 	.doorbell = t7000_doorbell,
+ 	.no_alive = t7000_no_alive,
++	/* device control: the first command and the slot loads (runs 85-87) */
++	.first_command = s8003_first_command,
++	.vm_map = t7000_vm_map,
++	.vm_put = t7000_vm_put,
++	.vm_unmap = t7000_vm_unmap,
++	/* compute: the A9's record and microsequence (runs 91-117) with the A8X's fields */
++	.engine_done = s8003_engine_done,
++	.prepare_job = s8003_prepare_job,
++	.submit_geom = t7001_submit_render,
++	.submit_frag = t7001_submit_render,
++	.submit_compute = s8003_submit_compute,
++	.cu_terminate1 = T7000_CU_TERMINATE1,	/* 0x00900004 */
++	.cu_cluster_mask = 0xff,		/* eight clusters */
++	.cu_dm2 = true,
++	.report_hang = s8003_report_hang,
+ };
+ 
+ static const struct s8003_variant *s8003_variant_of(const struct pvr_apple_chip *chip)
+-- 
+2.50.1 (Apple Git-155)
+

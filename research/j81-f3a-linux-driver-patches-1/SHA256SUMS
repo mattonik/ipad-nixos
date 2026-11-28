@@ -1,0 +1,10 @@
+abfa6a4968d6c0ab026643624508f0924a98b8bc0d35103499f294b319f9baec  RESULT.md
+7c607def0620bd3348d0b76fb7a334ee8bc37ff8e2c4ab00bc160bd09d5c7150  make_bridge_fw.py
+b875df6875be2534965dd5c4d6bdf9ca435c86c5d5a985ae180b7b4a5bac3304  t1-patches.tsv
+add375bf30b7340b293c1c83352409b29fa68c62f075ad51514ee12086750dc6  t2-values.tsv
+030f9054aea08fc2538f1ec247c8d0056f6bcf0cb96f1ec7fbe344318840385f  t3-module-only.tsv
+8e700085066149ec99589533677b9e264083f5d72cf4b6b1b405e4736eafa4cf  patches/0001-dt-bindings-gpu-apple-s8003-gpu-Add-the-T7001-A8X-GP.patch
+807901935214f69941a346a373363b208aaed35156d4b86c08b8e5bd9300d0d2  patches/0002-arm64-dts-apple-t7001-Add-the-GPU-node-enable-it-on-.patch
+d4854ba91066d2ba580d034a91b9341b78d5b6ca06f59924273dc9abfe158490  patches/0003-drm-imagination-apple-Add-the-T7001-A8X-chip-power-u.patch
+c5e32d92c5c2e963f1329279157891b2a8ad54af7856c0de3ec319c335c52215  patches/0004-drm-imagination-apple-The-A8X-s-firmware-variant-obj.patch
+0c32da6000214bab2fe7ac731c16f1d2fed3e2e6cf08034b22be0edb700af901  patches/0005-drm-imagination-apple-Device-control-and-compute-job.patch
