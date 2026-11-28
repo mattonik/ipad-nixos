@@ -1,0 +1,30 @@
+word	struct	fields	packed	source	status	check
+VDM_STATE0	VDM_STATE0	vs_data_addr_present=1 vs_other_present=1 cam_size=95 flatshade_control=0	0x4c002f80	Mesa gfx.c 2851-2856 (request 43 t5)	orchard-mesa; cam_size from G5P_VDM_CAM_SIZE	
+VDM_STATE2	VDM_STATE2	vs_pds_data_base_addr=5120	0x00001400	gfx.c 2891-2899	offset of the fetch data in our programs page	
+VDM_STATE3	VDM_STATE3	vs_pds_code_base_addr=5184	0x00001440	gfx.c 2857	offset of the fetch code	
+VDM_STATE4	VDM_STATE4	vs_output_size=4	0x00000004	gfx.c 2860	inferred (position only)	
+VDM_STATE5	VDM_STATE5	vs_pds_data_size=2 vs_pds_temp_size=2 vs_usc_unified_size=4	0x00001082	gfx.c 2863-2878, base 0x1082 (:73)	orchard-mesa	g5p constant 0x00001082: same
+INDEX_LIST0	INDEX_LIST0	index_count_present=1 index_instance_count_present=1 index_offset_present=1 primitive_topology=TRI_LIST	0x6e000600	pvr_arch_g5p_vertex.c 89-121: A8 0x6e000000 | topology, then 3, 0, 0	A8 capture (topology placement inferred)	
+INDEX_LIST0 (generic Rogue)	INDEX_LIST0	index_count_present=1 primitive_topology=TRI_LIST	0x68000600	cmd.c 9635-9686	generic; not the A8 form	
+INDEX_LIST2	INDEX_LIST2	index_count=3	0x00000003	cmd.c 9694-9710	orchard-mesa	
+TA_STATE_HEADER (draw)	STATE_HEADER	pres_stream_out_size=1 pres_ppp_ctrl=1 pres_varying_word2=1 pres_varying_word1=1 pres_varying_word0=1 pres_outselects=1 pres_wclamp=1 pres_viewport=1 pres_region_clip=1 pres_pds_state_ptr3=1 pres_pds_state_ptr0=1 pres_ispctl_dbsc=1 pres_ispctl_fb=1 pres_ispctl_fa=1 pres_ispctl=1	0x007f0e67	cmd.c 2844-2858	orchard-mesa (generic)	Mesa generic 0x007f0e67: same
+ISPCTL	STATE_ISPCTL	upass=15 bpres=1	0x03c40000	g5p gfx.c 2667-2674 (upass 15, bpres, no scissor)	orchard-mesa	
+ISPA	STATE_ISPA	objtype=TRIANGLE passtype=OPAQUE dwritedisable=1 dfbztestenable=1 dcmpmode=ALWAYS pointlinewidth=15	0x003e0f00	g5p gfx.c 2675-2682	orchard-mesa	Mesa generic (no depth test bit) 0x002e0f00: decodes as objtype=TRIANGLE(0), passtype=OPAQUE(0), dwritedisable=1, dcmpmode=ALWAYS(7), pointlinewidth=15
+ISPB	STATE_ISPB	scmpmode=ALWAYS	0x0e000000	gfx.c 2683	orchard-mesa	Mesa generic 0x0e000000: same
+REGION_CLIP0	REGION_CLIP0	mode=OUTSIDE left=0 right=1	0x80000001	gfx.c 2740-2748	orchard-mesa	Mesa generic 0x80000001: same
+REGION_CLIP1	REGION_CLIP1	top=0 bottom=1	0x00000001	gfx.c 2740-2748	orchard-mesa	Mesa generic 0x00000001: same
+OUTPUT_SEL	OUTPUT_SEL	vtxsize=4 rhw_pres=1	0x04010000	gfx.c 2613-2637	orchard-mesa (vtxsize: position only)	
+PPP_CTRL (A8)	STATE_PPP_CTRL	clip_mode=FRONT_REAR drawclippededges=1 wclampen=1 flatshade_vtx=VTX_VERTEX_0	0x000006a0	gfx.c 2762-2780: Apple A8 0x6a0, A9 0x4a0	A8 capture	Apple A8 0x000006a0: same
+STREAM_OUT1 (A8)	STATE_STREAM_OUT1	pds_data_size=1 pds_temp_size=1	0x00000011	gfx.c 2797-2812: A8 0x11, A9 0x4022	A8 capture	Apple A8 0x00000011: same
+PDS_SIZEINFO1	STATE_PDS_SIZEINFO1	pds_uniformsize=1	0x00800000	gfx.c 1066-1103	orchard-mesa	
+PDS_SIZEINFO2	STATE_PDS_SIZEINFO2	usc_sharedsize=1	0x00800000	gfx.c 1066-1103 (shared size as the background)	inferred	
+viewport a0, m0, a1, m1	-	-	0x42000000 x4 (32.0)	-	-	-
+viewport a2, m2	-	-	0x00000000, 0x3f800000	-	-	-
+WCLAMP (A8/A9 record value)	-	-	0x1e3ce508 (Mesa generic 1e-13 = 0x29e12e13)	-	-	-
+VARYING0..2	-	-	0, 0, 0	-	-	-
+STREAM_OUT0, STREAM_OUT2	-	-	stream0_ta_output; HALT data address (not packed: fields in ppp.xml STATE_STREAM_OUT0/2)	-	-	-
+PDS SHADERBASE / TEXUNICODEBASE / UNIFORMDATABASE / VARYINGBASE	-	-	the clear kick data, the clear DMA code, the colour data (second colour), a HALT program	-	-	-
+fetch PDS (A8 capture)	-	-	e0180002 fc00000a d3000000 (DDMAD, DOUTU, HALT): no DDMAD in our tested forms	-	-	-
+vertex USC	-	-	reads r4..r7, outputs 0-3 with Mesa g5p_usc_vout (1e10 / 1e11 SH 00 / 1e11 SH 01 k 00 / last 5e11 SH c1 k 00): words not produced, the encoder file is not in this context	-	-	-
+fragment USC	-	-	the clear program (72 bytes) with the triangle colour in common dwords 0..3 (inferred)	-	-	-
+vertex data	-	-	3 x 16 bytes f32 (x, y, z, w): (-0.5,-0.5,0,1) (0.5,-0.5,0,1) (0,0.5,0,1)	-	-	-

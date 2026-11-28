@@ -1,0 +1,2 @@
+# G1: no 3D job: the target keeps its sentinel; check the TA stamp, the region headers and the TPC
+rt_words 4096 all 0xdead0001
