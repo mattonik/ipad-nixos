@@ -1,0 +1,12 @@
+word(s)	op (word & 0x3f)	meaning (firmware decode)	A9 wait (ours)	A8 wait (Orchard t7000_3d_wait)	status
+0x201	1 (handler 0x80005ba4)	waits until a firmware event-flag word has the requested bits (set by the event handler), then clears them; the bits are taken from the word (decoding not finished)	first word	first word	fwdis; which flag: unknown (likely the end-of-render event)
+0x138204, 0x10	4 (0x80005534), immediate form ((word & 0xf00) == 0x200)	write RGX (word >> 12) = 0x138 (EVENT_CLEAR) <- 0x10	yes	yes	fwdis
+0xf, <channel 0x48 + 0x724>	0xf	an operation on the 3D channel object	no	yes	fwdis (op not decoded)
+0x14, 0x109f	0x14, 0x1f	(not decoded)	after the ZLS step	twice	unknown
+0x8388204, i	4	write RGX 0x8388 <- i (the A9's index; on J81 0x8388 indexes 0xfc0)	i = 0, 1 before each 0x1040 poll	absent	fwdis
+0x104000a, mask, value	0xa (0x80005b50)	poll RGX 0x1040 until (reg & mask) == value (retries otherwise)	0x1f/0x1f for i = 0, 1; at the end 8/8 for i = 0, 1	0x1f/0x1f once; 8/8 once	fwdis
+0xf48008	8 (0x8000538c)	read RGX 0xf48 (ISP_ZLSCTL) into a scratch slot	yes	yes	fwdis
+0x10000015, 4, 0	0x15	a conditional on the scratch value (ZLS in use?)	yes	yes	not decoded
+0x13000a, 0x4000, 0x4000	0xa	poll EVENT_STATUS (0x130) until bit 14 is set	yes	yes	fwdis
+0x138204, 0x4000	4	clear EVENT_STATUS bit 14	yes	yes	fwdis
+J81's own pipe-idle loops	-	seg0 0x10018bf4 / 0x10018cb4: for each pipe i < count: write 0x8238 <- i, poll 0x1040 & 8 == 8 (and & 0x1f == 0x1f): the A8X selects the pipe through 0x8238, not 0x8388	-	-	fwdis
