@@ -1,0 +1,10 @@
+step	payload	one change	result tells
+1	spin256prog	spin256 plus a progress store (rounds done) at C[256 + g] in every round	how many rounds ran: the same count in every lane = a time or instruction budget; 256 with no sum = only the final store is lost
+2	spin256q1	W+0x244 descriptor 0x10900004 (usc_seq_dep)	PASS: the context-store/terminate task was cutting the kernel off and must wait for the USC: the fix (apply to every payload)
+3	spin256q2	W+0x244 0x30900004 (pds_seq_dep + usc_seq_dep)	as step 2
+4	spin256q3	W+0x244 0x00900005 (fence)	as step 2
+5	spin32, then spin16 or spin64, spin8, spin128	no loads, N rounds	binary search on the threshold (5 rounds pass, 256 fail)
+6	line200, then line100 or line380, line50	N adds in a straight line, no jump	the same threshold in instructions without jumps: jumps or instructions/time
+7	line360early	360 adds with a marker first	cut off inside a straight line, as spin256early in a loop
+8	spin256g32	spin256 over 32 workgroups (1024 lanes, one buffer)	which groups finish: early-dispatched groups landing = the cut-off follows the CDM's end
+-	(request 47) spin256f2, f3, f4	in-kernel fence; c401 in K3; c401 in K4	still untested; f1 (flush task) did not help (run 130)
