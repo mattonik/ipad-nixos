@@ -797,6 +797,7 @@ static struct {
 	u64 pds_va;
 	u32 m2[8], m2sel, m2match, j2q, seq;
 	bool gfx;
+	u32 tq;
 	u32 n1[8], n2[8], b08_ms, b08_zero, s1_ms, s1_ready;
 	bool s1_issued, dc_nokick;
 	u32 cur, chg4[8], chgsel;
@@ -2570,6 +2571,7 @@ static int f3_g2fr(void)
 	if (cons != prod || prod >= 256)
 		return fail(-EBUSY, "g2fr-lane-busy");
 	f3_drain();
+	f3.tq = 0;
 	for (i = 0; i < 0x4000; i += 4)				/* the render target: sentinel */
 		writel(0xdead0001u, f3.cpu + F3_TGT + i);
 	memset(f3.cpu + ch, 0, 0x3000);
@@ -2748,6 +2750,58 @@ static int f3_g2r(void)
 	f3.m2[6] = f3_rd(F3_TGT + 4 * (nw - 1));
 	f3.m2[7] = v;
 	f3.m2sel = 59;
+	return 0;
+}
+
+/* g2t (read only): the firmware's own trace records (R36 ring, root +0x38 ctl / +0x3c buf, 256 x 36-byte records, producer at ctl +0x10): the last 12 records oldest first as one stream of 108 words; each call returns the next 8 words (14 calls cover all, the last has 4 valid + zeros). f3.tq counts calls (reset by g2fr and by a call that wraps). m2 = words, label mKr (m2sel 60). */
+static int f3_g2t(void)
+{
+	u32 ctl = f3_rd(F3_ROOT + 0x38), buf = f3_rd(F3_ROOT + 0x3c), p, i, w, r, e;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	if ((ctl & 0xff000000u) != 0xc0000000u || (buf & 0xff000000u) != 0xc0000000u)
+		return fail(-EINVAL, "g2t-root");
+	ctl &= 0xffffff;
+	buf &= 0xffffff;
+	if (ctl + 0x14 > f3.heap_used || buf + 256 * 36 > f3.heap_used)
+		return fail(-EINVAL, "g2t-range");
+	p = f3_rd(ctl + 0x10) & 0xff;
+	if (f3.tq >= 14)
+		f3.tq = 0;
+	for (i = 0; i < 8; i++) {
+		w = f3.tq * 8 + i;
+		if (w >= 108) {
+			f3.m2[i] = 0;
+			continue;
+		}
+		r = (p - 12 + w / 9) & 0xff;
+		e = buf + r * 36 + 4 * (w % 9);
+		f3.m2[i] = f3_rd(e);
+	}
+	f3.tq++;
+	f3.m2sel = 60;
+	return 0;
+}
+
+/* g2x (read only, state 1): RGX registers the firmware's 3D/TA start ops load from the records, read back after the job: call 1 = 0xf18 ISP_MTILE_SIZE, 0xf38 ISP_CTL, 0x618/0x620/0x628 EVENT_PIXEL_PDS_CODE/DATA/INFO, 0x6a0, 0x6a8, 0x6b0 PDS_BGRND0-2; call 2 = 0x6b8 PDS_BGRND3, 0x1510, 0x1550 PBESTATE_REG_WORD0/1 (target 0), 0xc28 TE_PSG, 0x408 VDM_CTRL_STREAM_BASE, 0x470 (TA program pointer), 0x4a0 (CDM context-store status), 0x130 EVENT_STATUS. Label mKs (m2sel 61). */
+static int f3_g2x(void)
+{
+	static const u16 off[2][8] = {
+		{ 0xf18, 0xf38, 0x618, 0x620, 0x628, 0x6a0, 0x6a8, 0x6b0 },
+		{ 0x6b8, 0x1510, 0x1550, 0xc28, 0x408, 0x470, 0x4a0, 0x130 },
+	};
+	static u32 call;
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "g2x-not-state-1");
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = readl(core_regs + off[call & 1][i]);
+	call++;
+	f3.m2sel = 61;
 	return 0;
 }
 
@@ -3416,6 +3470,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2p();
 	else if (sysfs_streq(buf, "g2r"))
 		ret = f3_g2r();
+	else if (sysfs_streq(buf, "g2t"))
+		ret = f3_g2t();
+	else if (sysfs_streq(buf, "g2x"))
+		ret = f3_g2x();
 	else if (sysfs_streq(buf, "f3jn"))
 		ret = f3_jn();
 	else if (sysfs_streq(buf, "f3draw"))
