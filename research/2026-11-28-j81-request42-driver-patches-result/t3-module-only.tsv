@@ -1,0 +1,12 @@
+module part (source/j81-gpu.c)	what it is	in a driver?
+sysfs 'step' interface, the step names (precheck, pmgr, h0..h11, f3*), the status line	the runner's one-step-per-call protocol with the watchdog supervisor	no
+the supervisor handshake, the 480-byte status cap, 'crumb' framebuffer marks (fb_breadcrumb.h), z0-z2	debugging a hard-hanging SoC	no
+skip_pll1/skip_pll4 parameters, *_attempted atomics, irq-off batches (AT, h-steps)	one-shot experiment guards	no
+the F3 blob: the host-built heap image, header words, J1/J2 payload blocks, f3upload/f3load	firmware staging from a host-built image	no: the driver loads the LDR itself (request_firmware) and builds the init data (0004)
+f3poll/f3sum/f3chg/f3pc/f3pch/f3meta/f3t1/f3regA-C/f3timer, slave-port META reads	inspection of the firmware's memory and PCs	no (debugfs at most, read-only)
+f3kick/f3dcK/f3dcN/f3bc8/f3b08w and other single host writes	experiments on the doorbell	no
+f3halt, f3t1start	stopping thread 0, starting thread 1 by hand	no
+J2 output page with the sentinel, f3j2r SLC flush + readback, f3j2q	test-only readback of a job's output	no (userspace reads its own buffers)
+f3draw	drawing into the boot framebuffer	no
+the ring drain (f3drn)	keeps the firmware alive	yes, and Orchard has it (s8003_drain)
+the PMGR prerequisites, bridges, ConfigRAM boot stream, page-table flags, init data, slot loads, the compute record	the bring-up results	yes (0003-0005)

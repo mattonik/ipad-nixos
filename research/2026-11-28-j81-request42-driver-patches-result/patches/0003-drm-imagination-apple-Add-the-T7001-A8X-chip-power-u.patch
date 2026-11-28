@@ -1,0 +1,412 @@
+From 0bec74707b2f9576a0f418d0d77b0228e0490190 Mon Sep 17 00:00:00 2001
+From: Martin Puskac <martin@example.invalid>
+Date: Sat, 28 Nov 2026 17:08:14 +0100
+Subject: [PATCH 3/5] drm/imagination: apple: Add the T7001 (A8X) chip:
+ power-up and identity
+
+The A8X's GPU (J81) powers the A8's way with three SoC differences the
+j81-gpu bring-up module established on the device: guarded PMGR stores
+before the power-up (PLL1, PLL4 +8 and the MCC bank enable, each checked
+before and after), a SOC_TVM status word that must read 1, and its own
+bridge settings. Those settings come from the device's ADT and are not
+part of the driver: they are read from a firmware file of {offset,
+value} pairs (apple/gfx-t7001-bridges.bin) and written after every
+power-on.
+
+The core reports CORE_REVISION 0x00070500 and CORE_ID 0x011b0803
+(BVNC 7.5.8.3). The variant stops after the identity read: its
+firmware path (the 19H394 image with the A9's objects and the A8's
+slots and doorbell) follows. Unknown and marked FIXME: the A8X's
+readChipInfo, its SLC boot-stream values, the A8's perf-record check
+and its BorderColorTable.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/gpu/drm/imagination/pvr_apple.h       |   1 +
+ drivers/gpu/drm/imagination/pvr_apple_s8003.c | 209 +++++++++++++++++-
+ drivers/gpu/drm/imagination/pvr_device.c      |   3 +
+ drivers/gpu/drm/imagination/pvr_drv.c         |  10 +
+ 4 files changed, 220 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/gpu/drm/imagination/pvr_apple.h b/drivers/gpu/drm/imagination/pvr_apple.h
+index c15f51c..1a22c67 100755
+--- a/drivers/gpu/drm/imagination/pvr_apple.h
++++ b/drivers/gpu/drm/imagination/pvr_apple.h
+@@ -29,6 +29,7 @@ extern const struct pvr_power_sequence_ops pvr_power_sequence_ops_apple;
+ extern const struct pvr_apple_chip pvr_apple_chip_s5l8960x;
+ extern const struct pvr_apple_chip pvr_apple_chip_s8003;
+ extern const struct pvr_apple_chip pvr_apple_chip_t7000;
++extern const struct pvr_apple_chip pvr_apple_chip_t7001;
+ extern const struct pvr_apple_chip pvr_apple_chip_t8010;
+ 
+ /*
+diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
+index abfb753..841c5be 100755
+--- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
++++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
+@@ -257,6 +257,12 @@ struct t7000_soc {
+ 	bool slc;			/* SLC_CTRL_MISC and 0x3808 in the boot stream */
+ 	u32 rev_major;			/* CORE_REVISION[23:16] */
+ 	u32 chip_info[3];		/* without an ID read */
++	/* The A8X (T7001) */
++	u32 rev;			/* CORE_REVISION accepted exactly (0: the rev_major rule) */
++	bool no_perf_records;		/* no check of the GPU perf records at PMGR 0x1c000 */
++	u32 tvm_status;			/* PMGR word that reads 1 once SOC_TVM is on (0: none) */
++	int (*prereq)(struct pvr_apple_s8003 *s);	/* PMGR steps before the GPU powers */
++	const char *bridge_fw;		/* the bridge settings as a firmware file, not in the driver */
+ };
+ 
+ /*
+@@ -292,6 +298,7 @@ struct s8003_variant {
+ 	u32 ldr_conf_count;		/* the image's register writes, if a fixed number */
+ 	bool touch;			/* the firmware needs s8003_touch() */
+ 	const struct pvr_meta_ldr_target *ldr;
++	bool identity_only;		/* power up and read the core's ID only: no firmware yet */
+ 
+ 	int (*init)(struct pvr_apple *apple);
+ 	void (*image_configure)(struct pvr_apple_s8003 *s);
+@@ -511,6 +518,8 @@ struct pvr_apple_s8003 {
+ 	void __iomem *pmgr;		/* the power manager: GPU power state, PLL5 */
+ 	void __iomem *bridges;		/* the GPU's two bus bridges */
+ 	u8 *border;			/* BorderColorTable's contents (firmware file) */
++	u32 (*bridge_tab)[2];		/* soc->bridge_fw: {offset in "bridges", value} */
++	unsigned int bridge_n;
+ 	u32 chip_info[3];		/* PLATFORM +0x300..+0x308, from the core's ID */
+ 	struct s8003_mem hwobj[4];	/* the hardware objects at 0x8_00000000 */
+ 	struct s8003_mem a7_scratch;	/* the A7's: GPU VA 0xff_ffff_f000 */
+@@ -3172,6 +3181,10 @@ static int pvr_apple_s8003_init(struct pvr_apple *apple)
+ 			return err;
+ 	}
+ 	s8003_irq_init(apple);
++	if (v->identity_only) {
++		apple->heap = &s->idle;
++		return 0;
++	}
+ 	err = s8003_layout_plan(v, &s->layout);
+ 	if (err)
+ 		return err;
+@@ -3238,6 +3251,10 @@ static int pvr_apple_s8003_start(struct pvr_apple *apple)
+ 	u32 q = pvr_apple_start_power_state(apple);
+ 	int err;
+ 
++	if (v->identity_only) {
++		dev_info(apple_dev(apple), "%s: identity read only, the firmware is not started\n", v->name);
++		return -ENODEV;
++	}
+ 	if (!s->shared.obj) {
+ 		err = v->map(apple);
+ 		if (err)
+@@ -3749,6 +3766,69 @@ static const struct t7000_soc t7000_soc_a7 = {
+ 	.chip_info = { 1, 4, 4 },
+ };
+ 
++/*
++ * The A8X (T7001, J81) PMGR steps the j81-gpu bring-up module makes before
++ * the GPU powers (runs 12-117), each a guarded store with a read-back: PLL4
++ * (and PLL1) +8 from their Linux values, then the MCC bank enable (bit 31) in
++ * five words. A word not at its expected value means something else set the
++ * SoC up: refuse rather than guess.
++ */
++#define T7001_PMGR_PLL1			0x1008
++#define T7001_PMGR_PLL4			0x4008
++#define T7001_PMGR_TVM_STATUS		0x2d100
++#define T7001_MCC_BANK			BIT(31)
++#define T7001_MCC_CMP			0xbfffffffU	/* bit 30 may change by itself */
++
++static int t7001_store(struct pvr_apple_s8003 *s, u32 off, u32 old, u32 val, u32 mask)
++{
++	u32 cur = pmgr_read(s, off);
++
++	if ((cur & mask) != (old & mask)) {
++		dev_err(apple_dev(s->apple), "PMGR %#x reads %#x, not %#x: not touched\n", off, cur, old);
++		return -EBUSY;
++	}
++	writel(val, s->pmgr + off);
++	cur = pmgr_read(s, off);
++	if ((cur & mask) != (val & mask)) {
++		dev_err(apple_dev(s->apple), "PMGR %#x reads %#x after %#x\n", off, cur, val);
++		return -EIO;
++	}
++	return 0;
++}
++
++static int t7001_prereq(struct pvr_apple_s8003 *s)
++{
++	static const struct { u32 off, old; } mcc[] = {
++		{ 0x22000, 0x00000000 }, { 0x22090, 0x09070300 }, { 0x220a0, 0x09040300 },
++		{ 0x220b0, 0x09060300 }, { 0x22130, 0x09040300 },
++	};
++	unsigned int i;
++	int err;
++
++	/* PLL1 is not needed for the identity read (the module's skip_pll1); kept as the module runs */
++	err = t7001_store(s, T7001_PMGR_PLL1, 0x80480348, 0x40480348, ~0u);
++	if (!err)
++		err = t7001_store(s, T7001_PMGR_PLL4, 0x88480348, 0x48480348, ~0u);
++	for (i = 0; !err && i < ARRAY_SIZE(mcc); i++)
++		err = t7001_store(s, mcc[i].off, mcc[i].old, mcc[i].old | T7001_MCC_BANK, T7001_MCC_CMP);
++	return err;
++}
++
++static const struct t7000_soc t7000_soc_t7001 = {
++	.ps_gfx = T7000_PMGR_PS_GFX,		/* 0x20320, tested */
++	.pll = T7000_PMGR_PLL5,			/* 0x5004 bit 30, tested */
++	.pll_lock = T7000_PLL_LOCKED,
++	.a8_globals = true,			/* MISC_ACG, SOC_TVM, the voltage manager: tested */
++	.no_perf_records = true,		/* FIXME(unknown): the A8's records at 0x1c000 were never read on J81 */
++	.tvm_status = T7001_PMGR_TVM_STATUS,	/* reads 1 after SOC_TVM, tested */
++	.prereq = t7001_prereq,
++	.bridge_fw = "apple/gfx-t7001-bridges.bin",
++	.slc = true,				/* FIXME(unknown): J81's SLC_CTRL_MISC/0x3808 values (P2) */
++	.rev_major = 7,
++	.rev = 0x00070500,			/* CORE_REVISION on J81, tested; CORE_ID 0x011b0803 */
++	.chip_info = { 0, 0, 0 },		/* FIXME(unknown): the A8X's readChipInfo (A8: {2, 4}) */
++};
++
+ /*
+  * The root and shared memory as the A8's firmware finds it when it starts
+  * (0x8466578, 0x8467770; values from P4): where its objects are, the heaps'
+@@ -4103,6 +4183,12 @@ static void t7000_bridges(struct pvr_apple_s8003 *s)
+ {
+ 	unsigned int i;
+ 
++	if (s->bridge_n) {
++		/* the SoC's own table, in its order (t7000_init() checked the offsets) */
++		for (i = 0; i < s->bridge_n; i++)
++			writel(s->bridge_tab[i][1], s->bridges + s->bridge_tab[i][0]);
++		return;
++	}
+ 	writel(s->v->soc->bridge_val, s->bridges + s->v->soc->bridge_reg);
+ 	for (i = 0; i < ARRAY_SIZE(t7000_bridge11); i++)
+ 		writel(t7000_bridge11[i], s->bridges + 0x80000 + 4 * i);
+@@ -4173,12 +4259,17 @@ static int t7000_boot(struct pvr_apple *apple)
+ 		dev_err(apple_dev(apple), "the GPU is powered already: not touched\n");
+ 		return -EBUSY;
+ 	}
+-	for (n = 1; n <= 3; n++) {
++	for (n = 1; n <= 3 && !s->v->soc->no_perf_records; n++) {
+ 		if (!(pmgr_read(s, T7000_PMGR_GPU_TABLE + 0x10 * n) & T7000_GPU_TABLE_VALID)) {
+ 			dev_err(apple_dev(apple), "GPU performance record %u not valid\n", n);
+ 			return -EIO;
+ 		}
+ 	}
++	if (s->v->soc->prereq) {
++		err = s->v->soc->prereq(s);
++		if (err)
++			return err;
++	}
+ 	val = pmgr_read(s, T7000_PMGR_MISC_ACG);
+ 	if (!(val & 1))
+ 		writel(val | 1, s->pmgr + T7000_PMGR_MISC_ACG);
+@@ -4191,6 +4282,11 @@ static int t7000_boot(struct pvr_apple *apple)
+ 		writel(val | 1, s->pmgr + T7000_PMGR_SOC_TVM);
+ 		udelay(100);
+ 	}
++	if (s->v->soc->tvm_status &&
++	    readl_poll_timeout(s->pmgr + s->v->soc->tvm_status, val, val == 1, 10, 1000)) {
++		dev_err(apple_dev(apple), "SOC_TVM status %#x, not 1\n", val);
++		return -EIO;
++	}
+ 	msleep(T7000_SETTLE_MS);	/* the SRAM rail SOC_TVM raises, before the GPU powers */
+ 	/* K3 (0x84973ac): minimum state 0, history cleared */
+ 	val = readl(ps);
+@@ -4240,6 +4336,8 @@ static bool t7000_rev_ok(struct pvr_apple_s8003 *s, u32 rev)
+ {
+ 	u32 minor = FIELD_GET(GENMASK(15, 8), rev);
+ 
++	if (s->v->soc->rev)
++		return rev == s->v->soc->rev;
+ 	if (s->v->soc->rev_major == 3)
+ 		return rev == T7000_CORE_REVISION;
+ 	return FIELD_GET(GENMASK(23, 16), rev) == 1 && !(rev & 0xff0000ff) &&
+@@ -4282,8 +4380,8 @@ static int pvr_apple_t7000_read_gpu_id(struct pvr_apple *apple, struct pvr_gpu_i
+ 		return -ENODEV;
+ 	}
+ 	/* readChipInfo: {2, 4} on the A8; {1, 3} or {1, 4} (minor 0x46) on the A7; the cores */
+-	s->chip_info[0] = s->v->soc->rev_major == 3 ? 2 : 1;
+-	s->chip_info[1] = s->v->soc->rev_major == 3 ? 4 :
++	s->chip_info[0] = s->v->soc->rev ? s->v->soc->chip_info[0] : s->v->soc->rev_major == 3 ? 2 : 1;
++	s->chip_info[1] = s->v->soc->rev ? s->v->soc->chip_info[1] : s->v->soc->rev_major == 3 ? 4 :
+ 			  FIELD_GET(GENMASK(15, 8), rev) == 0x46 ? 4 : 3;
+ 	s->chip_info[2] = FIELD_GET(GENMASK(15, 8), id);
+ 	dev_info(apple_dev(apple), "%s GPU: CORE_REVISION %#010x CORE_ID %#010x\n", s->v->name,
+@@ -6237,6 +6335,50 @@ static void __iomem *t7000_ioremap(struct device *dev, const char *name)
+  * beside the firmware. Without them the GPU is not started: the firmware
+  * runs only as the bring-up module ran it.
+  */
++/*
++ * The SoC's bridge settings from a firmware file: little-endian {u32 offset in
++ * the "bridges" range, u32 value} pairs, written in file order after every
++ * GPU power-on. The values come from the device's own ADT (the A8X's 66
++ * stores: the j81-gpu module's bridge plan) and are not part of the driver.
++ */
++static int t7000_bridges_load(struct pvr_apple_s8003 *s, struct device *dev)
++{
++	struct resource *res = platform_get_resource_byname(to_platform_device(dev),
++							     IORESOURCE_MEM, "bridges");
++	const struct firmware *fw;
++	unsigned int i, n;
++	int err;
++
++	err = request_firmware(&fw, s->v->soc->bridge_fw, dev);
++	if (err)
++		return dev_err_probe(dev, err, "no %s\n", s->v->soc->bridge_fw);
++	n = fw->size / 8;
++	if (!n || fw->size % 8 || n > 256) {
++		dev_err(dev, "%s: %zu bytes, not 1-256 {offset, value} pairs\n", s->v->soc->bridge_fw, fw->size);
++		err = -EINVAL;
++		goto out;
++	}
++	s->bridge_tab = devm_kcalloc(dev, n, sizeof(*s->bridge_tab), GFP_KERNEL);
++	if (!s->bridge_tab) {
++		err = -ENOMEM;
++		goto out;
++	}
++	for (i = 0; i < n; i++) {
++		s->bridge_tab[i][0] = get_unaligned_le32(fw->data + 8 * i);
++		s->bridge_tab[i][1] = get_unaligned_le32(fw->data + 8 * i + 4);
++		if (s->bridge_tab[i][0] % 4 || s->bridge_tab[i][0] >= resource_size(res)) {
++			dev_err(dev, "%s: offset %#x outside the bridges\n", s->v->soc->bridge_fw,
++				s->bridge_tab[i][0]);
++			err = -EINVAL;
++			goto out;
++		}
++	}
++	s->bridge_n = n;
++out:
++	release_firmware(fw);
++	return err;
++}
++
+ static int t7000_init(struct pvr_apple *apple)
+ {
+ 	struct device *dev = apple_dev(apple);
+@@ -6249,6 +6391,13 @@ static int t7000_init(struct pvr_apple *apple)
+ 	if (!s->pmgr || !s->bridges)
+ 		return dev_err_probe(dev, -EINVAL, "no power manager or bridge registers\n");
+ 
++	if (s->v->soc->bridge_fw) {
++		err = t7000_bridges_load(s, dev);
++		if (err)
++			return err;
++	}
++	if (!s->v->soc->border_fw)
++		return 0;	/* FIXME(unknown): the A8X's BorderColorTable, with its hardware objects (P2) */
+ 	err = request_firmware(&border, s->v->soc->border_fw, dev);
+ 	if (err)
+ 		return dev_err_probe(dev, err, "no %s\n", s->v->soc->border_fw);
+@@ -6399,8 +6548,29 @@ static const struct s8003_variant s8003_variant_a7 = {
+ 	.event_fault = t7000_event_fault,
+ };
+ 
++/*
++ * The A8X (T7001, J81) with the 19H394 firmware: the A9's objects and job
++ * records with the A8's slots, doorbell and SoC steps (request 39). This step
++ * powers the GPU and reads its ID only; the firmware follows.
++ */
++static const struct s8003_variant s8003_variant_a8x = {
++	.name = "A8X",
++	.soc = &t7000_soc_t7001,
++	.page_size = SZ_4K,
++	.identity_only = true,
++	.init = t7000_init,
++	.unmap = t7000_unmap,
++	.boot = t7000_boot,
++	.core_off = t7000_core_off,
++	.idle = t7000_idle,
++	.doorbell = t7000_doorbell,
++	.no_alive = t7000_no_alive,
++};
++
+ static const struct s8003_variant *s8003_variant_of(const struct pvr_apple_chip *chip)
+ {
++	if (chip == &pvr_apple_chip_t7001)
++		return &s8003_variant_a8x;
+ 	if (chip == &pvr_apple_chip_t7000)
+ 		return &s8003_variant_a8;
+ 	if (chip == &pvr_apple_chip_s5l8960x)
+@@ -6543,6 +6713,39 @@ const struct pvr_apple_chip pvr_apple_chip_t7000 = {
+ 	.irq_ack = pvr_apple_s8003_irq_ack,
+ };
+ 
++/*
++ * The A8X (T7001, J81): the A8's chip with the A8X's firmware and variant.
++ * Jobs are not wired yet (the variant is identity only).
++ */
++const struct pvr_apple_chip pvr_apple_chip_t7001 = {
++	.fw_name = "apple/gfx-t7001.bin",
++	.perf_state_max = 1,
++	.compute_stream = &pvr_apple_g5p_cmd_compute_stream,
++	.gate_off_ms = 10,
++	.wait_deadline = true,
++	.fault_skips_done = true,
++	.irq_thread = true,
++	.irq_poll_us = 250,
++	.heaps = t7000_heaps,
++	.read_gpu_id = pvr_apple_t7000_read_gpu_id,
++	.init = pvr_apple_s8003_init,
++	.boot = pvr_apple_s8003_boot,
++	.start = pvr_apple_s8003_start,
++	.stop = pvr_apple_s8003_stop,
++	.idle = pvr_apple_s8003_idle,
++	.fini = pvr_apple_s8003_fini,
++	.restore_image = pvr_apple_s8003_restore_image,
++	.report_hang = pvr_apple_s8003_report_hang,
++	.prepare_job = pvr_apple_s8003_prepare_job,
++	.submit = pvr_apple_s8003_submit,
++	.engine_done = pvr_apple_s8003_engine_done,
++	.events = pvr_apple_s8003_events,
++	.vm_init = pvr_apple_s8003_vm_init,
++	.vm_fini = pvr_apple_s8003_vm_fini,
++	.mmu_flush = pvr_apple_s8003_mmu_flush,
++	.irq_ack = pvr_apple_s8003_irq_ack,
++};
++
+ /*
+  * The A7 (S5L8960X): the A8's chip with the A7's firmware. Its firmware
+  * runs the A8's host interface; jobs are wired as the A8's but untested on
+diff --git a/drivers/gpu/drm/imagination/pvr_device.c b/drivers/gpu/drm/imagination/pvr_device.c
+index 555d02b..d1fd3c6 100755
+--- a/drivers/gpu/drm/imagination/pvr_device.c
++++ b/drivers/gpu/drm/imagination/pvr_device.c
+@@ -548,6 +548,9 @@ pvr_gpu_support_level(const struct pvr_gpu_id *gpu_id)
+ 	case PVR_PACKED_BVNC(1, 70, 4, 3):	/* Apple A7 (S5L8960X), the J71's */
+ 		return PVR_GPU_EXPERIMENTAL;
+ 
++	case PVR_PACKED_BVNC(7, 5, 8, 3):	/* Apple A8X (T7001), the J81's */
++		return PVR_GPU_EXPERIMENTAL;
++
+ 	default:
+ 		return PVR_GPU_UNKNOWN;
+ 	}
+diff --git a/drivers/gpu/drm/imagination/pvr_drv.c b/drivers/gpu/drm/imagination/pvr_drv.c
+index 75640c9..48bf0ce 100755
+--- a/drivers/gpu/drm/imagination/pvr_drv.c
++++ b/drivers/gpu/drm/imagination/pvr_drv.c
+@@ -1566,6 +1566,12 @@ static const struct pvr_device_data pvr_device_data_apple_t7000 = {
+ 	.apple_chip = &pvr_apple_chip_t7000,
+ };
+ 
++static const struct pvr_device_data pvr_device_data_apple_t7001 = {
++	.pwr_ops = &pvr_power_sequence_ops_apple,
++	.apple_fw = true,
++	.apple_chip = &pvr_apple_chip_t7001,
++};
++
+ static const struct pvr_device_data pvr_device_data_apple_s5l8960x = {
+ 	.pwr_ops = &pvr_power_sequence_ops_apple,
+ 	.apple_fw = true,
+@@ -1587,6 +1593,10 @@ static const struct of_device_id dt_match[] = {
+ 		.compatible = "apple,t7000-gpu",
+ 		.data = &pvr_device_data_apple_t7000,
+ 	},
++	{
++		.compatible = "apple,t7001-gpu",
++		.data = &pvr_device_data_apple_t7001,
++	},
+ 	{
+ 		.compatible = "apple,s5l8960x-gpu",
+ 		.data = &pvr_device_data_apple_s5l8960x,
+-- 
+2.50.1 (Apple Git-155)
+

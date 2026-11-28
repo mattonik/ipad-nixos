@@ -1,0 +1,21 @@
+value	where in the patches	source	status
+PS_GFX 0x20320, PLL5 0x5004 bit 30	t7000_soc_t7001	module PM_GFX_PS, PM_PAGE5_4; Orchard's A8 constants	tested
+PLL1 0x1008 0x80480348 -> 0x40480348, PLL4 0x4008 0x88480348 -> 0x48480348	t7001_prereq	module step_pmgr	tested (PLL1 optional for the ID read)
+MCC bank bit 31 at 0x22000, 0x22090, 0x220a0, 0x220b0, 0x22130 (old values 0, 0x09070300, 0x09040300, 0x09060300, 0x09040300; bit 30 ignored)	t7001_prereq	module mcc_words	tested
+MISC_ACG 0x32000 = 1, SOC_TVM 0x2d000 = 1, status 0x2d100 = 1, voltage manager 0x23000 [11:8] = 0	t7000_boot (existing) + tvm_status	module step_pmgr, step_precheck	tested
+CORE_REVISION 0x00070500, CORE_ID 0x011b0803 (BVNC 7.5.8.3)	t7000_soc_t7001.rev, pvr_device.c	module batch step	tested
+bridge settings: 66 stores	firmware file apple/gfx-t7001-bridges.bin (make_bridge_fw.py from the module's gfx-bridge-plan.h)	the device's ADT	tested values; NOT in the patch (device data)
+rgx 0x2_01000000, fender 0x2_01e00000, pmgr 0x2_0e000000, bridges 0x2_01f00000 (+0x80000 the second)	DT node	module CORE_BASE, GPC_BASE, PMGR_BASE, bridge_base	tested
+interrupts AIC 134-138	DT node	J81 ADT sgx node (research 2026-11-04); 138 = SW_SET 0x20e104010 bit 10	138 tested as the firmware's word; 134-137 ADT only
+object sizes (INIT 0x1490, CONTROL 0x2058, POLICY 0x938, PLATFORM 0x318, 0x4c 0x10, TAG arrays 0x20/0x20/0x40, rings as the A9)	s8003_objects_a8x	j81_f3a_build.py, request 39 t3	tested (the firmware boots on them)
+INIT +0x00..+0x3c rings, +0x64.. objects, +0x44c.. tail with TAG_SEEN	t7001_init_build	j81_f3a_build.py	tested
+CONTROL +0x24 = 120, +0x30 = 1, +0x1044 TAG_HOST, +0x1048 MMU_ROOT	t7001_init_build	j81_f3a_build.py (+0x30 inferred there)	tested
+PLATFORM +0x1c0 windows, +0x250/+0x258/+0x26c/+0x270/+0x274/+0x288 = 1, +0x2e4 0x10, +0x2e8 0x400, +0x2ec 0x20, +0x2f0 thread-1 {sp, pc}, +0x300 image VA, +0x30c 7	t7001_init_build	j81_f3a_build.py	tested
+PLATFORM +0x00..+0x2f heaps	FIXME	the builder's values are marked GUESS	unknown
+POLICY +0x0c = 4, +0x688/+0x68c = 400, +0x6f0/+0x6f4 = 100 q, CONTROL +0x1028 3348, +0x102c/+0x1040 100 q, +0x1030/+0x1038 400	t7001_init_perf	run 85 (Orchard's A9 pins)	tested
+POLICY +0x10 1.0f, +0x28 {1,1}, +0x38 100, +0x6fc/+0x7cc 400, +0x8f8 timestamp	t7001_init_perf	request 18 E3	in the builder (E234 flag); whether the current blob sets it: see our notes
+MMU_ROOT[0] = the kernel VM's catalogue	t7001_init_build	run 87	tested
+W+0x18 = 0xff, W+0x244 = 0x00900004, DM2 publish	variant fields	runs 91-117	tested
+ring-control size	T7001_RING_CTL_SIZE 0x20	request 39 t3	unknown (only log lanes 1-3 depend on it)
+19H394 image size / segments / core memory	T7001_IMAGE_SIZE, .ldr	the module's layout tool (not in the context)	unknown
+SLC boot-stream values	soc slc_misc / slc_3808	the LDR's ConfigRAM list	unknown

@@ -1,0 +1,17 @@
+item	19H394 firmware (decoded)	A9 (Orchard s8003)	A8 (Orchard t7000)	consequence for J81
+microsequence dispatcher	core memory 0x800048cc: op = word & 0x3f, table of 51 entries for ops 1..0x33 at 0x80004924 (unused ops loop to 0x800048e4)	-	-	the op numbers are the ones Orchard uses
+op 0x23 TA start	handler 0x80004bf0, function 0x80006680; consumes 17 words (op + 16 arguments)	17 words	17 words	A9 form
+op 0x24 TA finish	handler 0x80004b98: done -> 14 words; result 2 -> jumps by argument 13 (Orchard's -0x70)	14 words, -0x70	14 words	A9 form
+op 0x25 3D start	handler 0x80004de8, function 0x80006a44; consumes 21 words (op + 20 arguments)	21 words (20 arguments)	24 words (23 arguments)	A9 form, not the A8's
+op 0x26 3D finish	handler 0x80004d18, function 0x80006f7c, 4-way result: done -> 18 words; others jump by argument 16 (Orchard's -0x104)	18 words, -0x104	-	A9 form
+TA register loader	0x80007568 (arguments 0 and 1 of op 0x23: the 32-bit and the 64-bit block)	blocks at W+0x3a4 and W+0x20	-	-
+TA 32-bit block	+0 -> 0xc78, +4 -> 0xc88, +8 -> 0xc98, +0xc -> 0xc18, +0x10 -> 0xc08, +0x14 -> 0xc10, +0x18 -> 0xc20, +0x1c -> 0xc28	W+0x3a4 0x88, 2, tiling[0] lo/hi, tiling[1] lo/hi, mx*my, TE_PSG 0x20000	-	identical to the A9 (and to the A10's StartTA register list)
+TA 64-bit block	+0 -> 0xc90, +8 -> 0xc38 (region headers), +0x10 -> 0xc40 (TPC), +0x18 -> 0xc00, +0x20 -> 0xc80, +0x28 -> 0x428, +0x30 -> 0xcc0, +0x38..+0x60 -> 0x438..0x460, +0x68 -> 0x470 (TA program), +0x70 -> two further registers, +0x78 -> 0x408 (VDM control stream base)	W+0x20.. as in t1	-	identical to the A9 up to +0x78
+TA per-cluster array	+0x80..+0xb8: 8 entries to 0xe030, index register 0x8000 = 0..7	6 entries (W+0xa0..W+0xc8: Orchard's resume_pds/ta_pds words)	(zeroed by Apple's A8 values)	8 entries: W+0xa0..W+0xd8 with the block at W+0x20 (two more u64 at W+0xd0, W+0xd8)
+3D register loader	0x80007ba4 (arguments 0 and 1 of op 0x25)	blocks at W+0x3a0 and W+0x58	-	-
+3D 32-bit block	+0 -> 0xf18 (padded / MTILE size), +4 -> 0xf80 (bgobjdepth), +8 -> 0xf88 (bgobjvals), 0xf08 <- 0, +0x10 -> 0x6d0, +0x14/+0x18/+0x1c -> 0x618/0x620/0x628 (end-of-tile PDS), +0x20 -> 0xf38 (ISP_CTL), +0x24 -> 0x4070, +0x28 -> 0xfd8	W+0x3a0..W+0x3c8 as in t1	-	identical to the A9
+3D 64-bit block, +0x00..+0x78	+0 -> 0xfa8 (sample positions), +8 -> 0xfb0 (scissor), +0x10 -> 0xfb8 (depth bias), +0x18/+0x20 -> 0xfc0 indexed 0/1 (occlusion, index at 0x8388), +0x28..+0x48 -> 0xf48..0xf68 (ZLS), +0x50 -> 0xf28 (ISP_RGN), +0x58..+0x70 -> 0x6a0..0x6b8 (PDS_BGRND0..3), +0x78 -> 0xf30	W+0x58..W+0xd0 as in t1	same	identical to the A9
+3D per-cluster arrays	+0x80..+0xb8: 8 entries to 0xe020; +0xc0..+0xf8: 8 entries to 0xe080; index register 0x8000 = 0..7	6 + 6 (0xe080's are Orchard's output partition words at W+0x108..W+0x130)	4 + 4 (inferred: puts the A8's PBE words at W+0x118)	8 + 8: 0xe020 at W+0xd8..W+0x110, 0xe080 (output partition words, code | (count-1)<<7 | 0x43) at W+0x118..W+0x150
+3D PBE words	+0x100..+0x178: 8 pairs, +0x100+16k -> 0x1510+8k, +0x108+16k -> 0x1550+8k (k = 0..7)	none (the A9 sends image state through the end-of-tile DMA)	pbe_word[k][0..1] at W+0x118+16k / W+0x120+16k	present: word 0 at W+0x158+16k, word 1 at W+0x160+16k. That they are PBESTATE_REG_WORD0/1 is inferred (the A8's 16-byte pair stride and 8 targets)
+3D last word	+0x180 -> 0xfd0 (zls[5])	W+0x138	unused	W+0x1d8
+3D 64-bit block size	0x188	0xe8	-	the A9 record has nothing written between W+0x140 and W+0x3a0, so the larger block fits

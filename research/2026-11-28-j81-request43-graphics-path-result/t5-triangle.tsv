@@ -1,0 +1,24 @@
+state word	value for one flat triangle in 64x64	source	A8-specific	status
+VDM_STATE0	vs_other_present, cam_size 95, flatshade_control 0; with vs_data_addr_present for the fetch	Mesa gfx.c 2851-2856, 2891-2899	no	orchard-mesa; packing not in context
+VDM_STATE2 / STATE3	fetch PDS data base / fetch PDS code base	gfx.c 2857, 2899	no	-
+VDM_STATE4	vs_output_size 4 (position only)	gfx.c 2860	no	inferred
+VDM_STATE5	base 0x1082, vs_pds_data_size 2, vs_pds_temp_size 2, vs_usc_unified_size 4	gfx.c 2863-2878, 73, 966	no	orchard-mesa
+INDEX_LIST (A8)	0x6e000000 | topology, 3, 0, 0; no split word; index size 0 (not indexed)	pvr_arch_g5p_vertex.c 89-121	yes	A8 capture
+PPP_CTRL	0x6a0 (A9 0x4a0)	gfx.c 2762-2780	yes	A8 capture
+STREAM_OUT1	0x11 (A9 0x4022); STREAM_OUT0 stream0_ta_output; STREAM_OUT2 = HALT data address	gfx.c 2797-2812	yes	A8 capture
+OUTPUT_SEL	vtxsize 4, rhw_pres 1	gfx.c 2613-2637	no	orchard-mesa
+ISPCTL	upass 15, bpres 1, scenable 0	gfx.c 2667-2674	no	orchard-mesa
+ISPA front/back	TRIANGLE, OPAQUE, depth write off, compare ALWAYS, pointlinewidth 15	gfx.c 2675-2694	no	enum values not in context
+ISPB	scmpmode ALWAYS / 0	gfx.c 2683-2694	no	-
+REGION_CLIP0/1	OUTSIDE, left 0, right 1, top 0, bottom 1 (in 32-px tiles: 2 x 2 for 64x64)	gfx.c 2740-2748	no	-
+viewport	0x42000000 x4, 0x00000000, 0x3f800000 (scale/offset 32, z 0..1)	gfx.c 2749-2754	no	-
+WCLAMP	0x1e3ce508	gfx.c 77, 2761	no	same as the record's fixed pair
+ISPDBSC	0, 0	gfx.c 2786-2790	no	-
+varying block	header pres_varying_word0..2; VARYING0 = 0 with no varyings	gfx.c 1041-1058	no	-
+fragment block (6 words)	SHADERBASE = fragment launch data; TEXUNICODEBASE = HALT; SIZEINFO1 pds_uniformsize 1; SIZEINFO2 0; VARYINGBASE = HALT	gfx.c 1066-1103	no	-
+vertex fetch PDS	DDMAD (stride x index + base) into r4L..; DOUTU (CC); HALT; data: base dw0-1, DOUTU dw2-3, DDMAD control dw4-5, stride 16 dw6	Mesa fetch_program 255-315; captured one-fetch form e0180002 fc00000a d3000000 (171)	A8 uses Rogue DOUT fields	A8 capture
+vertex USC	read r4..r7 (x, y, z, w), write outputs 0-3; last output 5e11 SH c1 k 00; others 1e10 / 1e11 SH 00 / 1e11 SH 01 k 00	g5p_usc_vout, g5p_usc.c 702-722; A8 vertex programs = the A9's (g5p_usc.h 28-31)	no	orchard-mesa; the register reads are our proven compute forms
+fragment launch PDS	one DOUTU.end, data {doutu lo, hi, 0, 0}, code at +0x20	launch_program 318-327, 997-1008	no	-
+fragment USC (flat colour)	reuse P1 with the colour in common dwords 0..3 (filled by a texunicode DOUTD), or write r0 = {g:r}, r1 = {a:b} as f16 immediates and emitpix 1c21 0009 0082, END 0080	g5p_usc_immediate 555-580; inference	emitpix A8 form	inferred (not Mesa's code)
+vertex data	3 vertices x 16 bytes (x, y, z, w f32) in clip space, e.g. (-0.5,-0.5), (0.5,-0.5), (0,0.5), z 0, w 1	-	-	-
+expected output	a CPU rasteriser over the same three vertices (top-left rule) gives the pixel set; compare counts and the mask	reference to write with the payloads	-	-
