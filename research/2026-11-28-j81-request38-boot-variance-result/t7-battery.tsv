@@ -1,0 +1,5 @@
+boot	tests	needs	stop rule	covers
+1	ldcombo4 (and f3trc/f3drn/f3n2/f3n1/f3dcK in the step list, t4)	the drain steps (module change) recommended; without them ~15 % of boots may still not consume (retry the boot)	region 0 wrong: the two-buffer binding; region 1 wrong: the load; region 2/3 wrong: the add forms	lid4b2, ldcopy4, ldk6_4, ldk32_4
+2	vaddgid4x64	boot 1 passed	region 1 wrong: the workgroup-ID launch or 64-lane groups; region 0 wrong with region 1 right: three buffers or the loads at scale	gid4x64, lid64-style two-task groups, vadd4x64, the three-buffer binding
+3	cfcombo32	boot 2 passed	region 0: the if/else forms; region 1: the uniform loop	condodd32, loop5x4
+4	loopdiv32 (or, with the multi-job module: loopdiv32, lid48, lid512, gid16x4 as jobs 1-4)	boot 3 passed	-	the divergent loop (and the limits with multi-job)

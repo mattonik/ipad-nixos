@@ -1,0 +1,11 @@
+property	value for J81 (T7001)	status	source
+compatible	"apple,t7001-gpu" (no fallback: the A8's t7000 path does not boot this firmware or core)	new	inferred
+reg rgx	<0x2 0x01000000 0x0 0x100000>	base tested (CORE_BASE); size as the A9/A8 nodes, tested accesses to +0xe000 and +0x3898	capture (base); inferred (size)
+reg fender	<0x2 0x01e00000 0x0 0x100000>	base tested (GPC_BASE); accesses to +0x20000 tested	capture (base); inferred (size)
+reg pmgr	<0x2 0x0e000000 0x0 0x40000>	tested (PMGR_SIZE 0x40000: PLL 0x1008/0x4008/0x5004, PS_GFX 0x20320, dwi 0x20120, TVM 0x2d000, MISC_ACG 0x32000); overlaps the pmgr syscon node at 0x20e000000 as Orchard's A8 node does	capture
+reg bridges	<0x2 0x01f00000 0x0 0x101000>	both bridges (0x2_01f00000, 0x2_01f80000) mapped 0x81000 each by the module; the exact extent is the plan's highest offset	capture (bases); inferred (size)
+interrupts 0-3	the GPU's four interrupts from the J81 ADT sgx node	unknown here (not in the context)	unknown
+interrupts 4	<AIC_IRQ 138 IRQ_TYPE_LEVEL_HIGH> (the firmware's software interrupt; SW_SET word 0x2_0e104010 bit 10)	tested as the firmware's interrupt word (runs 65-104 read it); level/edge type: inferred	capture
+power-domains	none (the A8 path writes PS_GFX itself; the binding forbids it for t7000)	-	orchard (binding)
+firmware-name	"apple/gfx-t7001-19H394.bin" (the LDR from the device's own kernelcache, never shipped)	new	inferred
+memory	none: the driver allocates the image, root and shared memory itself (our module uses one 8 MiB coherent block)	-	orchard; capture

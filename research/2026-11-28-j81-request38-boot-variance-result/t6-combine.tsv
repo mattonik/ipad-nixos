@@ -1,0 +1,9 @@
+battery tests	can share one dispatch?	why	combined test (this result)
+lid4b2, ldcopy4, ldk6_4, ldk32_4	yes	same thread count (4), registers <= 8, same two-buffer binding, no branches; each result in its own 4-word region; region offsets from a move-immediate + register add, so a broken add-immediate spoils only its own region	ldcombo4 (regions 0-3: lid, load, +0x2a, +0x01008000)
+vadd4x64 with gid4x64	yes	same launch (4 x 64, workgroup ID); the global index is stored first (region 1), so a load failure still shows the launch	vaddgid4x64
+condodd32 with loop5x4	yes, with care	same thread count if both run at 32; the if result is stored before the loop, so a loop hang still leaves it in memory (read it only if the module can read back after a stall)	cfcombo32
+lid16/lid32/lid64/lid128/lid256/lid512, lid48	no	one thread count per dispatch (the thread-count dword and KERNEL8); a larger N is a superset only for the lanes, not for the task count it tests	-
+gid*x4 (several workgroups per task) with gid*x32	no	max_instances and the group size are per dispatch	-
+loopdiv32	no (keep alone)	the divergent loop is the one shape that hung an A9 with the wrong pop bit: alone, last	-
+reg7a8 / reg11a16 / reg11a8	no	the register allocation is per dispatch (K0, DOUTU temps)	-
+carry1	no	needs its own argument table (base 0xffffffff_ffffff00)	-

@@ -988,6 +988,56 @@ walk_done:
 	return f3.loaded ? 0 : fail(-EIO, "f3-walk");
 }
 
+/* Request 38 (runs 89, 94, 105): the firmware's trace post (seg0 0x1000e61c) spins when the ring is full (consumer == (producer + 1) & 0xff) and our host never gave the log, stats and trace rings back; a full ring stalls the firmware before it takes the CL entry. The root block (heap 0x22000) holds the ring control fwaddrs at +0x28 (log), +0x30 (stats), +0x38 (trace); consumer at ctl +0 (host), producer at ctl +0x10 (firmware). f3_rings reads them (m2 = cons/prod of each, 0xdeadbeef when the control address is outside the heap); f3_drain (HOST WRITE to the firmware heap in RAM, not a GPU register) sets consumer = producer for each, refusing an index of 256 or more. Log lanes 1..3 are not drained: our builder has one log ring and the lane stride is unmeasured. */
+#define F3_ROOT		0x22000u
+static bool f3_ring_ctl(u32 k, u32 *off)
+{
+	u32 fw = f3_rd(F3_ROOT + 0x28 + 8 * k);
+
+	if ((fw & 0xff000000u) != 0xc0000000u || (fw & 3))
+		return false;
+	*off = fw & 0x00ffffffu;
+	return *off + 0x14 <= f3.heap_used;
+}
+
+static int f3_drain(void)
+{
+	u32 k, off, c, p, n = 0;
+
+	for (k = 0; k < 3; k++) {
+		if (!f3_ring_ctl(k, &off))
+			continue;
+		c = f3_rd(off);
+		p = f3_rd(off + 0x10);
+		if (c >= 256 || p >= 256)
+			continue;
+		if (c != p)
+			writel(p, f3.cpu + off);
+		n++;
+	}
+	return n;
+}
+
+static int f3_rings(bool drain)
+{
+	u32 k, off, n = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	memset(f3.m2, 0xde, sizeof(f3.m2));
+	for (k = 0; k < 3; k++)
+		if (f3_ring_ctl(k, &off)) {
+			f3.m2[2 * k] = f3_rd(off);
+			f3.m2[2 * k + 1] = f3_rd(off + 0x10);
+		}
+	if (drain)
+		n = f3_drain();
+	f3.m2[6] = n;
+	f3.m2[7] = f3_rd(f3.ev_ctl + 0x10);
+	f3.m2sel = drain ? 51 : 50;
+	return 0;
+}
+
 static int f3_poll(void)
 {
 	u32 i;
@@ -1004,6 +1054,7 @@ static int f3_poll(void)
 	f3.polls += i;
 	if (f3.wr)
 		writel(f3.wr & 0xff, f3.cpu + f3.ev_ctl);	/* drain: advance the host read index (a full event ring stalls the firmware, request 19) */
+	f3_drain();
 	if (f3.wr) {
 		f3.rec[0] = f3_rd(f3.ev_buf);
 		f3.rec[1] = f3_rd(f3.ev_buf + 4);
@@ -2250,6 +2301,7 @@ static int f3_j1p(void)
 	if (state != ST_IDENTIFIED || !f3.loaded || !f3.job)
 		return -EBUSY;
 	for (i = 0; i < 250; i++) {
+		f3_drain();
 		c = f3_rd(F3_CL_CTL);
 		st1 = f3_rd(F3_CHAN + 0x944);
 		if (c == f3.cl_prod && st1)
@@ -2810,6 +2862,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_j2r();
 	else if (sysfs_streq(buf, "f3j2q"))
 		ret = f3_j2q();
+	else if (sysfs_streq(buf, "f3trc"))
+		ret = f3_rings(false);
+	else if (sysfs_streq(buf, "f3drn"))
+		ret = f3_rings(true);
 	else if (sysfs_streq(buf, "f3j1p"))
 		ret = f3_j1p();
 	else if (sysfs_streq(buf, "f3j0p"))
