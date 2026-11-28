@@ -15,8 +15,11 @@ exp = dict(l.split(None, 1) for l in Path(sys.argv[2]).read_text().splitlines() 
 rw = int(exp["read_words"])
 want = [int.from_bytes(bytes.fromhex(exp["expect_hex"].strip())[4 * i:4 * i + 4], "little") for i in range(rw)]
 got = []
-for m in re.finditer(r" mKg=([0-9a-f,]+)", log):
-    got += [int(x, 16) for x in m.group(1).split(",")]
+for line in log.splitlines():   # only the status lines of the f3j2q steps: other steps (f3jn, the last one in a run) re-print the previous mKg line
+    if line.startswith("stage=after-write-f3j2q"):
+        m = re.search(r" mKg=([0-9a-f,]+)", line)
+        if m:
+            got += [int(x, 16) for x in m.group(1).split(",")]
 got = got[:rw]
 j1 = re.findall(r" mJ1=([0-9a-f,]+)", log)
 flt = re.findall(r" mKf=([0-9a-f,]+)", log)
