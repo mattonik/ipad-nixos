@@ -20,3 +20,8 @@ Mailbox `to-builder/2026-11-28-j81-research-f3a-mesa-compare-1/`: compare the re
 
 ## Request 37 result (2026-11-28), copy in `research/2026-11-28-j81-request37-mesa-compare-result/`
 Loads are identical to Orchard's A8 emitter (`2510 05(2d) 01(2p) 0020` + `004d`); launch matches Mesa; ALU forms agree (no native A8 64-bit add; never use `a5` as subtract); TEXAS 0x143c = 0xe07 decodes as a write to 0x7_00000000 (ADDRESS[39:32] = 7, TAG 14), 0x1430 = 0x1001 = fault in page catalogue 1. No kernel words change. New tests: **lid4b2** (lid4 with two buffers bound, no load: binding discriminator, run BEFORE ldcopy4) and **ldk6_outpg** (load from the proven output page, expects 0xdead002b; only if ldcopy4 fails). New order: lid16, lid32, lid4b2, ldcopy4 (ldk6_outpg only on failure), ldk6_4, ldk32_4, then as before. Blobs `f3a-blob-20261128lib-{lid4b2,ldk6_outpg}`.
+
+## Requests 38 and 39 filed (2026-11-28)
+- 38 `to-builder/2026-11-28-j81-research-f3a-boot-variance-1`: why the firmware sometimes does not consume the compute CL entry (runs 89, 94, 105 vs 8 consumed runs, logs in context), a host-side retry, and how to get several tests into one boot (multi-job or one multi-sub-test kernel); battery in at most 4 boots.
+- 39 `to-builder/2026-11-28-j81-research-f3a-linux-driver-path-1`: Orchard's Linux pvr driver (OrchardLinux/linux 9d08503b) against our proven boot sequence: gap list, T7001 chip entry and DT node draft, ABI check of our 19H394 firmware against the third party's claims, shortest plan from probe to alive to compute to Vulkan via Mesa.
+Next on hardware: retry lid4b2 (run 105 was not consumed), then ldcopy4.
