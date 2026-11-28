@@ -31,3 +31,6 @@ Runs 101-111 (store1, lid4/16/32, lid4b2, ldcopy4, ldcombo4, vaddgid4x64, cfcomb
 
 ## Request 40 result (2026-11-28), copy in `research/2026-11-28-j81-request40-real-workload-result/`
 Run order: 1 forms32 (imul low, literal lsr, bias-trick ashr, register compare, select, min/max, sel/movf pair; regions 3 and 6 informational), 2 lim48r16 (48 lanes, 16 registers), 3 saxpy256 (z = 47x + y, 256 elements), 4 matmul16 (16x16 int), 5 mandel32 (32x32 Q12 Mandelbrot, 1024 words, expected tile in mandel32-expected.txt), 6 lid128 then lid512. lid64 and reg7a8 already proven by earlier passes (vaddgid4x64 ran 64-lane groups). Multi-job (`f3jn`, ~60 lines) and display (`f3draw` into the loader framebuffer chosen/framebuffer0, own step, after all GPU steps) are described in t6-module-patch.md. Blobs built: `f3a-blob-20261128lib-{forms32,lim48r16,saxpy256,matmul16,mandel32}` (heap checksum bdd9e737). 1024-element SAXPY needs two more data pages (module change).
+
+## Request 41 filed (2026-11-28)
+`to-builder/2026-11-28-j81-research-f3a-matmul-no-store-1`: matmul16 (alone, run 116) and demo3 job 2 complete with no stores and no fault; mandel32 (demo3 job 3) stalls with a TEXAS fault at about VA 0x3_00200400. Asks for the bug, an emulation check, a test ladder and a module-side check. Multi-job itself works (run 114); f3draw works (run 115). mandel32 alone not yet run.
