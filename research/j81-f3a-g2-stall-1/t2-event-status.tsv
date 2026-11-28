@@ -1,0 +1,10 @@
+bit	value	Rogue name (from Rogue's register layout, recalled; not in the context's XML)	cross-check
+2	0x4	COMPUTE_FINISHED	A10 notes: compute waits on 4
+3	0x8	PIXELBE_END_RENDER	A10 notes: 3D waits on bit 3; in the firmware group 0x12c
+5	0x20	TA_FINISHED	A10 notes; G1 passed
+6	0x40	TA_TERMINATE	A10 notes
+7	0x80	PM_OUT_OF_MEMORY	A10 notes
+8	0x100	PM_3D_MEM_FREE	firmware group 0x12c
+9	0x200	MMU_PAGE_FAULT	our compute fault runs read 0x200
+14	0x4000	ZLS_FINISHED	the 3D wait polls it after the ISP/ZLS step and clears it; not in the event mask 0x83ec, so only the wait clears it
+15	0x8000	(USC_TRIGGER by the same layout: inferred)	in the mask 0x83ec

@@ -1,0 +1,6 @@
+rank	change	why	where	payload / words
+1	the A8's pixel-output words: RGX 0x4070 = 0x1fc, 0xfd8 = 0, no 0xe080 partition words	the A8X's pixel hardware is the A8's family (A8 USC forms, A8 PBE REG words: requests 43, 45); Orchard's A8 record writes 0x1fc where the A9 writes 0x408, nothing where the A9 writes the count 8 and the six 0x3c3 partitions. A wrong output-partition set-up would stall the pixel tasks while the ISP and ZLS finish: bit 14 set, no end of render, no stamp	payload (td_block32 +0x24/+0x28, td_block64 [24..31])	g2a
+2	the A8's ISP_CTL 0x0003700f (pipe_enable 7)	request 45 left the A8X value open; the A8 sets the pipe enable	payload (td_block32 +0x20)	g2b
+3	both	-	payload	g2c
+4	the 3D wait for the A8X: the A8's 24 words (no index writes; op 0xf on the channel object), or the A9's 34 with the A8X's pipe selector 0x8238 in place of 0x8388	if the firmware sits on a 0x1040 poll (the A9 wait writes the A9's index register; J81's own pipe loops use 0x8238), the stamp never comes even after a good render	module (f3_3dwait and the finish's jump)	m1 / m2 below
+5	the restore words W+0x600/0x604/0x610/0x614 (Mesa: 0x01800000, g5p_mrt_restore1(1), 0, 0)	partial-render restore; a one-pass clear should not need them	module	restore1's value: not in the files (unknown)
