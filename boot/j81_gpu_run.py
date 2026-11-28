@@ -76,7 +76,7 @@ def run(logdir: Path, module: Path, supervisor: Path, skip_pll1: bool, peeks: li
         buf = b""
         feeds = 0
         armed = False
-        deadline = time.monotonic() + 120
+        deadline = time.monotonic() + 420
         while time.monotonic() < deadline:
             sock.settimeout(1.0)
             try:
