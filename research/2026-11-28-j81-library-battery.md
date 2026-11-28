@@ -14,3 +14,6 @@ Remaining J2 battery (still open): `j2F`, `j2Fneg`, `j2L` (the loop, riskiest, l
 
 ## Reading a result
 `mJ1` = consumer, producer, stamp0, stamp1, wm+0x100, wm+0x140, 0x130, 0x12b0 (stamps 1 = job finished; stamps 0 with 0x130 = 0x200 = a fault stall, then read `mKf`: TEXAS 0x1430/0x1438/0x143c, run 100: 0x1001 / 0 / 0xe07 for an unmapped store). A non-consumed entry (mJ1[0] = 0) is boot variance: retry the boot.
+
+## Request 37 filed (2026-11-28)
+Mailbox `to-builder/2026-11-28-j81-research-f3a-mesa-compare-1/`: compare the request 36 library (loads first: ldcopy4, ldk6_4, ldk32_4) with OrchardLinux/mesa main (7df85604, g5p compiler and compute path) word by word; compute launch record diff; ALU/loop/64-bit-add encodings; decode of TEXAS 0x143c = 0xe07; A8X notes. Prompted by a third-party note that Mesa's A8 path already compiles loads/adds/thread IDs, and that jump-to-self (j2L) can freeze the SoC on a second lockup: j2L is dropped from the plan (stores and local IDs already prove our USC code runs).
