@@ -1,0 +1,6 @@
+register	run 100 value	field (Rogue cr_defs, TEXAS_BIF_FAULT_BANK0_*)	decoded	source	tag
+0x1430 MMU_STATUS	0x00001001	FAULT bit 0; FAULT_PM_META_RO bit 2; FAULT_RO bit 4; DATA_TYPE 6:5; PAGE_SIZE 10:8; CAT_BASE 15:12	FAULT = 1, not read-only, not PM/META, data type 0, 4 KiB page, page catalogue (context) 1 = our job's VM slot	pvr_rogue_cr_defs.h 2733-2749	source
+0x1438 REQ_STATUS low	0x00000000	ADDRESS bits 39:4 (16-byte granule) continue here	address bits 4-31 = 0	pvr_rogue_cr_defs.h 2751-2764	source
+0x143c REQ_STATUS high	0x00000e07	bits 32-39 = ADDRESS[39:32]; TAG_ID 43:40; TAG_SB 49:44; RNW bit 50	ADDRESS[39:32] = 0x07, so the fault address is 0x7_00000000 (16-byte granule); TAG_ID = 0xe (14); TAG_SB = 0; RNW = 0: a WRITE	pvr_rogue_cr_defs.h 2754-2761	source
+EVENT_STATUS 0x130	0x00000200	bit 9 MMU_PAGE_FAULT	an MMU page fault event	pvr_rogue_cr_defs.h	source
+reading	-	-	0xe07 = a write by requester tag 14 to VA 0x7_00000000 in context 1. That is the unmapped VA the fixed-address payload offers (ENTRY_OUT_VA 0x700000000): if run 100 stored there, the decode is complete. The USC store went through the TEXAS BIF, so request 36's t6 should name 0x1430/0x1438/0x143c, not BIF bank 0 (0x12b0/0x12b8), for USC data faults. Tag 14's requester name is not in Mesa or the upstream headers read (IMG's tag table is not public here)	-	source + inferred

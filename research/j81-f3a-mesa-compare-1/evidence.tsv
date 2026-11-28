@@ -1,0 +1,15 @@
+claim	file (OrchardLinux/mesa 7df85604e5 unless noted)	location	short extract or summary
+A8 compute load/store form	src/imagination/g9p/g9p_isa.h	468-484	"every load and store of the 25 kernels": W0 size << 11 | 0x0510, W1 0x0500 | data << 1, W2 pair << 1 | 0x0100 (| 0x8000 store), W3 0x0020 (| 0x4000 store)
+compute loads wait at once	src/imagination/g9p/g9p_compile.c	2058-2072	load (g9p_mem_at false), then g9p_wait; the pair stays busy until the wait
+A8 compute compiles with G9P in A9 mode	src/imagination/vulkan/pvr_arch_g5p_compute.c	93, 118	g9p_a9_compile_compute(); g5p/README.md line 18: compute shaders are compiled by the G9P compiler
+G5P has no A8 load; its forms are the A9's	src/imagination/g5p/g5p_usc.c	1539-1568, 1617-1628, 2377-2386	class 0x12 buffer load, 0x10 address load, the global store 10 23 .. 88 (the A9 form, which stores nothing on the A8 per g9p_isa.h)
+no 64-bit address add on the A8	src/imagination/g5p/g5p_usc.c	1571-1576, 1593, 2362	"the A8 has no 64-bit address add (Apple's 32-bit carry build is not ported to graphics programs)"
+A8 subtract is broken	src/imagination/g5p/pco_g5p_general.c	3753-3786	"the A9's register subtract (op a5) gives x - y = x on the iPod touch 6"; lowered to x + y * -1
+Mesa compute still emits isub a5	src/imagination/g9p/g9p_compile.c	1637-1638, 1866	g9p_alu2(G9P_ISUB, ...) with no A8 switch
+last-read bit on the last stack op only	src/imagination/g5p/g5p_usc.c; g9p/g9p_isa.h; g9p_compile.c	2429-2440; 656-676; 5292	G5P: "Apple sets it only on the program's last stack operation"; G9P: a9_stack for A9/A8 compute
+jump word 2 (bit 16 vs bit 24)	src/imagination/g5p/g5p_usc.c	2501-2507 and the comment after 2517	Apple's A9 puts offset bit 16 in word 2 bit 0; the G9P port had bit 24: the same within 64 KiB
+even register pairs	src/imagination/g5p/g5p_usc.c	1586, 1620	"address_half requires a 64-bit aligned register pair"
+binding control words packed	src/imagination/vulkan/pvr_arch_g5p_compute.c	598-617	ctrl0 = 2 * transfers; bind_data[ctrl0 + k]; DOUT src1 = ctrl0 + k
+A8 launch, KERNEL8, end of pass	src/imagination/vulkan/pvr_arch_g5p_compute.c; g5p/g5p_cdm.h	701-757, 885-936; 11-100	plain/ID launches, max_instances_g4p, the K3/K4 tail
+A8 device entry	src/imagination/common/device_info/apple-a8.h	1-127	BVNC 3.10.4.5, num_clusters 4 (A8), residency budgets (A8), the rest 'A9 placeholders'
+TEXAS fault fields	Linux drivers/gpu/drm/imagination/pvr_rogue_cr_defs.h (upstream, read in request 35)	2733-2764	MMU_STATUS FAULT/RO/PM_META_RO/DATA_TYPE/PAGE_SIZE/CAT_BASE; REQ_STATUS RNW 50, TAG_SB 49:44, TAG_ID 43:40, ADDRESS 39:4

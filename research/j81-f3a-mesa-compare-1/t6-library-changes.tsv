@@ -1,0 +1,9 @@
+order	change	why	affects	tag
+1	no kernel word changes: every load, ALU, branch and launch word of the 33 request-36 tests equals Orchard's A8 encoders in the order Orchard's compute compiler emits them	t1, t3; check/seq.c (4 whole kernels identical through the end word)	-	orchard-mesa
+2	run lid4b2 before ldcopy4: out[i] = i through buffer 1 with two buffers bound (three binding transfers, control words at dwords 6/8/10, K0 0x4000c, prologue 8191), no load	ldcopy4 is the first test with T = 3 transfers and a second buffer: a failure there would not say whether the binding or the load is wrong	new test, risk 2	inferred
+3	if ldcopy4 fails while lid4b2 passes: run ldk6_outpg (loads the sentinel at out + 0x800, expects 0xdead002b)	separates the load encoding from the heap's page flags (the inputs live in the pipeline heap at 0x3_00000800; USC data reads from it have never been made)	new test, risk 2.5	inferred
+4	read USC data faults in the TEXAS BIF (0x1430 MMU_STATUS, 0x1438/0x143c REQ_STATUS), not BIF bank 0	run 100's unmapped store latched there (t4); request 36's t6 named bank 0	t6 rows on faults	capture + source
+5	never use the register subtract (3199 .. 00a5), even though Mesa's compute compiler still emits it for the A8	G5P's A8 workaround says it returns x for x - y on the iPod; the library's loops already add 0xffffffff	loop5x4, loopdiv32 (unchanged)	orchard-mesa
+6	keep address pairs even (r0, r2, r4)	G5P requires it, Mesa's compute allocator does not; only even pairs have run on J81	all (unchanged)	orchard-mesa; capture
+7	optional: fill the heap after each kernel's end word with c000 up to a 64-byte multiple (Mesa's g9p_end does)	never executed; lid4 passed with zeros there	cosmetic	orchard-mesa
+8	treat t7's per-workgroup limits as unknown on the A8X until measured	apple-a8.h's residency budgets are the A8's (AGXMetalA8); the A8X (7.5.8.3, 8 clusters) has no Mesa entry	lid256, lid512, reg tests	orchard-mesa
