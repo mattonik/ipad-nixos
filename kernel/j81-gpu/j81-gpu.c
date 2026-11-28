@@ -733,7 +733,8 @@ static int step_at(void)
  */
 #define F3_SIZE		(8u << 20)
 #define F3_HDR		0x100000u
-#define F3_BLOB		(F3_HDR + 0x1000u)
+#define F3_J2IMG	(F3_HDR + 0x1000u)	/* J2: pipeline-heap image bytes longer than 0x300 live in this blob page (usc_len up to 0x1000) */
+#define F3_BLOB		(F3_HDR + 0x2000u)
 #define F3_PC		0x108000u
 #define F3_PD		0x109000u
 #define F3_PT		0x10a000u
@@ -779,7 +780,7 @@ static struct {
 	u32 dc_prod, dc_ms, cl_prod, cl_ms;
 	bool job, payload, j2;
 	u64 pds_va;
-	u32 m2[8], m2sel, m2match;
+	u32 m2[8], m2sel, m2match, j2q;
 	u32 n1[8], n2[8], b08_ms, b08_zero, s1_ms, s1_ready;
 	bool s1_issued, dc_nokick;
 	u32 cur, chg4[8], chgsel;
@@ -2058,7 +2059,7 @@ static int f3_j1(void)
 
 		slen = f3_rd(ib + 4);
 		plen = f3_rd(ib + 8);
-		if (slen > 0x80 || plen > 0x40 || ulen > 0x300 || !slen || !plen)
+		if (slen > 0x80 || plen > 0x40 || ulen > 0x1000 || !slen || !plen)
 			return fail(-EINVAL, "f3j2-payload-size");
 		memset(f3.cpu + F3_STREAM, 0, 0x1000);
 		memset(f3.cpu + F3_PDSPG, 0, 0x1000);
@@ -2066,9 +2067,9 @@ static int f3_j1(void)
 		memset(f3.cpu + F3_OUTPG, 0, 0x1000);
 		memcpy(f3.cpu + F3_STREAM, f3.cpu + ib + 0x40, slen);
 		memcpy(f3.cpu + F3_PDSPG, f3.cpu + ib + 0xc0, plen);
-		memcpy(f3.cpu + F3_USCPG, f3.cpu + ib + 0x100, ulen);
-		writel(f3_rd(ib + 0x20), f3.cpu + F3_OUTPG);
-		writel(f3_rd(ib + 0x20), f3.cpu + F3_OUTPG + 4);
+		memcpy(f3.cpu + F3_USCPG, f3.cpu + (ulen > 0x300 ? F3_J2IMG : ib + 0x100), ulen);
+		for (i = 0; i < 1024; i++)	/* library tests: the whole output page holds the sentinel */
+			writel(f3_rd(ib + 0x20), f3.cpu + F3_OUTPG + 4 * i);
 		wmb();
 	} else {
 	slen = f3_rd(hdr + F3_PAYLOAD + 4);
@@ -2187,6 +2188,21 @@ static int f3_j2r(void)
 	f3.m2[6] = readl(core_regs + 0x130);
 	f3.m2[7] = readl(core_regs + 0x12b0);
 	f3.m2sel = 45;
+	f3.j2q = 0;
+	return 0;
+}
+
+/* f3j2q (J2, read only): the next 8 words of the output page (call after f3j2r; each call advances by 8 words, the first returns words 0..7; page words 0..1023). Label mKg. */
+static int f3_j2q(void)
+{
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.j2 || f3.j2q >= 128)
+		return -EBUSY;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = f3_rd(F3_OUTPG + 4 * (f3.j2q * 8 + i));
+	f3.j2q++;
+	f3.m2sel = 49;
 	return 0;
 }
 
@@ -2792,6 +2808,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_j2z();
 	else if (sysfs_streq(buf, "f3j2r"))
 		ret = f3_j2r();
+	else if (sysfs_streq(buf, "f3j2q"))
+		ret = f3_j2q();
 	else if (sysfs_streq(buf, "f3j1p"))
 		ret = f3_j1p();
 	else if (sysfs_streq(buf, "f3j0p"))

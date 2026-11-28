@@ -20,7 +20,7 @@ from pathlib import Path
 
 HEAP_USED = 0xA6000
 HDR = 0x100000
-BLOB_SIZE = HDR + 0x1000
+BLOB_SIZE = HDR + 0x2000   # header page + J2 pipeline-heap image page
 FW = 0xC0000000  # fwaddr(x) = heap_offset | 0xC0000000 (heap region)
 
 # heap object offsets (all 4 KiB aligned; sizes from request 4 appendix t2)
@@ -186,7 +186,7 @@ def main() -> int:
         stream = bytes.fromhex(kv["stream_hex"].replace(" ", ""))
         pds = bytes.fromhex(kv["pds_hex"].replace(" ", ""))
         usc = bytes.fromhex(kv.get("usc_hex", "").replace(" ", ""))
-        assert 0 < len(stream) <= 0x80 and 0 < len(pds) <= 0x40 and len(usc) <= 0x300
+        assert 0 < len(stream) <= 0x80 and 0 < len(pds) <= 0x40 and len(usc) <= 0x1000
         base = HDR + 0x800
         struct.pack_into("<IIII", img, base, 0x4C50324A, len(stream), len(pds), len(usc))
         for off, key in ((0x10, "usc_va"), (0x18, "out_va"), (0x28, "pds_code_va"), (0x30, "pds_data_va")):
@@ -196,7 +196,10 @@ def main() -> int:
         struct.pack_into("<II", img, base + 0x38, int(kv["w244"], 0), int(kv.get("cmask", "0xff"), 0))
         img[base + 0x40:base + 0x40 + len(stream)] = stream
         img[base + 0xc0:base + 0xc0 + len(pds)] = pds
-        img[base + 0x100:base + 0x100 + len(usc)] = usc
+        if len(usc) > 0x300:
+            img[HDR + 0x1000:HDR + 0x1000 + len(usc)] = usc   # module F3_J2IMG
+        else:
+            img[base + 0x100:base + 0x100 + len(usc)] = usc
     for i, w in enumerate(words):
         struct.pack_into("<I", img, HDR + 0x40 + 4 * i, w)
     blob = out / "j81-f3a.blob"
