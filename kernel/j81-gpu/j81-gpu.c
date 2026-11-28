@@ -2426,9 +2426,8 @@ static int f3_g1ta(void)
 	/* the TA record W at +0x400 (s8003_fill_ta with an empty geometry job, values from request 45 g1-empty-ta.gfx) */
 	f3_g1_put(ch + 0x400 + 0x020, 0x1e3ce508);
 	f3_g1_put(ch + 0x400 + 0x024, 0x1e3ce508);
-	f3_g1_put(ch + 0x400 + 0x3a4, 0x00000088);
-	f3_g1_put(ch + 0x400 + 0x3a8, 0x00000002);
-	f3_g1_put(ch + 0x400 + 0x3c0, 0x00020000);
+	for (i = 0; i < 8; i++)					/* TA block at W+0x3a4: 0x88, 2, TE_SCREEN pair, TE_MTILE1/2, stride, TE_PSG (from the .gfx payload) */
+		f3_g1_put(ch + 0x400 + 0x3a4 + 4 * i, f3_rd(F3_BLOB + 0x40 + 4 * i));
 	f3_g1_put(ch + 0x400 + 0x514, 0x08002358);
 	f3_g1_put(ch + 0x400 + 0x528, 0x00000001);
 	f3_put64(ch + 0x400 + 0x88, 0x1140);			/* ta_program: the TA end-of-stream program in the programs page (0x3_00001000 + 0x140) */
@@ -2439,9 +2438,6 @@ static int f3_g1ta(void)
 	f3_put64(ch + 0x400 + 0x40, 0x88);			/* sample positions (1x) */
 	f3_put64(ch + 0x400 + 0x444, 0x230000);
 	f3_g1_put(ch + 0x400 + 0x44c, 0x800);
-	f3_put64(ch + 0x400 + 0x3ac, 0x00001001003f003fULL);	/* tiling for 64 x 64 */
-	f3_put64(ch + 0x400 + 0x3b4, 0x0010100c0010100cULL);
-	f3_g1_put(ch + 0x400 + 0x3bc, 0x10);
 	/* the kernel's parts of the record (s8003_job_write, TA) */
 	f3_g1_put(ch + 0x400 + 0x550, 0);
 	f3_g1_put(ch + 0x400 + 0x554, 0);
@@ -2534,6 +2530,224 @@ static int f3_g1p(void)
 	f3.m2[6] = n2;
 	f3.m2[7] = f3_rd(F3_PMSET + 0x20);
 	f3.m2sel = 56;
+	return 0;
+}
+
+/* ---- G2 (request 43/45): the 3D job after the empty TA of g1ta: the 3D channel, CMD_WAIT on the TA stamp, the 3D record (0x8c0 bytes: the payload's two register blocks at W+0x3a0 (11 words) and W+0x58 (n u64), the A9 fixed words, the render-target scale words), the 84-word microsequence, the lane entry {1, channel, end 2}, Fender +0x14 = 7 and MTS 0x11. ---- */
+static const u32 f3_3dwait[34] = {
+	0x201, 0x138204, 0x10, 0x8388204, 0, 0x104000a, 0x1f,
+	0x1f, 0x8388204, 1, 0x104000a, 0x1f, 0x1f, 0xf48008,
+	0x10000015, 4, 0, 0x14, 0x109f, 0x13000a, 0x4000,
+	0x4000, 0x138204, 0x4000, 0x8388204, 0, 0x104000a, 8,
+	8, 0x8388204, 1, 0x104000a, 8, 8,
+};
+
+/* g2fr: m2 = 3D lane consumer, producer (before), 3D stamps +0x1840/+0x1844, TA stamp, 0, 0, 0. Label mKo (m2sel 57). */
+static int f3_g2fr(void)
+{
+	const u32 ch = F3_TDCH, fw = F3_META(ch), tafw = F3_META(F3_TACH), slot = 1, pm_id = 1, seq = 1;
+	const u32 pm = F3_META(F3_PMSET), record = pm + 0x80, w = fw + 0x400, stamp = fw + 0x1840, times = fw + 0x2800;
+	const u32 result = w + 0x8ac, time = w + 0x8b4, wk = ch + 0x400;
+	u32 global = f3_rd(F3_ROOT + 0x68), ctl = f3_rd(F3_ROOT + 0x08), buf = f3_rd(F3_ROOT + 0x0c), cons, prod, i, o, n;
+	u32 useq[84], u = 0;
+	u64 sc0 = f3_get64(F3_BLOB + 0x18), sc1 = f3_get64(F3_BLOB + 0x20), sc2 = f3_get64(F3_BLOB + 0x28);
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "g2fr-not-state-1");
+	if (f3_rd(F3_TACH + 0x1844) != 1)
+		return fail(-EBUSY, "g2fr-ta-not-done");
+	if ((global & 0xff000000u) != 0xc0000000u || (ctl & 0xff000000u) != 0xc0000000u || (buf & 0xff000000u) != 0xc0000000u)
+		return fail(-EINVAL, "g2fr-root");
+	ctl &= 0xffffff;
+	buf &= 0xffffff;
+	n = f3_rd(F3_BLOB + 0x90);
+	if (ctl + 0x14 > f3.heap_used || buf + 0x400 > f3.heap_used || !n || n > 60)
+		return fail(-EINVAL, "g2fr-lane");
+	cons = f3_rd(ctl);
+	prod = f3_rd(ctl + 0x10);
+	if (cons != prod || prod >= 256)
+		return fail(-EBUSY, "g2fr-lane-busy");
+	f3_drain();
+	for (i = 0; i < 0x4000; i += 4)				/* the render target: sentinel */
+		writel(0xdead0001u, f3.cpu + F3_TGT + i);
+	memset(f3.cpu + ch, 0, 0x3000);
+	/* channel init, as g1ta */
+	f3_g1_put(ch + 0x00, fw + 0x100);
+	f3_g1_put(ch + 0x04, fw + 0x200);
+	f3_g1_put(ch + 0x08, fw + 0x1800);
+	f3_g1_put(ch + 0x0c, 4);
+	f3_g1_put(ch + 0x18, 0xffffffffu);
+	f3_g1_put(ch + 0x100 + 0x50, 16);
+	f3_g1_put(ch + 0x1800 + 4, fw + 0x1800);
+	f3_put64(ch + 0x1900 + 0x30, 1);
+	f3_put64(ch + 0x1900 + 0x48, ~0ULL);
+	f3_g1_put(ch + 0x1900 + 0x50, 0xffffffffu);
+	for (o = 0x70; o < 0x270; o += 0x10)
+		f3_g1_put(ch + 0x1900 + o + 8, 0xf);
+	/* the 3D record at +0x400: the payload's blocks first, then the fixed and derived words (s8003_fill_3d) */
+	for (i = 0; i < n; i++)
+		f3_put64(wk + 0x58 + 8 * i, f3_get64(F3_BLOB + 0x98 + 8 * i));
+	for (i = 0; i < 11; i++)
+		f3_g1_put(wk + 0x3a0 + 4 * i, f3_rd(F3_BLOB + 0x60 + 4 * i));
+	f3_put64(wk + 0x20, 0x210000);				/* region headers */
+	f3_put64(wk + 0x28, 0x88);				/* sample positions */
+	f3_g1_put(wk + 0x30, 0);
+	f3_g1_put(wk + 0x34, f3_rd(F3_BLOB + 0x60));		/* padded macrotiles */
+	f3_g1_put(wk + 0x38, 80);				/* region */
+	f3_g1_put(wk + 0x3c, (u32)sc0); f3_g1_put(wk + 0x40, (u32)(sc0 >> 32));
+	f3_g1_put(wk + 0x44, (u32)sc1); f3_g1_put(wk + 0x48, (u32)(sc1 >> 32));
+	f3_g1_put(wk + 0x4c, (u32)sc2); f3_g1_put(wk + 0x50, (u32)(sc2 >> 32));
+	f3_g1_put(wk + 0x3cc, 0xf8);
+	f3_put64(wk + 0x3d0, sc0);
+	f3_put64(wk + 0x3d8, sc1);
+	f3_g1_put(wk + 0x3e0, (u32)sc2);
+	f3_g1_put(wk + 0x3e4, (u32)sc0);
+	/* the background object and end-of-tile copies */
+	f3_g1_put(wk + 0x5b8, f3_rd(wk + 0xb0));
+	f3_g1_put(wk + 0x5bc, f3_rd(wk + 0xb4));
+	f3_g1_put(wk + 0x5c8, f3_rd(wk + 0xc0));
+	f3_g1_put(wk + 0x5cc, f3_rd(wk + 0xc4));
+	f3_g1_put(wk + 0x5d0, f3_rd(wk + 0xc8));
+	f3_g1_put(wk + 0x5d4, f3_rd(wk + 0xcc));
+	f3_g1_put(wk + 0x680, f3_rd(wk + 0x3b8));		/* eot[0] = data (the first pair is swapped in the upload) */
+	f3_g1_put(wk + 0x684, f3_rd(wk + 0x3b4));		/* eot[1] = code */
+	f3_g1_put(wk + 0x688, f3_rd(wk + 0x3bc));		/* eot[2] = info */
+	f3_g1_put(wk + 0x6a8, f3_rd(wk + 0x3a4));
+	f3_g1_put(wk + 0x6ac, f3_rd(wk + 0x3a8));
+	f3_g1_put(wk + 0x6b0, 2);
+	f3_g1_put(wk + 0x868, 0x08002358);
+	/* the kernel's parts of the record (s8003_job_write, 3D) */
+	f3_g1_put(wk + 0x8ac, 0);
+	f3_g1_put(wk + 0x8b0, 0);
+	f3_g1_put(wk + 0x8b4, times);
+	f3_g1_put(wk + 0x8b8, times + 8);
+	f3_g1_put(wk + 0x000, 1);
+	f3_g1_put(wk + 0x004, slot);
+	f3_g1_put(wk + 0x014, fw + 0x1900);
+	f3_g1_put(wk + 0x018, pm);
+	f3_g1_put(wk + 0x01c, record);
+	f3_g1_put(wk + 0x00c, fw + 0xd00);
+	f3_g1_put(wk + 0x010, 0x180);
+	f3_g1_put(wk + 0x888, stamp);
+	f3_g1_put(wk + 0x88c, stamp + 4);
+	f3_g1_put(wk + 0x890, seq);
+	f3_g1_put(wk + 0x894, 1);
+	f3_g1_put(wk + 0x898, 1);
+	f3_g1_put(wk + 0x8a0, seq);
+	/* the 84-word microsequence at +0xd00 */
+	{
+		const u32 s0[21] = { 0x25, w + 0x3a0, w + 0x58, record, global + 0x724, w + 0x7f0, w + 0x7f4, w + 0x878, fw, w, slot, 0, pm_id, 0, 0, 1, w + 0x6d8, 0, 0, 0, seq };
+		const u32 ts[5] = { 0x80000018, result, time, time, seq }, te[5] = { 0x18, result, time, time + 4, seq };
+		const u32 f0[18] = { 0x26, seq, stamp + 4, seq, record, pm, 1, global + 0x724, w + 0x878, w + 0x7f0, fw, w, slot, w + 0x6d8, 0, 0, 0, (u32)-0x104 };
+
+		memcpy(useq + u, s0, sizeof(s0)); u += 21;
+		memcpy(useq + u, ts, sizeof(ts)); u += 5;
+		memcpy(useq + u, f3_3dwait, sizeof(f3_3dwait)); u += 34;
+		memcpy(useq + u, te, sizeof(te)); u += 5;
+		memcpy(useq + u, f0, sizeof(f0)); u += 18;
+		useq[u++] = 0x40000017;
+	}
+	for (i = 0; i < 84; i++)
+		f3_g1_put(ch + 0xd00 + 4 * i, useq[i]);
+	/* command ahead of the record: CMD_WAIT {4, TA stamp address, 1, 1}, and the ring pair */
+	f3_g1_put(ch + 0x300 + 0, 4);
+	f3_g1_put(ch + 0x300 + 4, tafw + 0x1844);
+	f3_g1_put(ch + 0x300 + 8, 1);
+	f3_g1_put(ch + 0x300 + 12, 1);
+	f3_g1_put(ch + 0x200 + 0, fw + 0x300);
+	f3_g1_put(ch + 0x200 + 4, w);
+	wmb();
+	for (i = 0; i < 5; i++)
+		writel(i == 0 ? 1 : i == 1 ? fw : i == 2 ? 2 : 0, f3.cpu + buf + prod * 20 + 4 * i);
+	wmb();
+	f3_g1_put(ch + 0x140, 2);
+	wmb();
+	writel((prod + 1) & 0xff, f3.cpu + ctl + 0x10);
+	wmb();
+	f3_dc_kick(0x11);
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = cons;
+	f3.m2[1] = prod;
+	f3.m2[2] = f3_rd(ch + 0x1840);
+	f3.m2[3] = f3_rd(ch + 0x1844);
+	f3.m2[4] = f3_rd(F3_TACH + 0x1844);
+	f3.m2sel = 57;
+	return 0;
+}
+
+/* g2p: poll the 3D stamp +0x1844 up to 250 ms (with the ring drain); m2 = 3D lane consumer, producer, stamp +0x1840, +0x1844, CHANNEL 0x48 +0x72c, region header words != 0, TA stamp, 0. Label mKp (m2sel 58). */
+static int f3_g2p(void)
+{
+	u32 ch = F3_TDCH, ctl = f3_rd(F3_ROOT + 0x08) & 0xffffff, c48 = f3_rd(F3_ROOT + 0x68), i, n1 = 0, st = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx)
+		return -EBUSY;
+	for (i = 0; i < 250; i++) {
+		f3_drain();
+		st = f3_rd(ch + 0x1844);
+		if (st == 1)
+			break;
+		msleep(1);
+	}
+	for (i = 0; i < 320; i++)
+		n1 += f3_rd(F3_RGN + 4 * i) != 0;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = f3_rd(ctl);
+	f3.m2[1] = f3_rd(ctl + 0x10);
+	f3.m2[2] = f3_rd(ch + 0x1840);
+	f3.m2[3] = st;
+	f3.m2[4] = f3_g0_word(c48, 0x72c);
+	f3.m2[5] = n1;
+	f3.m2[6] = f3_rd(F3_TACH + 0x1844);
+	f3.m2sel = 58;
+	return 0;
+}
+
+/* g2r: flush the SLC (RGX 0x3818 <- 1, poll 0x3898, as f3j2r), then compare the target (header +0x14 words) with the expected clear word (header +0x10). m2 = good words, sentinel words, other words, first non-good index, its value, word 0, last word, 0x3898. Label mKq (m2sel 59). */
+static int f3_g2r(void)
+{
+	u32 nw = f3_rd(F3_BLOB + 0x14), exp = f3_rd(F3_BLOB + 0x10), i, v = 0, good = 0, sent = 0, other = 0, first = 0xffffffffu, fval = 0, w;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 4096)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "g2r-not-state-1");
+	writel(1, core_regs + 0x3818);
+	mb();
+	for (i = 0; i < 200; i++) {
+		v = readl(core_regs + 0x3898);
+		if ((v & 0xff) == 0xff)
+			break;
+		msleep(1);
+	}
+	msleep(5);
+	for (i = 0; i < nw; i++) {
+		w = f3_rd(F3_TGT + 4 * i);
+		if (w == exp)
+			good++;
+		else {
+			if (w == 0xdead0001u)
+				sent++;
+			else
+				other++;
+			if (first == 0xffffffffu) {
+				first = i;
+				fval = w;
+			}
+		}
+	}
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = good;
+	f3.m2[1] = sent;
+	f3.m2[2] = other;
+	f3.m2[3] = first;
+	f3.m2[4] = fval;
+	f3.m2[5] = f3_rd(F3_TGT);
+	f3.m2[6] = f3_rd(F3_TGT + 4 * (nw - 1));
+	f3.m2[7] = v;
+	f3.m2sel = 59;
 	return 0;
 }
 
@@ -3196,6 +3410,12 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g1ta();
 	else if (sysfs_streq(buf, "g1p"))
 		ret = f3_g1p();
+	else if (sysfs_streq(buf, "g2fr"))
+		ret = f3_g2fr();
+	else if (sysfs_streq(buf, "g2p"))
+		ret = f3_g2p();
+	else if (sysfs_streq(buf, "g2r"))
+		ret = f3_g2r();
 	else if (sysfs_streq(buf, "f3jn"))
 		ret = f3_jn();
 	else if (sysfs_streq(buf, "f3draw"))

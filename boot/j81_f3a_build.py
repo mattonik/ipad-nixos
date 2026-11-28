@@ -215,6 +215,38 @@ def main() -> int:
         prog = bytes.fromhex(gk["prog_hex"].replace(" ", ""))
         assert 0 < len(vdm) <= 0x1000 and 0 < len(prog) <= 0x1000
         struct.pack_into("<II", img, HDR + 0x2000, 0x31584647, 1)
+        # header page parameters (module g1ta/g2fr/g2r): +8 rt_w, +0xc rt_h, +0x10 expected clear word, +0x14 target words, +0x18/+0x20/+0x28 scale[0..2] u64
+        # (Orchard s8003_rt_derive: scale[0] = A/w | A/h << 32, scale[1] = B/w | B/h << 32, scale[2] = (f32(w) + 4<<23) | (f32(h) + 4<<23) << 32), +0x40 TA block 8 words (W+0x3a4),
+        # +0x60 3D block 11 words (W+0x3a0), +0x90 count n, +0x98 n u64 (W+0x58 ..)
+        rw, rh = int(gk.get("rt_w", "64")), int(gk.get("rt_h", "64"))
+        def f32bits(x):
+            return struct.unpack("<I", struct.pack("<f", x))[0]
+        fa = struct.unpack("<f", struct.pack("<I", 0x3e89309c))[0]
+        fb = struct.unpack("<f", struct.pack("<I", 0x3fddb3d9))[0]
+        sc0 = f32bits(fa / rw) | f32bits(fa / rh) << 32
+        sc1 = f32bits(fb / rw) | f32bits(fb / rh) << 32
+        sc2 = (f32bits(float(rw)) + (4 << 23)) | (f32bits(float(rh)) + (4 << 23)) << 32
+        cr = [float(x) for x in gk.get("clear_rgba_f32", "1 0 0 1").split()]
+        clr = sum((min(255, int(round(c * 255))) << (8 * i)) for i, c in enumerate(cr))
+        struct.pack_into("<IIIIQQQ", img, HDR + 0x2008, rw, rh, clr, rw * rh, sc0, sc1, sc2)
+        for key, off, n, fmt in (("ta_block32_at_W+0x3a4", 0x40, 8, "<I"), ("td_block32_at_W+0x3a0", 0x60, 11, "<I")):
+            ws = None
+            for line in gfxfile.read_text().splitlines():
+                parts = line.split()
+                if parts and parts[0] == key:
+                    ws = [int(x, 16) for x in parts[1:]]
+            if ws is not None:
+                assert len(ws) == n, (key, len(ws))
+                for i, w in enumerate(ws):
+                    struct.pack_into(fmt, img, HDR + 0x2000 + off + 4 * i, w)
+        for line in gfxfile.read_text().splitlines():
+            parts = line.split()
+            if parts and parts[0] == "td_block64_at_W+0x58":
+                ws = [int(x, 16) for x in parts[1:]]
+                assert 0 < len(ws) <= 60
+                struct.pack_into("<I", img, HDR + 0x2000 + 0x90, len(ws))
+                for i, w in enumerate(ws):
+                    struct.pack_into("<Q", img, HDR + 0x2000 + 0x98 + 8 * i, w)
         img[HDR + 0x3000:HDR + 0x3000 + len(vdm)] = vdm
         img[HDR + 0x4000:HDR + 0x4000 + len(prog)] = prog
     for i, w in enumerate(words):
