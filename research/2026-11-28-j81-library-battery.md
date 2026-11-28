@@ -1,0 +1,16 @@
+# J81 A8 kernel library battery (request 36 result, built 2026-11-28; nothing here has run yet)
+
+Source: `research/` copy of `from-builder/2026-11-28-j81-f3a-kernel-library-1-result/` (33 tests: exact words in `kernels/*.txt`, payloads in my J2 format, `.expect` sidecars). The researcher checked the transcription of Orchard's encoders (78 encodings diffed against `g9p_isa.h` in A8 mode); run 99's store kernel equals their `store1` word for word. Tags in their t1: J81 (run 99), orchard-HW (iPod touch 6), captured, inferred.
+
+## What changed on our side
+- **Module h74** (`artifacts/live/gcroot-j81-gpu-h74/j81-gpu.ko`, sha256 `2e7de6c08ed59b297786dcceb855eb249e2f0128715030ca42377dd9e70ec775`, commit 77bd749): the J2 pipeline-heap image may be up to 0x1000 bytes (kept in a second blob page `F3_J2IMG` = region +0x101000; blob size is now 0x102000), the whole output page (1024 words) holds the sentinel before the job, and the new read-only step **`f3j2q`** returns the next 8 output words (label `mKg`; call after `f3j2r`, each call advances by 8, the first returns words 0..7).
+- **Builder** `boot/j81_f3a_build.py`: blob 0x102000 bytes, usc image up to 0x1000.
+- **Blobs**: `artifacts/live/private/f3a-blob-20261128lib-<name>/j81-f3a.blob` for all 33 payloads (`store1 lid1 lid4 lid16 lid32 lid48 lid64 lid128 lid256 lid512 ldcopy4 ldk6_4 ldk32_4 gid1x32 gid2x32 gid4x32 gid16x32 gid2x4 gid4x4 gid16x4 gid64x4 wgidraw4x32 vadd1x32 vadd4x32 vadd8x32 vadd4x64 loop5x4 loopdiv32 condodd32 carry1 reg7a8 reg11a8 reg11a16`), all heap checksum bdd9e737. Payload copies and `.expect` files: `artifacts/live/private/lib36/payloads/`.
+- **Runner** `boot/j81_lib_run.sh NAME` (one boot, one test; builds the step list incl. ceil(read_words/8) x `f3j2q`, runs `j81_gpu_run.py`, then `boot/j81_lib_check.py` compares the output words with `.expect` and prints PASS/FAIL, mJ1 and the fault census). Wrapper allow-lists have `f3j2q`.
+
+## Order (the researcher's t5/t3 risk order; stop at the first failure)
+1. `store1` (run 99's kernel in the new layout, expect `cafe0001` at 0), 2. `lid1`, `lid4`, `lid16`, `lid32` (local ID in r0), 3. `ldcopy4`, `ldk6_4`, `ldk32_4` (the load form is the likeliest first failure), 4. `lid64`, `lid128`, 5. `gid1x32`, `gid2x32`, `gid4x32`, `gid16x32` (workgroup counts in KERNEL3, group size in KERNEL8), 6. `vadd1x32`, then `wgidraw4x32` (diagnostic), `lid48`, `gid2x4`.. `gid64x4`, `vadd4x32`, `vadd8x32`, `vadd4x64`, then loops/branches `loop5x4`, `condodd32`, `loopdiv32`, `carry1`, limits `lid256`, `lid512`, register tests `reg7a8`, `reg11a8`, `reg11a16`.
+Remaining J2 battery (still open): `j2F`, `j2Fneg`, `j2L` (the loop, riskiest, last; `loop5x4` here is a bounded loop).
+
+## Reading a result
+`mJ1` = consumer, producer, stamp0, stamp1, wm+0x100, wm+0x140, 0x130, 0x12b0 (stamps 1 = job finished; stamps 0 with 0x130 = 0x200 = a fault stall, then read `mKf`: TEXAS 0x1430/0x1438/0x143c, run 100: 0x1001 / 0 / 0xe07 for an unmapped store). A non-consumed entry (mJ1[0] = 0) is boot variance: retry the boot.
