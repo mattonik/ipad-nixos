@@ -936,6 +936,9 @@ T("matk8", 4.58, k_matmul, (32, 8), 3, True, 8, 32, ('A', 'B'), lambda i, k=8: m
 T("matk12", 4.62, k_matmul, (32, 12), 3, True, 8, 32, ('A', 'B'), lambda i, k=12: mm_c(i, k) if i < 256 else None,
   "bisect (ours): matmul16 with 12 iterations")
 
+T("matk3", 4.53, k_matmul, (32, 3), 3, True, 8, 32, ('A', 'B'), lambda i: mm_c(i, 3) if i < 256 else None,
+  "bisect (ours): matmul16 with 3 iterations")
+
 
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'list'
