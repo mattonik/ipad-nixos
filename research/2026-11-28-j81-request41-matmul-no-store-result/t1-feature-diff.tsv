@@ -1,0 +1,11 @@
+kernel	hardware	groups x lanes	workgroup-ID launch	registers	kernel K0	mask-stack register	r8+ read by one-source/immediate forms	longest backward jump (bytes)	loads inside a loop
+store1	PASS	1x1	no	4	0x2106	r3	-	-	no
+lid32	PASS	1x32	no	5	0x2106	r4	-	-	no
+vaddgid4x64	PASS	4x64	yes	8	0x42106	r7	-	-	no
+cfcombo32	PASS	1x32	no	8	0x2106	r7	-	44	no
+loopdiv32	PASS	1x32	no	8	0x2106	r7	-	44	no
+forms32	PASS	1x32	no	8	0x2106	r7	-	-	no
+lim48r16	PASS	1x48	no	16	0x4106	r4	-	-	no
+saxpy256	PASS (also twice, multi-job)	8x32	yes	8	0x42106	r7	-	-	no
+matmul16	FAIL: completes, no store, no fault (runs 115 job 2, 116)	8x32	yes	16	0x44106	r12	r9	168	yes
+mandel32	FAIL in run 115 job 3 only (after matmul16): stall + TEXAS read fault; alone: not run	32x32	yes	16	0x44106	r15	r8,r9,r10	210	no

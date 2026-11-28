@@ -1,0 +1,8 @@
+item	h76	can it fail silently for matmul16/mandel32?	evidence	tag
+heap image cap	0x1000 bytes (F3_J2IMG), one page at 0x3_00000000	no: matmul16's image is 0x1000 with A at +0x800 and B at +0xc00 ending exactly at +0x1000; saxpy256 reads the same slots	library build asserts; runs 107-115	code; capture
+binding data and inputs	binding data +0x180..+0x1bf (16 dwords), code +0x1c0, kernel PDS +0x1e0/+0x200, argument table +0x240..+0x257, count +0x280, kernel +0x300..+0x4c1, inputs +0x800..+0xfff	no overlap	kernels/matmul16.txt, t3-launch	code
+heap page flags	GPU reads of the heap work (ldcopy4, saxpy256 read +0x800/+0xc00)	no	runs 107-115	capture
+output page	1024 words, sentinel-filled per job	no	runs 101-115	capture
+cluster mask, hw_threads	W+0x18 = 0xff; 8 groups x 32 lanes, KERNEL8 0x007c0000 as saxpy256	no (same as the passing saxpy256)	t3-launch (request 40)	code
+f3jn per-job copy	copies the whole J2 block and image into the same pages	not for run 116 (single job); for run 115 it puts every kernel at +0x300, which is what step 11 tests	source/j81-gpu.c (f3_job)	code; inferred
+the K0 and PDS words	taken from the payload unchanged	the module adds nothing: a launch problem is in the payload (ladder step 1)	request text; source	code
