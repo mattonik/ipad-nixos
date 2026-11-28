@@ -49,3 +49,6 @@ Compute ladder (request 41) continues on hardware: step 2 saxst12 next.
 
 ## Request 44 filed (2026-11-28)
 `to-builder/2026-11-28-j81-research-f3a-loop-loads-1`: matmul16's loop (two loads per iteration) passes at 1 and 2 iterations and stores nothing at 4, 8, 16 (runs 116, 121-124; no fault); loops without loads pass; asks why (load wait in a loop, mask stack depth, register aliasing), Mesa's loop-with-loads word sequence diffed against ours, a test ladder, an unrolled matmul16 payload first (workaround and demo), corrected kernels if a rule is found.
+
+## Request 45 filed (2026-11-28)
+`to-builder/2026-11-28-j81-research-f3a-graphics-words-1`: the packed words request 43 left open: PDS background/EOT, packmode, PBESTATE, ISP_CTL, empty TA VDM stream, then the triangle (VDM/PPP words, vertex and fragment USC), 3D without a TA, the PM model and the register names, a refreshed module patch description and payloads for G1 (empty TA), G2 (clear 32x32), G3 (clear 64x64). Context: Mesa csbgen XML and render code, Orchard Linux render paths, request 43 tables.
