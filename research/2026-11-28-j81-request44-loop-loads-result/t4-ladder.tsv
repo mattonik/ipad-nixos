@@ -1,0 +1,8 @@
+step	payload	loads/lane	backward jumps	adds	if PASS	if FAIL
+0	matmul16u	32	0	the demo: matmul16 unrolled with stepped pointers (k_matmul16_compact)	the demo works, and a straight line of 32 loads is fine: the bug needs loads and a loop (rank 2 or 3); continue with step 2	go to step 1
+1	matu4	8	0	matk4's exact body four times, no loop or jump	rank 1 is out: a loop with loads is needed; step 2	rank 1: too many loads per lane, loop or not; step 2 then gives the limit
+2	ldloop3	3	2	one load per iteration, 3 iterations: fewer loads than matk2 (4, passing) but matk3's two backward jumps	with matu4 FAIL: the limit is in loads (rank 1); with matu4 PASS: two jumps alone are fine, so the count of loads in the loop matters: step 3	the second backward jump through a body with a load fails at only 3 loads: rank 2
+3	ldloop4	4	3	one load per iteration, 4 iterations	-	-
+4	ldloop8	8	7	one load per iteration, 8 iterations	rank 1 out	compare with matu4
+5	matk4nm	8	3	matk4 without the multiply	-	the multiply is not involved
+6	matk4lo	8	3	matk4 with the count in r0	rank 3 (r8-r15) likely	r8-r15 not the cause
