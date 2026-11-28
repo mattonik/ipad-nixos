@@ -1,0 +1,17 @@
+57429645e8a57186a195abab3e07f33514b0d2cc06f5b14e19e3130346d73ce8  ./RESULT.md
+f30d43c4abc9e11f3f08a9a9fd1baad1fa9bfd720584d87e764a7d4ab63f5a23  ./csbpack.py
+c84b580e6caa765defa1fe35b4cb8d93577199248f21c90ae05eedf33e656385  ./gfx45.py
+e60130b9a12e5dddf298bda120be025835d992392060371b6aea6b3c1cf51d6b  ./packed-words.txt
+c3fc490e7083b130eb975c8c8c187917fcf5f683e89712bc591d5bbb5a7561d0  ./payloads/g1-empty-ta.gfx
+3f50fdec61edcd08a244aedd0ddefe43ec72fcbfd9b14280af720d8046ec1b6d  ./payloads/g1-empty-ta.gfx.expect
+5fd349a748e242ba24019fe6452bff8fd29ada416a4fa6b24dd7b36d8c924580  ./payloads/g2-clear32.gfx
+bea983f97b02418ab0950a88bbb3dc6cbc34673e07d4b89d4ee7cf39af930250  ./payloads/g2-clear32.gfx.expect
+57a33dca3512fe9832b8132c53ca2dda7b1e0398b90093eaab044b0652ea44d2  ./payloads/g3-clear64.gfx
+5a1c22b9e53a42014fa6d830d7bb0e30fe98a8dd901a6829a03d03a4ebbd6ca8  ./payloads/g3-clear64.gfx.expect
+af16a820e63bd2a411ccba39c76b06686334041ac306976384cbd9bff007e834  ./t1-clear-words.tsv
+24a12861ec65d74909293fa5f046e5fedb2179c237ff55cb3c0c0dd8eb7a13cb  ./t2-triangle.tsv
+cfc684a9c3d7febe6142e89eef2262724c36b2d325d7cc07ad01da5ae304d6a6  ./t3-registers.tsv
+acfca60c4fbbd8cda0de48e000bf4e0ca34f3616e0cadfb3e1aeba07c331a85f  ./t4-pm.tsv
+7e908c899771ea10236f1a878f9ecafc0c668e7fc8850523a203c0c889442f5b  ./t5-ladder-checks.tsv
+393f4ab01fcec75ba0056796906619a6a9ec5191ed8c2a8d638ad28ef65f8a35  ./t6-module-patch.md
+28a63ec97f8082202d5c4ce409f658bda99489cdf7a11abddac47be677fbb26f  ./tri45.py

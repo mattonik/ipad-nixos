@@ -1,0 +1,34 @@
+register	block entry (t8)	name	source	status
+0xf18	3D32 +0x00	ISP_MTILE_SIZE	Orchard t8010.c 391; cr.xml	orchard
+0xf80 / 0xf88	3D32 +0x04 / +0x08	ISP_BGOBJDEPTH / ISP_BGOBJVALS	t8010.c 392-393	orchard
+0xf08	written 0 by the 3D start	ISP_RENDER (inferred: A10's kick register in RENDER.md)	A10 RENDER.md 202	inferred
+0x6d0	3D32 +0x10	unnamed (r_6d0; Orchard writes 0x1f)	pvr_apple.h 83	unknown name
+0x618 / 0x620 / 0x628	3D32 +0x14..+0x1c	EVENT_PIXEL_PDS_CODE / DATA / INFO	pvr_apple.h 81, t8010.c 395-397	orchard
+0xf38	3D32 +0x20	ISP_CTL	t8010.c 398	orchard
+0x4070	3D32 +0x24	unnamed (r_4070); A9 writes 0x408, A8 has 0x1fc in the matching slot	pvr_apple.h 86	unknown name
+0xfd8	3D32 +0x28	unnamed (r_fd8); partition count	pvr_apple.h 85	unknown name
+0xfa8	3D64 +0x00	ISP sample positions	pvr_apple.h 76	orchard
+0xfb0 / 0xfb8	+0x08 / +0x10	ISP_SCISSOR_BASE / ISP_DBIAS_BASE	t8010.c 404-405	orchard
+0xfc0 (index 0x8388)	+0x18 / +0x20	ISP_OCLQRY_BASE, pipe 0 / pipe 1	t8010.c 406-407	orchard
+0xf48..0xf68	+0x28..+0x48	ISP_ZLSCTL, Z load, Z store, S load, S store	t8010.c 412-416	orchard
+0xf28	+0x50	ISP_RGN	pvr_apple.h 82	orchard
+0x6a0..0x6b8	+0x58..+0x70	PDS_BGRND0..3	pvr_apple.h 77; cr.xml 512-541	orchard
+0xf30	+0x78	ISP_AA	t8010.c 419	orchard
+0xe020 (index 0x8000)	+0x80..+0xb8	unnamed per-cluster (A10: 0x11020 'cluster0', index 0x11ff8)	pvr_apple.h 78	unknown name
+0xe080 (index 0x8000)	+0xc0..+0xf8	unnamed per-cluster output partition (A10: 0x11080)	pvr_apple.h 79	unknown name
+0x1510+8k / 0x1550+8k	+0x100..+0x178	PBESTATE_REG_WORD0 / REG_WORD1 of target k (Apple's captured A8 words decode with pbestate.xml REG_WORD0/1; Mesa calls the A8 pair REG_WORD0/1, pvr_g5p.h 244)	this result	inferred (strong)
+0xfd0	+0x180	unnamed (r_fd0), the sixth ZLS word	pvr_apple.h 80	unknown name
+0xc78	TA32 +0x00	unnamed (r_c78), 0x88	pvr_apple.h 61	unknown name
+0xc88	TA32 +0x04	PPP_CTRL (A10), 2	t8010.c 351	orchard
+0xc98 / 0xc18	+0x08 / +0x0c	PPP_SCREEN / TE_SCREEN	t8010.c 352-353	orchard
+0xc08 / 0xc10 / 0xc20	+0x10..+0x18	TE_MTILE1 / TE_MTILE2 / macrotile stride	t8010.c 354-356	orchard
+0xc28	+0x1c	TE_PSG	t8010.c 357	orchard
+0xc90	TA64 +0x00	PDS_CTRL (A10 name); Apple's 0x1e3ce508 pair does not decode as Rogue PDS_CTRL	pvr_apple.h 53	name orchard, value unexplained
+0xc38 / 0xc40	+0x08 / +0x10	region headers (TE_PSGREGION_ADDR) / tail pointer cache (TE_TPC_ADDR)	t8010.c 359-360	orchard (XML names inferred)
+0xc00 / 0xc80	+0x18 / +0x20	TE_AA / PPP_MULTISAMPLECTL	t8010.c 361-362	orchard
+0x428 / 0xcc0	+0x28 / +0x30	context state base 0 / 1	pvr_apple.h 54	orchard
+0x438..0x460	+0x38..+0x60	VDM context store task 0-2, resume task 0-2	pvr_apple.h 55-56	orchard
+0x470	+0x68	vdm_ctx_state, a PDS-relative program pointer (the TA kick)	pvr_apple.h 57; A10 RENDER 475-488	orchard
+0x408	+0x78	VDM_CTRL_STREAM_BASE	t8010.c 369	orchard
+0xe030 (index 0x8000)	+0x80..+0xb8	unnamed per-cluster (A10: 0x11030 cluster[6])	pvr_apple.h 60	unknown name
+0x210 / 0x220 / 0x390	PM load (fw 0x800095a4)	PM free-list base (TA side) and two more PM words; 3D side 0x218 / 0x230 / 0x398	A8 BRINGUP 192-193; this decode	orchard + fwdis

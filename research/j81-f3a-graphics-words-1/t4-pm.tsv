@@ -1,0 +1,13 @@
+item	A9 (s8003)	A8 (t7000)	19H394 (J81)	evidence
+PM control: free-list base u64	+0x14	+0x18 (page-stack VA)	+0x14/+0x18 read as one u64 into RGX 0x210 (TA side), low word & ~0xf	fwdis: core memory 0x800095a4 reads [ctl+0x14], [ctl+0x18] -> SETL 0x210; also +0x20, +0x24, +0x38, +0x3c
+pages / pages - 1	+0x20 / +0x24	+0x24 / +0x28	+0x20 / +0x24 read	same function
+model	12 shared sets of 3 pages (control+record, block list, free list)	one per VM: 0x2000 control block, list, 0x18000 page stack in the VM	A9 (the free-list base offset is the A9's)	this decode; Orchard s8003.c 1988-2067
+set memory (J81 with 4 KiB GPU pages)	3 x 16 KiB	-	control page, list page, free-list page: allocate as 3 x 16 KiB at heap 0x148000 (fwaddr 0xc0148000)	inferred (the A9's page size is 16 KiB; J81's MMU pages are 4 KiB; the free list holds 4 KiB page numbers either way)
+control fields	+0x10 last list entry; +0x14 u64 free-list VA; +0x1c blocks*128; +0x20 pages; +0x24 pages-1; +0x34 page size; +0x40 list META address; +0x54, +0x58 pages	-	the A9's; +0x34 = 0x4000 (A9) or 0x1000: unknown which the J81 firmware expects; it also reads +0x38/+0x3c (0 in Orchard's A9 set)	orchard + fwdis
+record (control + 0x80)	+0xa0 MList (aux+0x80), +0xa8 macrotile array (aux), +0xb0 VHEAP (aux+0x10080), +0xb8 list+0x40 (META)	S[i] the same	the A9's	orchard
+aux tables	5 x 16 KiB in the VM at 0x1_01000000 + set*0x20000, PM/FW-protect	2.3 MiB at 0x1_f0000000	0x14000 bytes (20 x 4 KiB) at VM VA 0x1_01000000, PC index 4, PM/FW-protect	inferred (t3 said 5 pages: corrected, the VHEAP sits at +0x10080)
+block list	entries of 0x24 bytes from +0x80: {previous entry META address, 8 x 16 KiB page number}	slices of 0x84 bytes	the A9's: 2 entries for 2 blocks	orchard
+free list	u32 4 KiB page numbers, 4 per 16 KiB page	page stack	64 entries for 2 blocks (256 KiB pool, 16 KiB-contiguous chunks)	orchard; inferred size
+pool	blocks x 128 KiB, floor ceil((50 + tiles) / 32)	32 blocks default	2 blocks (256 KiB) at region offset 0x400000	orchard
+pm_id / commands	set + 1; TA W+0x10; CMD_PM {6, slot, pm_id, control} ahead of the TA when the record must be loaded	slot - 1; no PM command	pm_id 1, CMD_PM ahead of G1's TA	orchard (A9)
+PLATFORM bound	+0x77c = 0x300000 (sets below image + 3 MiB)	-	PLATFORM is 0x318: no such field; whether the firmware bounds the sets is unknown	orchard; unknown
