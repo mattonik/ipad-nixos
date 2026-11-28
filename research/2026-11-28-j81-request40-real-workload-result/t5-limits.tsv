@@ -1,0 +1,9 @@
+order	test (payload)	covers	expected	stop rule	tag
+1	forms32	the ALU forms the demos need, one region each	t2 regions 0-6; regions 3 (register ishr) and 6 (sel/movf) may fail without stopping: the demos do not use them	stop only if region 0, 1, 2, 4 or 5 is wrong	-
+2	lim48r16	48 lanes in one group (hw_threads 64, KERNEL8 0x00fc0000, count 0x00300030: lanes 48-63 masked by the prologue) and r11 with a 16-register allocation (K0 0x4106, temps 0x20)	out[i] = 0x5a5a0000 + i for i < 48, sentinel from 48	stop: the 16-register demos depend on it	inferred
+3	lid128	4 tasks in one group (KERNEL8 0x01fc0000)	out[i] = i, i < 128	not needed by the demos (they use 32-lane groups): run after them	inferred
+4	lid512	16 tasks in one group (KERNEL8 0x07fc0000; Apple's A8 maximum at 8 registers)	out[i] = i, i < 512	a failure here bounds the group size; lid256 then splits it	inferred
+-	lid64	already proven: vaddgid4x64 ran 64-lane groups (run 109)	-	-	capture
+-	reg7a8	already proven: every 8-register kernel uses r7 (vaddgid4x64, cfcombo32)	-	-	capture
+-	reg11a8	expected to fail (r11 beyond 8 registers): informational only; skip unless the allocation rule needs proof	a wrong value, no fault (A10)	last, optional	inferred
+8 clusters	nothing in the dispatch names the cluster count: KERNEL0 usc_target 'any', the CDM spreads workgroups; the compute record's cluster mask (W+0x18 = 0xff) and its 8-entry per-cluster array (W+0x78) already cover 8 clusters (runs 91-111)	-	-	-	capture; orchard
