@@ -1,0 +1,13 @@
+step	payload	adds exactly one feature to	feature	expected	if it fails
+1	saxr16	saxpy256 (PASS, runs 114/115)	K0 0x44106 and DOUTU temps 0x20 (the 16-register allocation) on the workgroup-ID launch; code unchanged (registers r0-r7, mask stack r7)	reference saxpy: z[0..3] = f1180000 f118012f f118025e f118038d (264 words)	the cause is the launch: run 1a saxk0r16 (K0 0x44106, temps 0x10) and 1b saxtr16 (K0 0x42106, temps 0x20) to see which word; matmul16/mandel32 can then run with the passing word (both use r0-r15, so K0 must allocate 16)
+2	saxst12	saxr16	mask stack in r12 (the register itself, still 16 allocated)	as 1	the cause is the stack register above r7: move matmul16's stack to r7 and mandel32's to r7 (both kernels need re-allocation of r7's current use)
+3	saxhi	saxr16	one-source / immediate forms writing r9 and reading r9 (1199 .. 0101|9<<10)	as 1	the cause is the source reach of one-source forms above r7 on the A8: keep one-source operands in r0-r7 (Mesa's low_reg() for r16+ would become r8+)
+4	looplong	loop5x4 (PASS family: loopdiv32, cfcombo32)	a backward jump of -168 bytes (0101 ff59 feff, matmul16's exact words), plain launch, 8 registers	5 in all 4 lanes	the cause is the long backward jump: test -130/-150 to find the edge; keep loops under 128 bytes until then
+5	matk1	ladder 1-3 passing	matmul16 with one iteration: loads in the loop, the break, no backward jump taken	C[i][j] = A[i][0] B[0][j]	matmul16's own body (the loop loads, the address with r6/r7)
+6	matk2	matk1	one backward jump (-168) in matmul16	two-term sums	the backward jump in this kernel (step 4 passed: then the loop state with loads)
+7	matmul16	matk2	the full 16 iterations	reference matmul	-
+8	mand0	ladder 1-3 passing	mandel32's whole setup with no loop pass: every lane breaks at the first check (count 0)	0 in all 1024 words	mandel32's setup (constants, one-source reads of r8/r9/r10)
+9	mandit1	mand0	one loop pass and one backward jump (-210)	1 in all 1024 words	the -210 jump or the loop body in this kernel
+10	mandel32	mandit1	32 iterations	reference mandel (the tile in request 40)	-
+11 (multi-job)	saxpy256, then lid32 (one run)	run 114 (same kernel twice)	a different kernel at the same USC address in job 2	saxpy as job 1, lid32 0..31 as job 2	a stale USC instruction cache between jobs: give every job its own kernel offset (matmul16k5 at +0x500, mandel32k7 at +0x700)
+12 (multi-job)	saxpy256, matmul16k5, mandel32k7	steps 7, 10, 11	the request 40 demo3 with kernels at +0x300 / +0x500 / +0x700	saxpy, matmul, mandel references	-

@@ -1,0 +1,9 @@
+item	value	reading	tag
+run	115, job 3 (mandel32 after saxpy256 and matmul16 in one boot)	mandel32 alone has never run	capture
+0x1430	0x00001001	FAULT in page catalogue 1 (the job's context)	capture; source
+0x1438 / 0x143c	0x00200400 / 0x0004ee03	ADDRESS = 0x3_00200400 (16-byte granule); TAG_ID 0xe (14, the same requester as run 100's USC store fault); TAG_SB 0x0e (run 100: 0); RNW = 1: a READ	source (Rogue REQ_STATUS layout)
+what mandel32 reads	only the threadgroup word (1516, not a GPU VA) and its own code	mandel32 has no buffer load at all (kernels/mandel32.txt); a READ by the data requester does not fit its code	code
+what matmul16 reads	A + r6 and B + r7 (A = 0x3_00000800, B = 0x3_00000c00, high word 3)	0x3_00200400 = A + 0x1ffc00 or B + 0x1ff800: a matmul16 load with a wrong offset register; in job 3 that means job 2's code ran with job 3's registers	inferred
+leading reading	stale USC instruction-cache lines: job 3's kernel sits at the same heap offset (+0x300) as job 2's; run 114 changed only the data	the A10 notes saw alternation at one address pass; the A8X is unknown; ladder step 11 tests it, and matmul16k5/mandel32k7 avoid it	inferred
+alternative	an instruction fetch from a mis-decoded jump (if tag 14 / SB 14 is the USC instruction fetch)	the -210 backward jump decodes the same under Apple's and Orchard's rules; ladder steps 4 and 9 test it	inferred
+the stall	the job stays at stamp 2 after the fault	as run 100 (a USC fault stalls the job)	capture
