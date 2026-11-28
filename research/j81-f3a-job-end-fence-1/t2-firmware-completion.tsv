@@ -1,0 +1,7 @@
+item	19H394 (core memory)	meaning	status
+compute start op	0x32 (handler 0x80004aec, function 0x80007290), 13 words: our microsequence {0x32, W+0x10, W+0x60, channel object, fw, slot, 0, 0, 0, W+0x1e8, 0, 0, seq}	kicks the CDM with the record's stream	fwdis (dispatcher); function body not traced
+compute finish op	0x33 (handler 0x80004abc, function 0x80007408), 11 words: {0x33, channel object, fw, slot, W+0x1e8, 0, 0, seq, fw+0x944, seq, -0x6c}	-	fwdis
+finish step 1	0x800086f0: three helpers, then RGX 0x3818 = 8 and a test of RGX 0x3820 bit 2	an SLC flush/invalidate request (0x3818 is the register our f3j2r writes 1 to)	fwdis; meaning of 8 inferred
+finish step 2	0x800086d8 returns RGX 0x4a0 & 2; non-zero: the op returns 1 and the dispatcher retries it later	the job is done when RGX 0x4a0 bit 1 is clear	fwdis; the register's name is unknown
+finish step 3	clears three words of the channel object, then stamp (argument 7 = fw+0x944) = argument 8 (seq)	the stamp the host polls	fwdis
+what is not there	no wait on USC idle, no USC fence and no memory fence in the firmware's path	the end of a compute job is whatever clears RGX 0x4a0 bit 1: the CDM's own end, which the stream's tail (K2-K4) must hold back until the USC work and its stores are done	inferred from the decode
