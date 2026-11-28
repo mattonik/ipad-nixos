@@ -41,6 +41,39 @@ Offline only; nothing touched the hardware and no fetched code was run.
    - the raw VDM/PPP terminate and state words.
 5. **Whether a 3D job can run without a TA.** On the A8 every clear is an empty TA plus a 3D job (Orchard), and what selects Apple's 3D-only command is unknown.
 
+## Addendum: the 19H394 firmware's render ops, decoded (t8)
+
+This settles unknowns 1 and 2 (tag fwdis).
+- **The ops are the A9's.** The firmware's microsequence dispatcher (core memory `0x800048cc`, op = word & `0x3f`) consumes:
+  - 17 words for TA start (`0x23`);
+  - 14 for TA finish (`0x24`);
+  - **21 for 3D start (`0x25`), the A9's 20 arguments, not the A8's 23**;
+  - 18 for 3D finish (`0x26`).
+
+  The finish ops' backward jumps are Orchard's `-0x70` and `-0x104`.
+- **Each start op loads GPU registers from two blocks the microsequence points at:** a 32-bit block and a 64-bit block.
+  - The TA blocks and the 3D 32-bit block are register for register the A9's.
+  - The **3D 64-bit block is the A9's, extended for the A8X:**
+    - the two per-cluster arrays (`0xe020`, `0xe080`, indexed through RGX `0x8000`) have **8 entries** (the A9 has 6);
+    - **8 pairs of PBE words** (to `0x1510+8k`/`0x1550+8k`) follow them;
+    - `zls[5]` (`0xfd0`) comes last.
+  - The **TA's per-cluster array** (`0xe030`) also has 8 entries.
+- **For the record (block at `W+0x58`, as on the A9):**
+  - `0xe020` entries at `W+0xd8`–`W+0x110`;
+  - `0xe080` (the output-partition words) at `W+0x118`–`W+0x150`;
+  - **PBE word 0 at `W+0x158+16k` and word 1 at `W+0x160+16k`**;
+  - `zls[5]` at `W+0x1d8`.
+
+  The TA record gains two per-cluster u64 at `W+0xd0`/`W+0xd8`. Every other field keeps the A9 offset.
+- **What this changes in t1:**
+  - The record layout is **A9 plus 8-cluster arrays**, not "A9 or A8". **G1b (the A8 record) is no longer needed.**
+  - The PBE words go at `W+0x158+16k`, and unused targets get the A8's unused values.
+  - The A8 form for 8 targets, with packed 16-byte pairs, is consistent with the PBE words being Rogue `REG_WORD0/1` (inferred from the stride and count).
+- **Still open:**
+  - the register names of `0xe020`/`0xe030` and of `0x4070`;
+  - whether `0x1510`/`0x1550` are exactly `PBESTATE_REG_WORD0/1`;
+  - the PM model (not touched by these loaders).
+
 ## The order of work
 
 | | Step | Proves | Blocked on |
@@ -120,4 +153,5 @@ Offline only; nothing touched the hardware and no fetched code was run.
 - `t5-triangle.tsv`: the triangle's state words.
 - `t6-module-patch.md`: the module steps and pages.
 - `t7-ladder.tsv`: the test ladder.
+- `t8-firmware-ops.tsv`: the decoded render ops and their register blocks (addendum).
 - `SHA256SUMS`.
