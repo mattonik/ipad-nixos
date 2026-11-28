@@ -1,5 +1,5 @@
 #!/bin/bash
-# usage: run_lib.sh NAME [MODULE_DIR]   (one hardware shot per boot; read-only readback of the output page afterwards)
+# usage: j81_lib_run.sh NAME [MODULE_DIR] [LOG_SUFFIX]  (the log dir must not exist: pass a suffix for a retry)   (one hardware shot per boot; read-only readback of the output page afterwards)
 set -u
 cd /Users/martinp/Work/Sandbox/ipadlinux/ipad-nixos
 N=$1
@@ -12,7 +12,7 @@ for i in $(seq 1 $Q); do steps="$steps f3j2q"; done
 steps="$steps f3j2z f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
 W=()
 for s in $steps; do W+=(--write $s); done
-LOG=artifacts/live/private/j81-gpu-run-20261128-lib-$N
+LOG=artifacts/live/private/j81-gpu-run-20261128-lib-$N${3:+-$3}
 /opt/homebrew/bin/python3 boot/j81_gpu_run.py $LOG \
   --module $MOD/j81-gpu.ko \
   --supervisor artifacts/live/gcroot-gpu-watchdog-supervisor-j81/bin/gpu-watchdog-supervisor \
