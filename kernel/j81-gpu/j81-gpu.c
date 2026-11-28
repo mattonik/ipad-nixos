@@ -734,7 +734,8 @@ static int step_at(void)
 #define F3_SIZE		(8u << 20)
 #define F3_HDR		0x100000u
 #define F3_J2IMG	(F3_HDR + 0x1000u)	/* J2: pipeline-heap image bytes longer than 0x300 live in this blob page (usc_len up to 0x1000) */
-#define F3_BLOB		(F3_HDR + 0x2000u)
+#define F3_BLOB		(F3_HDR + 0x2000u)	/* jobs 2..4 (request 40): header page + image page each, at F3_BLOB + (k - 2) * 0x2000 (same layout as job 1: J2 block at +0x800, image at +0x1000); blob header word +60 = N jobs */
+#define F3_IMGMAX	(F3_BLOB + 3 * 0x2000u)	/* ends at F3_PC (0x108000): no overlap */
 #define F3_PC		0x108000u
 #define F3_PD		0x109000u
 #define F3_PT		0x10a000u
@@ -780,7 +781,7 @@ static struct {
 	u32 dc_prod, dc_ms, cl_prod, cl_ms;
 	bool job, payload, j2;
 	u64 pds_va;
-	u32 m2[8], m2sel, m2match, j2q;
+	u32 m2[8], m2sel, m2match, j2q, seq;
 	u32 n1[8], n2[8], b08_ms, b08_zero, s1_ms, s1_ready;
 	bool s1_issued, dc_nokick;
 	u32 cur, chg4[8], chgsel;
@@ -2091,10 +2092,11 @@ static int f3_j0p(void)
 /* f3j1 (request 31/32 J1, the empty compute job): builds the A9/J81 channel page (request 30 t2), the 0x290-byte record (request 31 t1), the 39-word microsequence (t2) and ring[0], copies the payload (CDM control stream, PDS
  * fence-terminate program) from the blob header into its pages, then queues the CL entry {2, channel fwaddr, end = 1}, channel +0x140 = 1 before the producer, Fender +0x14 <- 7, 0xb00 <- 0x12. seq = 1, slot = 1.
  * Needs blob header word +56 = 1 and a 'J1PL' payload. f3j1p polls: m2 = CL consumer, producer, stamp +0x940, +0x944, watermark +0x100, +0x140, EVENT_STATUS 0x130, BANK0 0x12b0. */
-static int f3_j1(void)
+/* f3_job(k): job k of one run. k = 1 builds the channel (f3j1); k = 2..4 (f3jn, request 40) keep the channel page (it holds the firmware's watermark +0x100 and the stamps +0x940/+0x944), copy payload k from its blob header page, rewrite the microsequence/W with seq = k, ring slot (k - 1) % 16, host watermark k % 16 and CL end k % 16. Refuses unless the previous job is done (consumer == producer, stamp == k - 1). */
+static int f3_job(u32 k)
 {
-	u32 fw = 0xc0000000u | F3_CHAN, w = fw + 0x400, g = 0xc002a000u + 0x720, slot = 1, seq = 1;
-	u32 slen, plen, i, prod, cons, e[5], hdr = 0x100000;
+	u32 fw = 0xc0000000u | F3_CHAN, w = fw + 0x400, g = 0xc002a000u + 0x720, slot = 1, seq = k;
+	u32 slen, plen, i, prod, cons, e[5], hdr = k == 1 ? F3_HDR : F3_BLOB + (k - 2) * 0x2000u;
 	u64 stream_va = 0x200000, hdesc;
 	u32 w244;
 	u8 *ch = f3.cpu + F3_CHAN, *work = ch + 0x400;
@@ -2105,6 +2107,13 @@ static int f3_j1(void)
 		return -EBUSY;
 	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
 		return fail(-EBUSY, "f3j1-not-state-1");
+	if (k > 1) {
+		if (!f3.j2 || k > 4 || k > f3_rd(F3_HDR + 60) || f3.seq != k - 1 || f3_rd(hdr + F3_J2) != 0x4C50324A)
+			return fail(-EINVAL, "f3jn-job");
+		if (f3_rd(F3_CL_CTL) != f3.cl_prod || f3_rd(F3_CHAN + 0x944) != k - 1)
+			return fail(-EBUSY, "f3jn-prev-not-done");
+		f3_drain();
+	}
 	if (f3.j2) {	/* J2: kernel job; payload block at F3_J2 */
 		u32 ulen = f3_rd(hdr + F3_J2 + 0xc), ib = hdr + F3_J2;
 
@@ -2118,7 +2127,7 @@ static int f3_j1(void)
 		memset(f3.cpu + F3_OUTPG, 0, 0x1000);
 		memcpy(f3.cpu + F3_STREAM, f3.cpu + ib + 0x40, slen);
 		memcpy(f3.cpu + F3_PDSPG, f3.cpu + ib + 0xc0, plen);
-		memcpy(f3.cpu + F3_USCPG, f3.cpu + (ulen > 0x300 ? F3_J2IMG : ib + 0x100), ulen);
+		memcpy(f3.cpu + F3_USCPG, f3.cpu + (ulen > 0x300 ? hdr + 0x1000 : ib + 0x100), ulen);
 		for (i = 0; i < 1024; i++)	/* library tests: the whole output page holds the sentinel */
 			writel(f3_rd(ib + 0x20), f3.cpu + F3_OUTPG + 4 * i);
 		wmb();
@@ -2132,6 +2141,7 @@ static int f3_j1(void)
 	memcpy(f3.cpu + F3_STREAM, f3.cpu + hdr + F3_PAYLOAD + 0x40, slen);
 	memcpy(f3.cpu + F3_PDSPG, f3.cpu + hdr + F3_PAYLOAD + 0x140, plen);
 	}
+	if (k == 1) {	/* the channel page is built once; jobs 2..4 keep it */
 	memset(ch, 0, 0x1000);
 	writel(fw + 0x100, ch + 0x000);
 	writel(fw + 0x200, ch + 0x004);
@@ -2145,6 +2155,7 @@ static int f3_j1(void)
 	writel(0xffffffffu, ch + 0x980 + 0x50);
 	for (i = 0x70; i <= 0x260; i += 0x10)
 		writel(0xf, ch + 0x980 + i + 8);
+	}
 	/* microsequence (39 words, request 31 t2) */
 	{
 		const u32 u[39] = {
@@ -2193,21 +2204,61 @@ static int f3_j1(void)
 	writel(seq, work + 0x260);
 	writel(seq, work + 0x270);
 	writel(w, ch + 0x200 + ((seq - 1) % 16) * 4);		/* ring[0] = the record's fwaddr */
-	writel(1, ch + 0x140);				/* host watermark = end */
+	writel(k % 16, ch + 0x140);			/* host watermark = end */
 	wmb();
 	cons = f3_rd(F3_CL_CTL);
 	prod = f3_rd(F3_CL_CTL + 0x10);
 	if (cons == ((prod + 1) & 0xff))
 		return fail(-EBUSY, "f3j1-ring-full");
-	e[0] = 2; e[1] = fw; e[2] = 1; e[3] = 0; e[4] = 0;
+	e[0] = 2; e[1] = fw; e[2] = k % 16; e[3] = 0; e[4] = 0;
 	for (i = 0; i < 5; i++)
 		writel(e[i], f3.cpu + F3_CL_BUF + prod * 20 + 4 * i);
 	wmb();
 	f3.cl_prod = (prod + 1) & 0xff;
 	writel(f3.cl_prod, f3.cpu + F3_CL_CTL + 0x10);
 	wmb();
+	f3.seq = k;
 	f3_dc_kick(0x12);
 	f3.cl_ms = 0;
+	return 0;
+}
+
+static int f3_j1(void)
+{
+	return f3_job(1);
+}
+
+static int f3_jn(void)
+{
+	return f3_job(f3.seq + 1);
+}
+
+/* f3draw (request 40 t6, HOST WRITE to the loader framebuffer only, no GPU access): the Mandelbrot tile (output page words 0..1023 = 32 x 32 iteration counts) scaled 8x to 256 x 256 pixels at (64, 64) in the simple-framebuffer the breadcrumbs use. 32 = inside = black, else a ramp. Run it in a step of its own, after all GPU steps (run 6 hung with framebuffer writes in the same call as a Fender request). Writes only inside stride x height. m2 = ok, x0, y0, width, height, pixels written, first word, 0 (label mKj). */
+static int f3_draw(void)
+{
+	u32 x0 = 64, y0 = 64, x, y, v, n = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.j2)
+		return -EBUSY;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[1] = x0;
+	f3.m2[2] = y0;
+	f3.m2[3] = fb_crumb_dev.width;
+	f3.m2[4] = fb_crumb_dev.height;
+	f3.m2[6] = f3_rd(F3_OUTPG);
+	f3.m2sel = 52;
+	if (!fb_crumb_dev.ok || fb_crumb_dev.width < x0 + 256 || fb_crumb_dev.height < y0 + 256)
+		return 0;	/* no framebuffer or too small: report ok = 0 */
+	for (y = 0; y < 256; y++)
+		for (x = 0; x < 256; x++) {
+			v = f3_rd(F3_OUTPG + 4 * ((y / 8) * 32 + x / 8));
+			__raw_writel(v >= 32 ? 0xff000000u : (0xff000000u | ((v * 8) << 8) | (v * 4)),
+				     fb_crumb_dev.base + (u64)(y0 + y) * fb_crumb_dev.stride + (x0 + x) * 4);
+			n++;
+		}
+	wmb();
+	f3.m2[0] = 1;
+	f3.m2[5] = n;
 	return 0;
 }
 
@@ -2304,7 +2355,7 @@ static int f3_j1p(void)
 		f3_drain();
 		c = f3_rd(F3_CL_CTL);
 		st1 = f3_rd(F3_CHAN + 0x944);
-		if (c == f3.cl_prod && st1)
+		if (c == f3.cl_prod && st1 == f3.seq)
 			break;
 		msleep(1);
 	}
@@ -2400,12 +2451,12 @@ static int f3_dc_poll(void)
 
 static ssize_t f3_img_write(struct file *file, struct kobject *kobj, const struct bin_attribute *attr, char *buf, loff_t off, size_t count)
 {
-	if (!f3.cpu || f3.loaded || off < 0 || off + count > F3_BLOB)
+	if (!f3.cpu || f3.loaded || off < 0 || off + count > F3_IMGMAX)
 		return -EINVAL;
 	memcpy(f3.cpu + off, buf, count);
 	return count;
 }
-static const BIN_ATTR_WO(f3_img, F3_BLOB);
+static const BIN_ATTR_WO(f3_img, F3_IMGMAX);
 
 static int step_h(int n, int mode)
 {
@@ -2862,6 +2913,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_j2r();
 	else if (sysfs_streq(buf, "f3j2q"))
 		ret = f3_j2q();
+	else if (sysfs_streq(buf, "f3jn"))
+		ret = f3_jn();
+	else if (sysfs_streq(buf, "f3draw"))
+		ret = f3_draw();
 	else if (sysfs_streq(buf, "f3trc"))
 		ret = f3_rings(false);
 	else if (sysfs_streq(buf, "f3drn"))

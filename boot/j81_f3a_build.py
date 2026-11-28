@@ -40,7 +40,7 @@ def fwaddr(off):
 
 
 def main() -> int:
-    if len(sys.argv) not in (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):
+    if len(sys.argv) not in (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19):
         print(__doc__)
         return 2
     ldr, out = Path(sys.argv[1]), Path(sys.argv[2])
@@ -56,7 +56,8 @@ def main() -> int:
     stamp = len(sys.argv) >= 13 and sys.argv[12] == "1"
     job = len(sys.argv) >= 14 and sys.argv[13] == "1"
     payload = Path(sys.argv[14]) if len(sys.argv) >= 15 and sys.argv[14] != "-" else None
-    j2file = Path(sys.argv[15]) if len(sys.argv) == 16 else None
+    j2file = Path(sys.argv[15]) if len(sys.argv) >= 16 else None
+    extra_jobs = [Path(a) for a in sys.argv[16:]]   # request 40: jobs 2..4 (J2 files), header page + image page each at HDR + 0x2000 + (k-2)*0x2000
     out.mkdir(parents=True, mode=0o700)
     tool = Path(__file__).resolve().parent.parent / "tools" / "j81_meta_ldr_layout.py"
     tables, priv = out / "tables", out / "priv"
@@ -81,7 +82,8 @@ def main() -> int:
     if inval:   # request 29 E3: BIF_CTRL_INVAL 0x12a0 <- 0xf (invalidate the MMU caches) in the ConfigRAM list before the SOFT_RESET release, so Fender replays it before META starts
         words[rel_idx:rel_idx] = [0x00FF12A0, 0xF]
         rel_idx += 2
-    img = bytearray(BLOB_SIZE)
+    img = bytearray(BLOB_SIZE + 0x2000 * len(extra_jobs))
+    struct.pack_into("<I", img, HDR + 60, 1 + len(extra_jobs))   # header word +60: number of jobs
     img[FWBUF:FWBUF + len(fwbuf)] = fwbuf
 
     def p32(base, off, v):
@@ -176,9 +178,9 @@ def main() -> int:
         struct.pack_into("<II", img, base + 0x14, va & 0xFFFFFFFF, va >> 32)
         img[base + 0x40:base + 0x40 + len(stream)] = stream
         img[base + 0x140:base + 0x140 + len(pds)] = pds
-    if j2file is not None:   # J2 kernel job: text file with lines stream_hex, pds_hex, usc_hex, usc_va, out_va, out_init, pds_code_va, pds_data_va, w244, cmask; header page +0x800 (module F3_J2)
+    for H, jf in (([(HDR, j2file)] if j2file is not None else []) + [(HDR + 0x2000 + 0x2000 * n, f) for n, f in enumerate(extra_jobs)]):   # J2 kernel job: job 1 at HDR, jobs 2..4 at the next header pages
         kv = {}
-        for line in j2file.read_text().splitlines():
+        for line in jf.read_text().splitlines():
             line = line.split("#")[0].strip()
             if line:
                 k, v = line.split(None, 1)
@@ -187,7 +189,7 @@ def main() -> int:
         pds = bytes.fromhex(kv["pds_hex"].replace(" ", ""))
         usc = bytes.fromhex(kv.get("usc_hex", "").replace(" ", ""))
         assert 0 < len(stream) <= 0x80 and 0 < len(pds) <= 0x40 and len(usc) <= 0x1000
-        base = HDR + 0x800
+        base = H + 0x800
         struct.pack_into("<IIII", img, base, 0x4C50324A, len(stream), len(pds), len(usc))
         for off, key in ((0x10, "usc_va"), (0x18, "out_va"), (0x28, "pds_code_va"), (0x30, "pds_data_va")):
             v = int(kv[key], 0)
@@ -197,7 +199,7 @@ def main() -> int:
         img[base + 0x40:base + 0x40 + len(stream)] = stream
         img[base + 0xc0:base + 0xc0 + len(pds)] = pds
         if len(usc) > 0x300:
-            img[HDR + 0x1000:HDR + 0x1000 + len(usc)] = usc   # module F3_J2IMG
+            img[H + 0x1000:H + 0x1000 + len(usc)] = usc   # module F3_J2IMG
         else:
             img[base + 0x100:base + 0x100 + len(usc)] = usc
     for i, w in enumerate(words):
