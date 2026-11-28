@@ -3,7 +3,7 @@
 set -u
 cd /Users/martinp/Work/Sandbox/ipadlinux/ipad-nixos
 BLOB=$1; CN=$2; SUF=$3
-MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h80}
+MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h81}
 P=artifacts/live/private/lib36/payloads/$CN.payload.expect
 RW=$(awk '$1=="read_words"{print $2}' $P); Q=$(( (RW + 7) / 8 ))
 LOG=artifacts/live/private/j81-gpu-run-20261128-g2c-$BLOB-$SUF
@@ -16,7 +16,7 @@ steps="$steps g1pm g1ta"
 for i in $(seq 1 12); do steps="$steps g1p"; done
 steps="$steps g2fr"
 for i in $(seq 1 12); do steps="$steps g2p"; done
-steps="$steps g2r g2x g2x"
+steps="$steps g2r g2x g2x g2x"
 for i in $(seq 1 14); do steps="$steps g2t"; done
 steps="$steps g0r f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
 W=(); for s in $steps; do W+=(--write $s); done
@@ -52,7 +52,7 @@ lab("mKn", "g1p last (TA lane cons, prod, stamp0, stamp1, ch47+0x72c, rgn nz, tp
 lab("mKo", "g2fr (3D lane cons, prod, stamp0, stamp1, TA stamp):")
 lab("mKp", "g2p (3D lane cons, prod, stamp0, stamp1, ch48+0x72c, rgn nz, TA stamp):", True)
 lab("mKq", "g2r (good, sentinel, other, first bad idx, its value, w0, w last, 0x3898):")
-lab("mKs", "g2x (1: 0xf18 0xf38 0x618 0x620 0x628 0x6a0 0x6a8 0x6b0; 2: 0x6b8 0x1510 0x1550 0xc28 0x408 0x470 0x4a0 0x130):")
+lab("mKs", "g2x (1: 0xf18 0xf38 0x618 0x620 0x628 0x6a0 0x6a8 0x6b0; 2: 0x6b8 0x1510 0x1550 0xc28 0x408 0x470 0x4a0 0x130; 3: 0x8238 0x1040 0x8388 0x4070 0xfd8 0xfc0 0x138 0x130):")
 tr = []
 for l in log:
     if l.startswith("stage=after-write-g2t"):

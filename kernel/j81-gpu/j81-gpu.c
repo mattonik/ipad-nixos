@@ -2787,9 +2787,10 @@ static int f3_g2t(void)
 /* g2x (read only, state 1): RGX registers the firmware's 3D/TA start ops load from the records, read back after the job: call 1 = 0xf18 ISP_MTILE_SIZE, 0xf38 ISP_CTL, 0x618/0x620/0x628 EVENT_PIXEL_PDS_CODE/DATA/INFO, 0x6a0, 0x6a8, 0x6b0 PDS_BGRND0-2; call 2 = 0x6b8 PDS_BGRND3, 0x1510, 0x1550 PBESTATE_REG_WORD0/1 (target 0), 0xc28 TE_PSG, 0x408 VDM_CTRL_STREAM_BASE, 0x470 (TA program pointer), 0x4a0 (CDM context-store status), 0x130 EVENT_STATUS. Label mKs (m2sel 61). */
 static int f3_g2x(void)
 {
-	static const u16 off[2][8] = {
+	static const u16 off[3][8] = {
 		{ 0xf18, 0xf38, 0x618, 0x620, 0x628, 0x6a0, 0x6a8, 0x6b0 },
 		{ 0x6b8, 0x1510, 0x1550, 0xc28, 0x408, 0x470, 0x4a0, 0x130 },
+		{ 0x8238, 0x1040, 0x8388, 0x4070, 0xfd8, 0xfc0, 0x138, 0x130 },	/* request 49: the pipe selectors and the 0x1040 poll register, the A9/A8 pixel-output words, the occlusion base, EVENT_CLEAR, EVENT_STATUS */
 	};
 	static u32 call;
 	u32 i;
@@ -2799,7 +2800,7 @@ static int f3_g2x(void)
 	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
 		return fail(-EBUSY, "g2x-not-state-1");
 	for (i = 0; i < 8; i++)
-		f3.m2[i] = readl(core_regs + off[call & 1][i]);
+		f3.m2[i] = readl(core_regs + off[call % 3][i]);
 	call++;
 	f3.m2sel = 61;
 	return 0;
