@@ -1,0 +1,45 @@
+# mmj09: request 46: multi-job matmul16, job 9 (expects job 8's output page kept); 8 workgroup(s) of 32; registers 16
++0x000  1181 0199 4100 acb7                      prologue, common-store form (thread count at dword 6)
++0x008  01c8 0318 0101 0120 46d1                 start the mask stack in r12
++0x012  1516 0002                                r1 = threadgroup word 0 (workgroup ID x)
++0x016  004d                                     wait for the load
++0x018  119a 8302 0501 0120 010b 0120 14f0       r1 = r1 << 5
++0x026  3199 0302 0104 00a1                      r1 = r1 + r0 (g)
++0x02e  519e 030c 0501 0120 0109 0120 14f4       r6 = r1 >> 4 (i)
++0x03c  119a 830c 1901 0120 010d 0120 14f0       r6 = r6 << 6 (A row offset, bytes)
++0x04a  0198 030a 011f 0120 0154 0038            r5 = 15
++0x056  3199 030e 1504 00c8                      r7 = r1 & r5 (j)
++0x05e  119a 830e 1d01 0120 0105 0120 14f0       r7 = r7 << 2 (B column offset)
++0x06c  1199 030c 1949 0120 09a1 0070            r6 = r6 + 36 (column k of A)
++0x078  2198 030a 0101 0122 0154 0038            r5 = 576 (row k of B)
++0x084  3199 030e 151c 00a1                      r7 = r7 + r5
++0x08c  119d 0306 1901 4100 00a5                 A + r6: r3 = carry(s0 + r6) (result's high half)
++0x096  0198 0304 0185 4100 0154 0038            A + r6: r2 = s1
++0x0a2  3199 0306 8f88 08a1                      A + r6: r3 = r2 + r3.hi
++0x0aa  1199 0304 1981 4100 00a1                 A + r6: r2 = s0 + r6
++0x0b4  2510 0508 0104 0020                      load r4 <- A[i][k]
++0x0bc  004d                                     wait
++0x0be  119d 0306 1d09 4100 00a5                 B + r7: r3 = carry(s2 + r7) (result's high half)
++0x0c8  0198 0304 018d 4100 0154 0038            B + r7: r2 = s3
++0x0d4  3199 0306 8f88 08a1                      B + r7: r3 = r2 + r3.hi
++0x0dc  1199 0304 1d89 4100 00a1                 B + r7: r2 = s2 + r7
++0x0e6  2510 050a 0104 0020                      load r5 <- B[k][j]
++0x0ee  004d                                     wait
++0x0f0  3199 0310 1510 00a2                      r8 = r4 * r5 (imul)
++0x0f8  119a 8312 0501 0120 0105 0120 14f0       r9 = r1 << 2
++0x106  119d 0306 2511 4100 00a5                 C + r9: r3 = carry(s4 + r9) (result's high half)
++0x110  0198 0304 0195 4100 0154 0038            C + r9: r2 = s5
++0x11c  3199 0306 8f88 08a1                      C + r9: r3 = r2 + r3.hi
++0x124  1199 0304 2591 4100 00a1                 C + r9: r2 = s4 + r9
++0x12e  2510 0508 0104 0020                      load r4 <- C[g] (job k - 1's partial sum)
++0x136  004d                                     wait
++0x138  3199 0310 1120 00a1                      r8 = r8 + r4
++0x140  0900 010e 0000                           skip the store when no lane is active
++0x146  2510 0510 8104 4020                      store r8 -> [r2:r3]
++0x14e  21c8 0318 01b0 46d2                      epilogue: pop the mask stack r12 (last-read)
++0x156  0100 012a 0000                           jump to the end word (to +0x180)
++0x15c  c000 x18  padding
++0x180  8000                                     end
+stream: 00040010 00000182 000001c0 00000000 00000000 00000000 40000000 00044106 000001e0 00000200 00000007 00000000 00000000 007c0000 00000004 0000010a 00000120 00000000 00000000 00000000 40000000 00000007 00000144 00000160 00000000 00000000 00000000 40000000 80000000
+binding data: 00000240 00000003 00000248 00000003 00000250 00000003 00000280 00000003 10000002 00000000 10004002 00000000 10008002 00000000 9000c001 00000000 | code: f0080000 f00a0100 f00c0200 f40e0300 d3000000
+kernel data: 00000300 00000020 90000002 80000000 | code: c2c00003 f0024001 d3000000 f0034001 fc000002 d3000000
