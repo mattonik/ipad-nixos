@@ -1,0 +1,8 @@
+boot	payload(s)	read words	expected	if it fails
+1	forms32	224	t2 regions 0-6 (reference.py forms)	region 0: no imul (demos a-c blocked); 1: no literal lsr (b, c blocked); 2: bias trick (b blocked); 4/5: register compare (the demos do not need it); 3/6: informational
+2	lim48r16	64	0x5a5a0000 + i for i < 48, then sentinel	16 registers or the 48-lane mask: matmul16 and mandel32 blocked; saxpy256 still runs (8 registers)
+3	saxpy256	256 (+8)	reference.py saxpy	see t4
+4	matmul16	256 (+8)	reference.py matmul	see t4
+5	mandel32	1024	reference.py mandel; draw it (t6 display)	see t4
+6	lid128, then lid512	128 / 512	out[i] = i	limits only
+with the multi-job module	3 + 4 + 5 as jobs 1-3 of one boot, then lid128 + lid512 as jobs 1-2 of another	-	as above, per job	the first failing job stops the run (t6)
