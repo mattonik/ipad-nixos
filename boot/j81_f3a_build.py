@@ -13,6 +13,7 @@ kext yet (research request 14): the first-boot run may fail on exactly those.
 usage: j81_f3a_build.py LDR_IMAGE OUT_DIR [CFG_2F0] [WINDOWS] [PTFLAGS] [E234] [CTL20] [ZPAGE] [ALIAS] [INVAL] [GOV] [STAMP] [JOB] [PAYLOAD_FILE|-] [J2_FILE]   (OUT_DIR must not exist and must be git-ignored; CFG_2F0 = u64 for config +0x2f0, default 0; WINDOWS=1 fills the MMIO window table and tells the module to map the pages; PTFLAGS=1 asks the module for SLC-bypass + PM/META-protect PTE flags on the heap and SLC-bypass on the windows, Orchard's A8/A9 flags; E234=1 fills the perf-state table (E2), the POLICY minimum (E3) and the hardware-object fields (E4) and tells the module to map the four objects and stamp POLICY +0x8f8)
 """
 import hashlib
+import os
 import struct
 import subprocess
 import sys
@@ -82,7 +83,9 @@ def main() -> int:
     if inval:   # request 29 E3: BIF_CTRL_INVAL 0x12a0 <- 0xf (invalidate the MMU caches) in the ConfigRAM list before the SOFT_RESET release, so Fender replays it before META starts
         words[rel_idx:rel_idx] = [0x00FF12A0, 0xF]
         rel_idx += 2
-    img = bytearray(BLOB_SIZE + 0x2000 * len(extra_jobs))
+    gfxfile = Path(os.environ["J81_GFX"]) if os.environ.get("J81_GFX") else None   # request 45: a .gfx payload (vdm_hex, prog_hex page images) -> GFX1 header page at HDR + 0x2000, VDM page at +0x3000, programs page at +0x4000
+    assert gfxfile is None or not extra_jobs, "J81_GFX and extra compute jobs share the blob area"
+    img = bytearray(max(BLOB_SIZE + 0x2000 * len(extra_jobs), HDR + 0x5000 if gfxfile else 0))
     struct.pack_into("<I", img, HDR + 60, 1 + len(extra_jobs))   # header word +60: number of jobs
     img[FWBUF:FWBUF + len(fwbuf)] = fwbuf
 
@@ -202,6 +205,18 @@ def main() -> int:
             img[H + 0x1000:H + 0x1000 + len(usc)] = usc   # module F3_J2IMG
         else:
             img[base + 0x100:base + 0x100 + len(usc)] = usc
+    if gfxfile is not None:
+        gk = {}
+        for line in gfxfile.read_text().splitlines():
+            parts = line.split(None, 1)
+            if len(parts) == 2:
+                gk[parts[0]] = parts[1].strip()
+        vdm = bytes.fromhex(gk["vdm_hex"].replace(" ", ""))
+        prog = bytes.fromhex(gk["prog_hex"].replace(" ", ""))
+        assert 0 < len(vdm) <= 0x1000 and 0 < len(prog) <= 0x1000
+        struct.pack_into("<II", img, HDR + 0x2000, 0x31584647, 1)
+        img[HDR + 0x3000:HDR + 0x3000 + len(vdm)] = vdm
+        img[HDR + 0x4000:HDR + 0x4000 + len(prog)] = prog
     for i, w in enumerate(words):
         struct.pack_into("<I", img, HDR + 0x40 + 4 * i, w)
     blob = out / "j81-f3a.blob"

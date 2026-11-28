@@ -736,6 +736,20 @@ static int step_at(void)
 #define F3_J2IMG	(F3_HDR + 0x1000u)	/* J2: pipeline-heap image bytes longer than 0x300 live in this blob page (usc_len up to 0x1000) */
 #define F3_BLOB		(F3_HDR + 0x2000u)	/* jobs 2..4 (request 40): header page + image page each, at F3_BLOB + (k - 2) * 0x2000 (same layout as job 1: J2 block at +0x800, image at +0x1000); blob header word +60 = N jobs */
 #define F3_IMGMAX	(F3_BLOB + 3 * 0x2000u)	/* ends at F3_PC (0x108000): no overlap */
+/* Graphics (request 43/45): a blob with a GFX1 header page at F3_BLOB (+0 magic) uses the blob area for the payload pages instead of extra compute jobs: F3_BLOB + 0x1000 = the VDM control stream page, + 0x2000 = the programs page. Region pages (8 MiB region): */
+#define F3_GFXMAGIC	0x31584647u	/* "GFX1" */
+#define F3_TACH		0x140000u	/* TA channel, 3 pages (heap flags): fwaddr 0xc0140000 */
+#define F3_TDCH		0x144000u	/* 3D channel, 3 pages */
+#define F3_PMSET	0x148000u	/* PM set: control +0, block list +0x4000, free list +0x8000 (3 x 16 KiB, heap flags) */
+#define F3_PMAUX	0x158000u	/* PM aux tables, 20 x 4 KiB at VM VA 0x1_01000000 (PC index 4, PM/FW-protect = heap flags) */
+#define F3_PD5		0x13a000u	/* PD + PT of PC index 4 */
+#define F3_PT5		0x13b000u
+#define F3_PMPOOL	0x400000u	/* PM pool: 2 blocks x 128 KiB, not mapped */
+#define F3_RGN		0x440000u	/* region headers, VM VA 0x210000 */
+#define F3_TPC		0x450000u	/* tail pointer cache, VM VA 0x230000 */
+#define F3_VDM		0x451000u	/* VDM control stream, VM VA 0x231000 */
+#define F3_TGT		0x452000u	/* render target 16 KiB, VM VA 0x240000 */
+#define F3_PROG		0x457000u	/* programs page, GPU VA 0x3_00001000 */
 #define F3_PC		0x108000u
 #define F3_PD		0x109000u
 #define F3_PT		0x10a000u
@@ -782,6 +796,7 @@ static struct {
 	bool job, payload, j2;
 	u64 pds_va;
 	u32 m2[8], m2sel, m2match, j2q, seq;
+	bool gfx;
 	u32 n1[8], n2[8], b08_ms, b08_zero, s1_ms, s1_ready;
 	bool s1_issued, dc_nokick;
 	u32 cur, chg4[8], chgsel;
@@ -925,6 +940,26 @@ static int f3_load(void)
 				f3.j2 = true;
 			}
 		}
+	}
+	if (f3.j2 && f3_rd(F3_BLOB) == F3_GFXMAGIC) {	/* G1 (request 43/45): graphics pages */
+		for (i = 0x140; i < 0x154; i++)		/* TA/3D channels and the PM set: heap flags */
+			f3_put64(F3_PT + 8 * i, (f3.dma + (u64)i * 0x1000) | hfl);
+		memset(f3.cpu + F3_PD5, 0, 0x2000);	/* PM aux tables at VM VA 0x1_01000000: PC[4] -> PD5[8] -> PT5[0..19] */
+		f3_put64(F3_PD5 + 8 * 8, (f3.dma + F3_PT5) | 1);
+		for (i = 0; i < 20; i++)
+			f3_put64(F3_PT5 + 8 * i, (f3.dma + F3_PMAUX + (u64)i * 0x1000) | hfl);
+		writel((((f3.dma + F3_PD5) >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 4);
+		f3_put64(F3_PT0B + 8 * 0x10, (f3.dma + F3_RGN) | wfl);	/* region headers 0x210000 */
+		f3_put64(F3_PT0B + 8 * 0x30, (f3.dma + F3_TPC) | wfl);	/* tail pointer cache 0x230000 */
+		f3_put64(F3_PT0B + 8 * 0x31, (f3.dma + F3_VDM) | wfl);	/* VDM stream 0x231000 */
+		for (i = 0; i < 4; i++)					/* target 0x240000, 16 KiB */
+			f3_put64(F3_PT0B + 8 * (0x40 + i), (f3.dma + F3_TGT + (u64)i * 0x1000) | wfl);
+		f3_put64(F3_PT4 + 8, (f3.dma + F3_PROG) | wfl);		/* programs page 0x3_00001000 */
+		memcpy(f3.cpu + F3_VDM, f3.cpu + F3_BLOB + 0x1000, 0x1000);
+		memcpy(f3.cpu + F3_PROG, f3.cpu + F3_BLOB + 0x2000, 0x1000);
+		for (i = 0; i < 0x1000; i += 4)
+			writel(0xdead0001u, f3.cpu + F3_TGT + i);	/* sentinel (first page; the rest is filled by g1ta) */
+		f3.gfx = true;
 	}
 	if (f3_rd(hdr + 52) == 1)	/* X3 (request 28 run 81): the fault address read at 0x12c8 was 0xc000df80 (low word): the META-side address of heap offset 0xdf80 used as a GPU VA; alias the same heap PD at PC[3] (VA 0xc0000000..0xffffffff), so a GPU access at fwaddr works too */
 		writel(((pd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 3);
@@ -2290,6 +2325,218 @@ static int f3_g0(void)
 	return 0;
 }
 
+/* ---- Graphics G1 (request 43/45): the PM set, the TA channel and one empty TA job. Reference: Orchard s8003_pm_build / s8003_channel_init / s8003_fill_ta / s8003_job_write / s8003_publish (A9 form, 19H394 decoded in request 43 t8 and request 45 t4). Host memory only, except the Fender +0x14 = 7 and MTS 0xb00 = 0x10 doorbell in g1ta. ---- */
+#define F3_META(off)	(0xc0000000u | (u32)(off))	/* heap offset -> META (firmware) address */
+#define F3_PMAUXVA	0x101000000ULL
+
+/* g1pm: build the PM set (2 blocks, 64 free-list pages): control, block list, free list, scene record. m2 = control +0x14, +0x18, +0x20, +0x24, record +0xb8, list entry 0 page 0, free list word 0, 0. Label mKl (m2sel 54). */
+static int f3_g1pm(void)
+{
+	u32 control = F3_PMSET, list = F3_PMSET + 0x4000, fr = F3_PMSET + 0x8000, previous = 0, i, j, k;
+	u64 aux = F3_PMAUXVA;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx)
+		return -EBUSY;
+	memset(f3.cpu + control, 0, 0xc000);
+	memset(f3.cpu + F3_PMAUX, 0, 0x14000);
+	memset(f3.cpu + F3_PMPOOL, 0, 0x40000);
+	for (j = 0; j < 2; j++) {
+		u32 at = 0x80 + j * 0x24;
+
+		writel(previous, f3.cpu + list + at);
+		for (k = 0; k < 8; k++) {
+			u32 ppn = (u32)((f3.dma + F3_PMPOOL + (u64)(j * 8 + k) * 0x4000) >> 12);
+
+			writel(ppn, f3.cpu + list + at + 4 + k * 4);
+			for (i = 0; i < 4; i++)
+				writel(ppn + i, f3.cpu + fr + ((j * 8 + k) * 4 + i) * 4);
+		}
+		previous = F3_META(list + at);
+	}
+	writel(1, f3.cpu + list + 0x60);
+	writel(previous, f3.cpu + control + 0x10);
+	f3_put64(control + 0x14, F3_GPU_VA + fr);
+	writel(2 * 32 * 4, f3.cpu + control + 0x1c);
+	writel(2 * 32, f3.cpu + control + 0x20);
+	writel(2 * 32 - 1, f3.cpu + control + 0x24);
+	writel(0x4000, f3.cpu + control + 0x34);
+	writel(F3_META(list), f3.cpu + control + 0x40);
+	writel(2 * 32, f3.cpu + control + 0x54);
+	writel(2 * 32, f3.cpu + control + 0x58);
+	f3_put64(control + 0x80 + 0xa8, aux);
+	f3_put64(control + 0x80 + 0xa0, aux + 0x80);
+	f3_put64(control + 0x80 + 0xb0, aux + 0x80 + 0x10000);
+	writel(F3_META(list + 0x40), f3.cpu + control + 0x80 + 0xb8);
+	wmb();
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = f3_rd(control + 0x14);
+	f3.m2[1] = f3_rd(control + 0x18);
+	f3.m2[2] = f3_rd(control + 0x20);
+	f3.m2[3] = f3_rd(control + 0x24);
+	f3.m2[4] = f3_rd(control + 0x80 + 0xb8);
+	f3.m2[5] = f3_rd(list + 0x84);
+	f3.m2[6] = f3_rd(fr);
+	f3.m2sel = 54;
+	return 0;
+}
+
+/* g1ta: the TA channel (A9 form), command {6 CMD_PM, slot 1, pm_id 1, PM control}, the TA record (0x560 bytes, A9 fields + the payload's values), the 43-word microsequence, the pointer-ring pair, the lane entry {0, channel, end 2}, then the doorbell (Fender +0x14 = 7, MTS 0x10). Refuses if the TA lane is not empty. m2 = lane consumer, producer (before), TA stamp +0x1840, +0x1844, +0x724 word, +0x72c word of CHANNEL 0x47, 0, 0. Label mKm (m2sel 55). */
+static void f3_g1_put(u32 off, u32 v)
+{
+	writel(v, f3.cpu + off);
+}
+
+static int f3_g1ta(void)
+{
+	const u32 ch = F3_TACH, fw = F3_META(ch), slot = 1, pm_id = 1, seq = 1;
+	const u32 pm = F3_META(F3_PMSET), record = pm + 0x80, w = fw + 0x400, stamp = fw + 0x1840, times = fw + 0x2800;
+	u32 global = f3_rd(F3_ROOT + 0x64), ctl = f3_rd(F3_ROOT + 0x00), buf = f3_rd(F3_ROOT + 0x04), cons, prod, i, o;
+	u32 result = w + 0x550, time = w + 0x558;
+	u32 start[17], finish[14], useq[43];
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "g1ta-not-state-1");
+	if ((global & 0xff000000u) != 0xc0000000u || (ctl & 0xff000000u) != 0xc0000000u || (buf & 0xff000000u) != 0xc0000000u)
+		return fail(-EINVAL, "g1ta-root");
+	ctl &= 0xffffff;
+	buf &= 0xffffff;
+	if (ctl + 0x14 > f3.heap_used || buf + 0x400 > f3.heap_used)
+		return fail(-EINVAL, "g1ta-lane");
+	cons = f3_rd(ctl);
+	prod = f3_rd(ctl + 0x10);
+	if (cons != prod || prod >= 256)
+		return fail(-EBUSY, "g1ta-lane-busy");
+	f3_drain();
+	memset(f3.cpu + ch, 0, 0x3000);
+	/* channel init (s8003_channel_init: tq 0x1800, dep 0x1900) */
+	f3_g1_put(ch + 0x00, fw + 0x100);
+	f3_g1_put(ch + 0x04, fw + 0x200);
+	f3_g1_put(ch + 0x08, fw + 0x1800);
+	f3_g1_put(ch + 0x0c, 4);
+	f3_g1_put(ch + 0x18, 0xffffffffu);
+	f3_g1_put(ch + 0x100 + 0x50, 16);
+	f3_g1_put(ch + 0x1800 + 4, fw + 0x1800);
+	f3_put64(ch + 0x1900 + 0x30, 1);
+	f3_put64(ch + 0x1900 + 0x48, ~0ULL);
+	f3_g1_put(ch + 0x1900 + 0x50, 0xffffffffu);
+	for (o = 0x70; o < 0x270; o += 0x10)
+		f3_g1_put(ch + 0x1900 + o + 8, 0xf);
+	/* the TA record W at +0x400 (s8003_fill_ta with an empty geometry job, values from request 45 g1-empty-ta.gfx) */
+	f3_g1_put(ch + 0x400 + 0x020, 0x1e3ce508);
+	f3_g1_put(ch + 0x400 + 0x024, 0x1e3ce508);
+	f3_g1_put(ch + 0x400 + 0x3a4, 0x00000088);
+	f3_g1_put(ch + 0x400 + 0x3a8, 0x00000002);
+	f3_g1_put(ch + 0x400 + 0x3c0, 0x00020000);
+	f3_g1_put(ch + 0x400 + 0x514, 0x08002358);
+	f3_g1_put(ch + 0x400 + 0x528, 0x00000001);
+	f3_put64(ch + 0x400 + 0x88, 0x1140);			/* ta_program: the TA end-of-stream program in the programs page (0x3_00001000 + 0x140) */
+	f3_put64(ch + 0x400 + 0x98, 0x231000);			/* VDM control stream base */
+	f3_put64(ch + 0x400 + 0x28, 0x210000);			/* region headers */
+	f3_put64(ch + 0x400 + 0x30, 0x230000);			/* tail pointer cache */
+	f3_put64(ch + 0x400 + 0x38, 0);				/* ta_state */
+	f3_put64(ch + 0x400 + 0x40, 0x88);			/* sample positions (1x) */
+	f3_put64(ch + 0x400 + 0x444, 0x230000);
+	f3_g1_put(ch + 0x400 + 0x44c, 0x800);
+	f3_put64(ch + 0x400 + 0x3ac, 0x00001001003f003fULL);	/* tiling for 64 x 64 */
+	f3_put64(ch + 0x400 + 0x3b4, 0x0010100c0010100cULL);
+	f3_g1_put(ch + 0x400 + 0x3bc, 0x10);
+	/* the kernel's parts of the record (s8003_job_write, TA) */
+	f3_g1_put(ch + 0x400 + 0x550, 0);
+	f3_g1_put(ch + 0x400 + 0x554, 0);
+	f3_g1_put(ch + 0x400 + 0x558, times);
+	f3_g1_put(ch + 0x400 + 0x55c, times + 8);
+	f3_g1_put(ch + 0x400 + 0x000, 0);
+	f3_g1_put(ch + 0x400 + 0x004, slot);
+	f3_g1_put(ch + 0x400 + 0x00c, fw + 0x1900);
+	f3_g1_put(ch + 0x400 + 0x014, pm);
+	f3_g1_put(ch + 0x400 + 0x010, pm_id);
+	f3_g1_put(ch + 0x400 + 0x018, record);
+	f3_g1_put(ch + 0x400 + 0x454, fw + 0xa00);
+	f3_g1_put(ch + 0x400 + 0x458, 0xc0);
+	f3_g1_put(ch + 0x400 + 0x52c, stamp);
+	f3_g1_put(ch + 0x400 + 0x530, stamp + 4);
+	f3_g1_put(ch + 0x400 + 0x534, seq);
+	f3_g1_put(ch + 0x400 + 0x538, 0);
+	f3_g1_put(ch + 0x400 + 0x53c, 0);
+	f3_g1_put(ch + 0x400 + 0x544, seq);
+	/* the 43-word microsequence at +0xa00 */
+	{
+		const u32 s0[17] = { 0x23, w + 0x3a4, w + 0x20, record, global + 0x724, fw, slot, 0, pm_id, 0, 0, 0, w + 0x464, 0, 0, 0, seq };
+		const u32 f0[14] = { 0x24, record, pm, global + 0x724, fw, slot, 0, w + 0x464, 0, 0, seq, stamp + 4, seq, (u32)-0x70 };
+		const u32 ts[5] = { 0x80000018, result, time, time, seq }, te[5] = { 0x18, result, time, time + 4, seq };
+
+		memcpy(start, s0, sizeof(start));
+		memcpy(finish, f0, sizeof(finish));
+		i = 0;
+		memcpy(useq + i, start, sizeof(start)); i += 17;
+		memcpy(useq + i, ts, sizeof(ts)); i += 5;
+		useq[i++] = 0x801;
+		memcpy(useq + i, te, sizeof(te)); i += 5;
+		memcpy(useq + i, finish, sizeof(finish)); i += 14;
+		useq[i++] = 0x40000017;
+	}
+	for (i = 0; i < 43; i++)
+		f3_g1_put(ch + 0xa00 + 4 * i, useq[i]);
+	/* command ahead of the record (CMD_PM {6, slot, pm_id, PM control}) and the ring pair */
+	f3_g1_put(ch + 0x300 + 0, 6);
+	f3_g1_put(ch + 0x300 + 4, slot);
+	f3_g1_put(ch + 0x300 + 8, pm_id);
+	f3_g1_put(ch + 0x300 + 12, pm);
+	f3_g1_put(ch + 0x200 + 0, fw + 0x300);
+	f3_g1_put(ch + 0x200 + 4, w);
+	wmb();
+	/* the lane entry {0 = TA, channel, end 2}, the host watermark, the producer, the doorbell */
+	for (i = 0; i < 5; i++)
+		writel(i == 0 ? 0 : i == 1 ? fw : i == 2 ? 2 : 0, f3.cpu + buf + prod * 20 + 4 * i);
+	wmb();
+	f3_g1_put(ch + 0x140, 2);
+	wmb();
+	writel((prod + 1) & 0xff, f3.cpu + ctl + 0x10);
+	wmb();
+	f3.cl_prod = (prod + 1) & 0xff;
+	f3_dc_kick(0x10);
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = cons;
+	f3.m2[1] = prod;
+	f3.m2[2] = f3_rd(ch + 0x1840);
+	f3.m2[3] = f3_rd(ch + 0x1844);
+	f3.m2sel = 55;
+	return 0;
+}
+
+/* g1p (read only apart from the ring drain): poll the TA stamp +0x1844 up to 250 ms, then m2 = lane consumer, lane producer, stamp +0x1840, +0x1844, CHANNEL 0x47 +0x72c, region header words != 0 (of 320), TPC words != 0 (of 512), PM control +0x20. Label mKn (m2sel 56). */
+static int f3_g1p(void)
+{
+	u32 ch = F3_TACH, ctl = f3_rd(F3_ROOT + 0x00) & 0xffffff, c47 = f3_rd(F3_ROOT + 0x64), i, n1 = 0, n2 = 0, st = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx)
+		return -EBUSY;
+	for (i = 0; i < 250; i++) {
+		f3_drain();
+		st = f3_rd(ch + 0x1844);
+		if (st == 1)
+			break;
+		msleep(1);
+	}
+	for (i = 0; i < 320; i++)
+		n1 += f3_rd(F3_RGN + 4 * i) != 0;
+	for (i = 0; i < 512; i++)
+		n2 += f3_rd(F3_TPC + 4 * i) != 0;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = f3_rd(ctl);
+	f3.m2[1] = f3_rd(ctl + 0x10);
+	f3.m2[2] = f3_rd(ch + 0x1840);
+	f3.m2[3] = st;
+	f3.m2[4] = f3_g0_word(c47, 0x72c);
+	f3.m2[5] = n1;
+	f3.m2[6] = n2;
+	f3.m2[7] = f3_rd(F3_PMSET + 0x20);
+	f3.m2sel = 56;
+	return 0;
+}
+
 /* f3j2r (J2): flush the SLC (RGX 0x3818 <- 1, poll 0x3898), then read the output page back from RAM. m2 = out +0, +4, +8, +0xc, 0x3898, stamp +0x944, 0x130, 0x12b0. */
 static int f3_j2r(void)
 {
@@ -2943,6 +3190,12 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_j2q();
 	else if (sysfs_streq(buf, "g0r"))
 		ret = f3_g0();
+	else if (sysfs_streq(buf, "g1pm"))
+		ret = f3_g1pm();
+	else if (sysfs_streq(buf, "g1ta"))
+		ret = f3_g1ta();
+	else if (sysfs_streq(buf, "g1p"))
+		ret = f3_g1p();
 	else if (sysfs_streq(buf, "f3jn"))
 		ret = f3_jn();
 	else if (sysfs_streq(buf, "f3draw"))
