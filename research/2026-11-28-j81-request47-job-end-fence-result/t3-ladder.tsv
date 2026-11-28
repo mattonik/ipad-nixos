@@ -1,0 +1,6 @@
+step	payload	changes against spin256	PASS means	FAIL means
+0	spin256early	a marker stored at C[256 + g] before the loop; the sum at C[g] after it (diagnostic, not a fix)	(both land: spin256 itself is now fine: re-run spin256)	marker lands, sum does not: running tasks are cut off at the job's end; neither lands: stores after some point are lost on the way to memory (the flush is the fix)
+1	spin256f1	K3 kicks the compute flush program (DMA of {0x40, 0x10, 0, 0}, two device fences, emit 0xb) on all clusters instead of the empty program	the flush task holds the end: use the flush tail everywhere (matu4f1, matmul16uf1, matmul16f1, spin4096f1)	go on
+2	spin256f2	a device fence (c330 0900 0900 1000) and a wait after the kernel's own store	the kernel can make its stores durable itself	go on
+3	spin256f3	K3's empty program replaced by c401 (A10's fence word)	c401 exists on the A8 and orders the end	go on
+4	spin256f4	K4 kicks c401 through a DOUTU (iPadOS A10 tail) instead of DOUTC	as step 3, in the fenced task	all four fail: the next step is Apple's own K2 (its 12-dword source and program: not in the files) and a separate K2 record (needs the module's stream cap raised, below)

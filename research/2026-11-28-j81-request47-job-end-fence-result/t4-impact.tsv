@@ -1,0 +1,6 @@
+kernel	failed because (inferred)	fixed by the winning tail?	keep
+matk3, matk4, matk8, matmul16	long (6 or more serial load round trips)	yes, if the tail holds the end until the stores are done (matmul16f1)	request 46's 16-job matmul (mmj00-15) as a fallback: each job is short
+matu4, matmul16u	long (8, 32 serial loads)	yes (matu4f1, matmul16uf1)	-
+spin256, spin4096	long (no loads)	yes (spin256f1-f4, spin4096f1)	-
+mandel32	not run alone; long (up to 32 rounds)	the same tail; run mandel32 with the winning tail; its multi-job TEXAS fault is separate (request 41)	mandel32k7 (own kernel offset) for multi-job runs
+everything that passed	short	no change expected; the winning tail should be re-checked on one short test (saxpy256) before it becomes the default	-
