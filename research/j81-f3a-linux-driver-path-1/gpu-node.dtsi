@@ -1,0 +1,17 @@
+/* Draft for arch/arm64/boot/dts/apple/t7001.dtsi (request 39): values from the j81-gpu module's tested bases; see t2. */
+		gpu: gpu@201000000 {
+			compatible = "apple,t7001-gpu";
+			reg = <0x2 0x01000000 0x0 0x100000>,	/* rgx */
+			      <0x2 0x01e00000 0x0 0x100000>,	/* fender */
+			      <0x2 0x0e000000 0x0 0x40000>,	/* pmgr */
+			      <0x2 0x01f00000 0x0 0x101000>;	/* bridges (two, the second at +0x80000) */
+			reg-names = "rgx", "fender", "pmgr", "bridges";
+			interrupt-parent = <&aic>;
+			interrupts = <AIC_IRQ 0 IRQ_TYPE_LEVEL_HIGH>,	/* TODO: GPU interrupts 0-3 from the J81 ADT */
+				     <AIC_IRQ 0 IRQ_TYPE_LEVEL_HIGH>,
+				     <AIC_IRQ 0 IRQ_TYPE_LEVEL_HIGH>,
+				     <AIC_IRQ 0 IRQ_TYPE_LEVEL_HIGH>,
+				     <AIC_IRQ 138 IRQ_TYPE_LEVEL_HIGH>;	/* the firmware's interrupt (SW_SET +0x4010 bit 10) */
+			firmware-name = "apple/gfx-t7001-19H394.bin";
+			status = "disabled";
+		};

@@ -1,0 +1,46 @@
+# ldcombo4: request 38 combined boot A: lid4b2 + ldcopy4 + ldk6_4 + ldk32_4, one region each, no branches; 1 workgroup(s) of 4; registers 8
++0x000  1181 8191 4100 acb7                      prologue (thread count at dword 4)
++0x008  01c8 030e 0101 0120 46d1                 start the mask stack in r7
++0x012  119a 8302 0101 0120 0105 0120 14f0       r1 = r0 << 2
++0x020  119d 0306 0509 4100 00a5                 out + r1: r3 = carry(s2 + r1) (result's high half)
++0x02a  0198 0304 018d 4100 0154 0038            out + r1: r2 = s3
++0x036  3199 0306 8f88 08a1                      out + r1: r3 = r2 + r3.hi
++0x03e  1199 0304 0589 4100 00a1                 out + r1: r2 = s2 + r1
++0x048  2510 0500 8104 4020                      region 0: store r0 (local ID)
++0x050  119d 0306 0501 4100 00a5                 in + r1: r3 = carry(s0 + r1) (result's high half)
++0x05a  0198 0304 0185 4100 0154 0038            in + r1: r2 = s1
++0x066  3199 0306 8f88 08a1                      in + r1: r3 = r2 + r3.hi
++0x06e  1199 0304 0581 4100 00a1                 in + r1: r2 = s0 + r1
++0x078  2510 0508 0104 0020                      load r4 <- [r2:r3]
++0x080  004d                                     wait for the load
++0x082  0198 030a 0121 0120 0154 0038            r5 = 0x10 (region 1 offset)
++0x08e  3199 030c 1504 00a1                      r6 = r1 + r5
++0x096  119d 0306 1909 4100 00a5                 out + r6 (region 1): r3 = carry(s2 + r6) (result's high half)
++0x0a0  0198 0304 018d 4100 0154 0038            out + r6 (region 1): r2 = s3
++0x0ac  3199 0306 8f88 08a1                      out + r6 (region 1): r3 = r2 + r3.hi
++0x0b4  1199 0304 1989 4100 00a1                 out + r6 (region 1): r2 = s2 + r6
++0x0be  2510 0508 8104 4020                      region 1: store r4
++0x0c6  0198 030a 0141 0120 0154 0038            r5 = 0x20 (region 2 offset)
++0x0d2  3199 030c 1504 00a1                      r6 = r1 + r5
++0x0da  1199 030a 1155 0120 09a1 0070            r5 = r4 + 0x2a (add immediate)
++0x0e6  119d 0306 1909 4100 00a5                 out + r6 (region 2): r3 = carry(s2 + r6) (result's high half)
++0x0f0  0198 0304 018d 4100 0154 0038            out + r6 (region 2): r2 = s3
++0x0fc  3199 0306 8f88 08a1                      out + r6 (region 2): r3 = r2 + r3.hi
++0x104  1199 0304 1989 4100 00a1                 out + r6 (region 2): r2 = s2 + r6
++0x10e  2510 050a 8104 4020                      region 2: store r5
++0x116  0198 030a 0161 0120 0154 0038            r5 = 0x30 (region 3 offset)
++0x122  3199 030c 1504 00a1                      r6 = r1 + r5
++0x12a  0198 030a 0101 81a1 0100 0154 0038       r5 = 0x01008000
++0x138  3199 030a 1510 00a1                      r5 = r4 + r5
++0x140  119d 0306 1909 4100 00a5                 out + r6 (region 3): r3 = carry(s2 + r6) (result's high half)
++0x14a  0198 0304 018d 4100 0154 0038            out + r6 (region 3): r2 = s3
++0x156  3199 0306 8f88 08a1                      out + r6 (region 3): r3 = r2 + r3.hi
++0x15e  1199 0304 1989 4100 00a1                 out + r6 (region 3): r2 = s2 + r6
++0x168  2510 050a 8104 4020                      region 3: store r5
++0x170  21c8 030e 019c 46d2                      epilogue: pop the mask stack r7 (last-read)
++0x178  0100 0108 0000                           jump to the end word (to +0x180)
++0x17e  c000 x1  padding
++0x180  8000                                     end
+stream: 0004000c 00000182 000001c0 00000000 00000000 00000000 40000000 00002106 000001e0 00000200 00000000 00000000 00000000 000c0000 00000004 0000010a 00000120 00000000 00000000 00000000 40000000 00000007 00000144 00000160 00000000 00000000 00000000 40000000 80000000
+binding data: 00000240 00000003 00000248 00000003 00000280 00000003 10000002 00000000 10004002 00000000 90008001 00000000 | code: f0060000 f0080100 f40a0200 d3000000
+kernel data: 00000300 00000010 80000000 00000000 | code: c2c00002 d3000000 f0024001 fc000002 d3000000

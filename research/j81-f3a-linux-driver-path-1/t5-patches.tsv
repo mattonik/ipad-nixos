@@ -1,0 +1,8 @@
+patch	content	rough size	upstream or out-of-tree	why
+1 DT and binding	apple,t7001-gpu in apple,s8003-gpu.yaml; the gpu node in t7001.dtsi (disabled until P2)	~40 lines	upstream (Orchard)	needed by every later step; values tested
+2 chip and SoC entry	pvr_apple_chip_t7001, t7000_soc_t7001 (bridge table, revision, PMGR prerequisites), dt_match entry	~150 lines plus the 66-entry bridge table	upstream	the identity read is proven by our module
+3 hybrid variant	s8003_variant_a8x: J81's object table, A9 init and governor, 4 KiB pages, 8 slots, DM2 doorbell, the 19H394 LDR target	~300 lines	upstream after P2 passes on the iPad	the firmware ABI facts are ours (t3)
+4 J81 compute fields	W+0x18 cluster mask, W+0x78 per-cluster array (8), terminate 0x00900004 in s8003_submit_compute for the a8x variant	~20 lines	upstream after P4	proven by runs 91-104
+5 the ring drain	already in Orchard (s8003_drain); nothing to upstream, but our module should copy it now (request 38)	~40 lines in j81-gpu.c	out-of-tree (ours)	fixes the 3-in-20 non-consumption
+6 step interface, f3* readbacks, sentinel/readback test plumbing	the module's sysfs steps, the blob builder, the layout tool	-	out-of-tree	bring-up tooling only; the blob and layout output contain Apple firmware and must stay private
+7 Apple data	the LDR, the border-colour table, the bridge values' origin (ADT)	-	never upstreamed as files: loaded from the user's own kernelcache (firmware-name) or generated locally	licensing; already the rule in our notes
