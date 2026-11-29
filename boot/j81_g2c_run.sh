@@ -3,7 +3,7 @@
 set -u
 cd /Users/martinp/Work/Sandbox/ipadlinux/ipad-nixos
 BLOB=$1; CN=$2; SUF=$3
-MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h82}
+MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h83}
 P=artifacts/live/private/lib36/payloads/$CN.payload.expect
 RW=$(awk '$1=="read_words"{print $2}' $P); Q=$(( (RW + 7) / 8 ))
 LOG=artifacts/live/private/j81-gpu-run-20261128-g2c-$BLOB-$SUF
@@ -14,8 +14,10 @@ for i in $(seq 1 8); do steps="$steps f3poll"; done
 steps="$steps f3j2r"; for i in $(seq 1 $Q); do steps="$steps f3j2q"; done
 steps="$steps g1pm g1ta"
 for i in $(seq 1 12); do steps="$steps g1p"; done
-steps="$steps g2fr"
+steps="$steps g2fr g2pc"
 for i in $(seq 1 12); do steps="$steps g2p"; done
+steps="$steps g2pc"
+for i in $(seq 1 9); do steps="$steps g2s"; done
 steps="$steps g2r g2x g2x"
 for i in $(seq 1 27); do steps="$steps g2t"; done
 steps="$steps g0r f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
@@ -61,6 +63,8 @@ for l in log:
 tr = tr[:216]
 print("g2t: the last 24 firmware trace records, snapshot 5 ms after the 3D kick (9 words each: code first):")
 for r in range(0, len(tr), 9): print("  ", " ".join("%08x" % x for x in tr[r:r+9]))
+lab("mKu", "g2pc (3D useq pointer hits, first hit heap offset, value, 3D word index, ctx base, awaited mask [ctx+0xc], [ctx+0x10], TA hit word index):")
+lab("mKt", "g2s (ROOT+0x30 job/event ring: call 0 = producer, consumer, then words; 9 calls):")
 lab("mKf", "faults (0x130, 0x1430, 0x1438, 0x143c ...):", True)
 PY
 grep -E 'stage=failed' $LOG/console.log | head -3 | cut -c1-200

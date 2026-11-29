@@ -2234,9 +2234,9 @@ static int f3_job(u32 k)
 	f3_put64(F3_CHAN + 0x400 + 0x20c, stream_va);		/* tail */
 	f3_put64(F3_CHAN + 0x400 + 0x214, stream_va);		/* terminate: the address of the control stream's terminate word */
 	f3_put64(F3_CHAN + 0x400 + 0x21c, hdesc);		/* pds_store */
-	writel(w244, work + 0x224);				/* pds_store1: the descriptor word */
+	writel(0, work + 0x224);				/* c3a (request 52): pds_store1 = 0 as Mesa (was the descriptor word) */
 	f3_put64(F3_CHAN + 0x400 + 0x22c, hdesc);		/* pds_resume */
-	writel(w244, work + 0x234);				/* pds_resume1 */
+	writel(0, work + 0x234);				/* c3a: pds_resume1 = 0 */
 	f3_put64(F3_CHAN + 0x400 + 0x23c, stream_va);		/* terminate */
 	writel(w244, work + 0x244);				/* the descriptor word (A8-family 0x00900004 first, A9 0x00a00004 second) */
 	writel(fw + 0x940, work + 0x258);
@@ -2802,6 +2802,79 @@ static int f3_g2t(void)
 	}
 	f3.tq++;
 	f3.m2sel = 60;
+	return 0;
+}
+
+/* g2s (read only): the job/event ring at ROOT +0x30 ctl / +0x34 buf (request 52): call 0 = producer, consumer, then buf words 0..5; calls 1..8 = buf words 6 + 8(i-1) .. ; label mKt (m2sel 62) */
+static int f3_g2s(void)
+{
+	static u32 call;
+	u32 ctl = f3_rd(F3_ROOT + 0x30), buf = f3_rd(F3_ROOT + 0x34), i, w;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	if ((ctl & 0xff000000u) != 0xc0000000u || (buf & 0xff000000u) != 0xc0000000u)
+		return fail(-EINVAL, "g2s-root");
+	ctl &= 0xffffff;
+	buf &= 0xffffff;
+	if (ctl + 0x14 > f3.heap_used || buf + 0x400 > f3.heap_used)
+		return fail(-EINVAL, "g2s-range");
+	if (call > 8)
+		call = 0;
+	for (i = 0; i < 8; i++) {
+		if (call == 0 && i < 2) {
+			f3.m2[i] = f3_rd(ctl + (i ? 0 : 0x10));	/* producer, consumer */
+			continue;
+		}
+		w = call == 0 ? i - 2 : 6 + 8 * (call - 1) + i;
+		f3.m2[i] = f3_rd(buf + 4 * w);
+	}
+	call++;
+	f3.m2sel = 62;
+	return 0;
+}
+
+/* g2pc (read only, request 52): m2 = 3D hits, first hit heap offset, value, word index, ctx base (or ~0), [ctx+0xc] awaited mask, [ctx+0x10] slot, TA hit word index (or ~0). Label mKu (m2sel 63). */
+static int f3_g2pc(void)
+{
+	const u32 lo3 = F3_META(F3_TDCH) + 0xd00, hi3 = lo3 + 84 * 4;
+	const u32 loT = F3_META(F3_TACH) + 0xa00, hiT = loT + 0xc0;
+	u32 off, v, n = 0, first = ~0u, fv = 0, ta = ~0u, k, base = ~0u;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (off = 0; off + 4 <= f3.heap_used; off += 4) {
+		if ((off >= F3_TACH && off < F3_TACH + 0x3000) || (off >= F3_TDCH && off < F3_TDCH + 0x3000))
+			continue;
+		v = f3_rd(off);
+		if (v >= lo3 && v < hi3) {
+			if (!n++) {
+				first = off;
+				fv = v;
+			}
+		} else if (v >= loT && v < hiT && ta == ~0u) {
+			ta = (v - loT) / 4;
+		}
+	}
+	if (n)
+		for (k = 0; k < 8; k++) {	/* find the context: [base + 0x10] == k */
+			u32 b = first - 0x68 - 0x28 * k;
+
+			if (first >= 0x68 + 0x28 * k && f3_rd(b + 0x10) == k) {
+				base = b;
+				break;
+			}
+		}
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = n;
+	f3.m2[1] = first;
+	f3.m2[2] = fv;
+	f3.m2[3] = n ? (fv - lo3) / 4 : ~0u;
+	f3.m2[4] = base;
+	f3.m2[5] = base != ~0u ? f3_rd(base + 0xc) : ~0u;
+	f3.m2[6] = base != ~0u ? f3_rd(base + 0x10) : ~0u;
+	f3.m2[7] = ta;
+	f3.m2sel = 63;
 	return 0;
 }
 
@@ -3496,6 +3569,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2t();
 	else if (sysfs_streq(buf, "g2x"))
 		ret = f3_g2x();
+	else if (sysfs_streq(buf, "g2s"))
+		ret = f3_g2s();
+	else if (sysfs_streq(buf, "g2pc"))
+		ret = f3_g2pc();
 	else if (sysfs_streq(buf, "f3jn"))
 		ret = f3_jn();
 	else if (sysfs_streq(buf, "f3draw"))

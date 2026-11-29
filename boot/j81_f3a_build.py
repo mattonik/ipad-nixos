@@ -112,6 +112,7 @@ def main() -> int:
     p64(ROOT, 0x484, coremem_va)
     p32(ROOT, 0x48C, coremem_size)
     # state block
+    p32(STATE, 0x0, int(os.environ.get("J81_FWDEBUG", "0"), 0))   # request 52: debug flags, 1 = job records, 3 = + event records (ROOT +0x30 ring)
     p32(STATE, 0x24, 120)
     p32(STATE, 0x30, 1)           # inferred
     p32(STATE, 0x1044, fwaddr(BLK3F0))

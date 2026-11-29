@@ -1,0 +1,9 @@
+rank	change	field	Mesa/Orchard	ours (h82)	firmware use	size	PASS means
+1	c3a	W+0x224, W+0x234 (store1, resume1)	0	0x00900004	W+0x21c..0x224 -> RGX 0x4a8/0x4b0 at every compute start (context-store program and descriptor, by Rogue order); our wait ends on 0x4a0 bit 0 (store COMPLETE)	2 lines	spin256prog 8 rounds in every lane with sums: an armed store program stopped the tasks at job end
+2	c3b	W+0x214, W+0x23c (terminate)	stream VA + length - 4	stream VA	not loaded by the start op (partial fwdis); likely read on store/terminate	2 lines	as c3a
+3	c2	W+0x60, W+0x20c (tail), W+0x1ec + 8i (state)	state buffer (0x8000, zeroed) + 0x6020; + 4i	stream VA; 0	W+0x60 -> RGX 0x498 (context state base, inferred)	about 20 lines	as c3a; matters only if a store happens
+-	c1 (done)	W+0x10 -> RGX 0x4c0	0x40200003	0x40200003 since h82	loaded every job	-	neutral (8/7/1 rounds)
+-	multi-job	start args [5], [6]	k = seq - 1 (Apple A8, Orchard t7000_submit_compute)	0	arg 5 goes with the slot to 0x8000a134	1 line	only matters from the second compute job of a boot
+-	none	start arg [9], finish arg [4]	1 (A8)	0	not read by J81 routines 0x80007290 / 0x80007408	-	-
+-	none	W+0x18 cluster mask (A8X "W+0x20 = 0xff" in A8 offsets)	0xff	0xff (payload)	loaded	-	-
+-	none	W+0x244 terminate descriptor	0x00a00004 (A9), 0x00900004 at W+0x24c (A8)	0x00900004	-	-	keep
