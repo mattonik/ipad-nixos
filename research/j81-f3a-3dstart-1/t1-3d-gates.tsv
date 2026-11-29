@@ -1,0 +1,11 @@
+gate	our words	status	evidence
+work-ring entry {engine, channel, end}	{1, 3D ch fwaddr, 2, 0, 0}	passed	the start op ran (g2x readback); Orchard A9 s8003_publish has the same three words
+host watermark ch+0x140	2	passed	Orchard S8003_CH_CTL + S8003_CH_CTL_HOST
+pointer ring pair ch+0x200	[fw+0x300 (cmd), fw+0x400 (W)]	passed	same as Orchard s8003_job_put
+CMD_WAIT {4, stamp, value, seq}	{4, TA ch+0x1844, 1, 1}	passed	Orchard A9 {4, TA+0x1844, ta_seq, ta_seq&0x7fffffff}, A8 {4, TA+0x1844, ta_seq, seq}; both 1 for the first job
+dependency object ch+0x1900	+0x30=1, +0x48=~0, +0x50=~0, 0xf at +0x78..+0x268 step 0x10	passed	word for word s8003_channel_init
+channel header +0/+4/+8/+0xc/+0x18	ctl, ring, tq, 4, ~0	passed	s8003_channel_init (the TA uses the same and works)
+slot / PM id / PM record	slot 1, pm_id 1, pm set + 0x80	passed	the start op loads them; a wrong slot would fault (no fault seen)
+start op 0x25 register load	the 3D record	ran	read back after the hang: 0xf18, 0x618-0x628, BGRND, 0x1510/0x1550 (request 49 and this run mKs)
+A8 work-ring word 3 = 1 on render channels	0	unlikely cause	Orchard t7000_publish ("P5b"); J81 takes the A9 channel layout and the TA works with 0; fallback only
+the wait (words 26-59)	the A9 wait	STUCK	bit 14 (0x4000) never cleared: step 10 not reached; g2pc names the step

@@ -1,0 +1,6 @@
+boot	module	compute test	3D test	PASS	FAIL / next
+1	h83 = h82 + dbg (STATE+0 = 1) + g2s + g2pc + c3a	spin256prog	g2-clear32; g2pc at 5 ms and again after g2p; g2s after g2p	compute: all rounds and sums (c3a is the fix); g2s shows TA/3D/compute start-finish records; g2pc names the 3D step	no g2pc hit: runner state in core memory, rely on g2s
+2	g2pc at words 31-38/52-59: + m2. At word 26 with ctx+0xc != 0: STATE+0 = 3 and the Mesa 3D extras	c3a failed: + c3b	g2-clear32	3D stamp 1 and target written	g2s event records name the missing event
+3	+ c2 if c3a and c3b failed	spin256prog	the other half of boot 2 branch	-	-
+4	-	spin256g32prog with the best record	m1 (Orchard A8 wait) if still stuck	the time-limit shape (request 51 a/b/c)	-
+5	-	matmul16, mandel32	m2 + m1 together	first real workloads	-

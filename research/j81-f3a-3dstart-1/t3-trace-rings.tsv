@@ -1,0 +1,5 @@
+ring	root words	poster	codes	gate	seen on J81
+R36 trace	+0x38 ctl, +0x3c buf (256 x 36 bytes)	seg0 0x1000e61c	4 (0x1000f030, 0x1000fd20: utilisation), 0 (0x10008558: writes only words 7-8), 1 (0x1001b9ec, 0x1001be0c, 0x1001c03c), 2 (0x1000b620), 3 (0x1001bfb0), 7 (0x1000cef4); core memory 0x80001090 posts code 5 through stub 0x8000a5d4	code 2 depends on bit 2 of the debug word; others not decoded	codes 4 and 0, alternating (one adjacent 4,4 pair in g2d_line380)
+FWTRACE (the module calls it "stats", ring k = 1)	+0x30 ctl, +0x34 buf	seg0 0x10016c20 via core-memory stub 0x80009ec4	compute start 7, compute finish 8, 0x16 (a start-path variant), event records 0x103 (event handler 0x80009af8)	debug word bit 0 (jobs), bit 1 (events)	never posted (mKh ring 1 = 0/0)
+debug word	STATE block +0 (heap 0x24000; boot argument 2)	copied at boot to the engine block +0x170 (seg0 0x10001334, 0x10003eb4)	-	-	ours 0
+stride check	-	-	g2d_line380: records in slots 0 and 1 (words 0 and 9): stride 36 is right	-	-

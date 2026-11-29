@@ -1,0 +1,18 @@
+word index (from ch+0xd00)	word(s)	step	a g2pc hit here means
+0-20	0x25 ...	3D start	the start op did not finish (not expected: its registers loaded)
+21-25	0x80000018 ...	start timestamp	-
+26	0x201	wait for event flag 2	with ctx+0xc != 0: the end-of-render event never came (STATE+0 = 3 next, then Mesa 3D extras); with ctx+0xc = 0: op 1 passed, a later poll spins
+27-28	0x138204 0x10	clear EVENT bit 4	-
+29-30	0x8388204 0	selector <- 0	-
+31-33	0x104000a 0x1f 0x1f	poll 0x1040 & 0x1f	the pipe-idle poll never holds: m2 (0x8238 for 0x8388)
+34-35	0x8388204 1	selector <- 1	-
+36-38	0x104000a 0x1f 0x1f	poll 0x1040 & 0x1f	m2
+39	0xf48008	read 0xf48	-
+40-44	0x10000015 4 0, 0x14, 0x109f	firmware ops (undecoded)	unknown
+45-47	0x13000a 0x4000 0x4000	poll EVENT_STATUS bit 14	not expected (bit 14 is set)
+48-49	0x138204 0x4000	clear bit 14	-
+50-59	selector pair, poll 0x1040 & 8 twice	second pipe pair	m2
+60-64	0x18 ...	end timestamp	-
+65-82	0x26 ...	3D finish	the finish never returns: m1
+83	0x40000017	end	the job ended (then the stamp should be 1)
+-	runtime context	ctx = [A1GbP+264] + 0x2e8 * n (n = 0..3); slot pointer at ctx + 0x68 + 0x28 * [ctx+0x10]; awaited mask at ctx + 0xc (written on an op-1 yield)	fwdis (runner 0x80004738, yield 0x80006620)
