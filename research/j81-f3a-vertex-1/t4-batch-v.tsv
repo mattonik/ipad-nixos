@@ -1,0 +1,7 @@
+shot	payload	change	expected	meaning
+V1	g5am	marker + ALU positions	markers 600D7E50..52; PM +0x20 < 64; TPC != 0	marker without binning = TA drops the triangle
+V2	g5m	marker + fetch	as V1	isolates the fetch
+V3	g5a	ALU, no marker	PM/TPC change	binning without a store
+V4	g5amt	vout temp form	as V1	vout flag
+V5	g5am + t1	TA scratch + context words	PM/TPC change	TA needed context state
+V6	g2-clear32	control	as before	-
