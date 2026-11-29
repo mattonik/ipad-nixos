@@ -1,0 +1,6 @@
+boot	module	compute	3D	PASS / next
+1	h84 = h83 + g2ev + g2kick + g2s x12	spin256prog + c3b	g2-clear32: g2pc, g2ev, g2kick (50 ms), g2pc, g2p, g2s x12	bit 3 set + kick completes: fix the wake-up; else boot 2
+2	-	+ c2	g3a	3D stamp 1: Apple pass shape works; else boot 3
+3	+ Mesa 3D extras	spin256g32prog	better of g2/g3a + extras	-
+4	-	matmul16	G5 (build first)	-
+5	STATE+0 = 3 if still unclear	mandel32	m1	-

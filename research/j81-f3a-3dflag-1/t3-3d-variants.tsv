@@ -1,0 +1,8 @@
+rank	variant	type	change	PASS	FAIL
+0	g2ev + g2kick + g2s x12	module	read the pending word; a second 0x11 doorbell	pending bit 3 set and the kick completes the job: a wake-up problem	pending clear: the PBE never ended the render
+1	g3a	payload (new)	Apple captured pass: 64x64 twiddled BGRA8, PBE 0x0200000168800000 / 0x6000003f6000003f	3D stamp 1, 4096 words 0xff0000ff	go to 2
+1b	g3-clear64	payload (request 45)	the same 64x64 target, linear	as 1 (split size vs layout)	-
+2	Mesa 3D extras	module (5 lines)	restore {0x01800000, 0x00800000, 0, 0}; eot_resume = eot	as 1	go to 3
+3	G5 one triangle	payload (to build; request 45 t2)	a non-empty scene	as 1	-
+4	m1	module	Orchard A8 24-word wait	only if the job passes word 26	-
+done	g2a g2b g2d g2e; ISP_CTL bit 17; empty PBE rectangles; EOT program and 4-dword DMA	-	already Apple/Orchard values or tested	-	-
