@@ -10,7 +10,7 @@ import argparse, hashlib, re, sys, time
 from pathlib import Path
 
 PAGE = 0x4000
-LINE = re.compile(r"^0x([0-9a-f]+): ((?:[0-9a-f]{2} ){16})", re.M)
+LINE = re.compile(r"0x([0-9a-f]+): ((?:[0-9a-f]{2} ){16})")
 
 
 class Usb:
