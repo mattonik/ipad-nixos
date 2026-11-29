@@ -1,0 +1,8 @@
+#	shot (kind c, compute-only blob, STATE+0 = 1)	builder env	change	expected	meaning
+Z1	spin256prog	J81_FWDEBUG=1 J81_FLAGS=16	g3clk: 1024 CLK_STATUS samples right after the 0x12 kick (read-only)	FAIL 14-15 rounds; bit 10 set in the first samples, clear from about the cut-off on	the last USC-busy sample at the cut-off = the finish ends the tasks (not a later power-down); bit 10 never set = the bit cannot be used (skip Z3-Z6)
+Z2	spin256prog_pad300	J81_FWDEBUG=1 J81_FLAGS=17 J81_PADN=300	g3clk + padding	PASS 520/520; bit 10 set for longer than in Z1, cleared before the end of sampling if the kernel ends inside the window	which bits stay set until the kernel ends: bit 10 (and 23/26/6) -> the W1 mask; a bit that stays set until the finish (bit 23 likely) must not be in the mask
+Z3	spin256prog	J81_FWDEBUG=1 J81_FLAGS=8 J81_WAITMASK=0x400	W1 useqwait, no padding	PASS 520/520; job ring start -> finish = kernel time + ~640 ticks	the real fix for spin256
+Z4	spin4096	J81_FWDEBUG=1 J81_FLAGS=8 J81_WAITMASK=0x400	W1	PASS (4095 rounds)	beyond any padding; the kernel's length no longer matters
+Z5	matmul16	J81_FWDEBUG=1 J81_FLAGS=8 J81_WAITMASK=0x400	W1 (loads in a loop, memory traffic)	PASS 264/264	the fix holds with load waits
+Z6	saxpy256	J81_FWDEBUG=1 J81_FLAGS=24 J81_WAITMASK=0x400	W1 + g3clk	PASS; start -> finish ~640 ticks (+ a few)	no regression or added latency for short kernels; g3clk shows the poll saw the bit clear
+order	Z1, Z2 first (read-only, cannot hang); the runner skips Z3-Z6 if Z2's m2[1] (samples with bit 10) is 0; Z3 is the first spinning poll: a hang there loses Z4-Z6 (one DFU cycle)	-	-	-	-
