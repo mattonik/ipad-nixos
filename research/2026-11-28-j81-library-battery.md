@@ -193,3 +193,17 @@ The window is the firmware path time between the CDM kick and the finish op: deb
 **Request 55** `to-builder/2026-11-29-j81-research-f3a-pixeltask-1` (filed 2026-11-29 ~18:05; context: batch A and B logs, module h87, notes incl. request 54's result): what launches the background/end-of-tile pixel tasks and which preconditions our 3D record or TA job misses; whether the empty scene is the cause (a G5 one-triangle payload); what events 0x105/0x106 are; non-hanging diagnostics at the stall; two six-shot batches.
 
 **Module h88** (`artifacts/live/gcroot-j81-gpu-h88`, sha256 `0ca01097525e3f99fd9675bf016d4b29c0a2ceddf570ceec4ad234da32cc0497`) = h87 + a relocated, configurable microsequence: the pad count N comes from the blob word at header +0x3f4 (builder env `J81_PADN`, with `J81_FLAGS=1`; 0 = 5, at most 400); for N > 5 the sequence (39 + 5N words, at most 2039) is written to the free channel-window pages at F3_CHAN + 0x1000 (fwaddr +0x1000), W+0x1e0 points there, W+0x1e4 = words*4, and the finish op's relative operand is -(27+5N)*4. Blobs `spin256prog_pad{20,50,100,150,200,300}`; runner `boot/j81_batch_pad.sh SUFFIX` (six compute shots, one boot). Model from batch B: rounds ~ 14.5 + 1.6 N, so N ~ 150 should pass 255 rounds. Not yet run (needs one DFU cycle: the module cannot be reloaded).
+
+**Padding sweep, 2026-11-29 (module h88, log `artifacts/live/private/j81-gpu-run-20261129-multi-h`, six shots in one boot, no hang): THE LONG-KERNEL CUT-OFF IS BEATEN.** `spin256prog` with N extra copies of the start timestamp op in the relocated microsequence (STATE+0 = 1), rounds reached per lane group (needed 255):
+
+| N | Shot | Rounds | Result |
+|---|---|---|---|
+| 0 (batch B, dbg only) | - | 14-15 | FAIL |
+| 20 | 1 | 35-37 | FAIL |
+| 50 | 2 | 86-87 | FAIL |
+| 100 | 3 | 116-118 | FAIL |
+| 150 | 4 | 229-230 | FAIL |
+| 200 | 5 | 256 for 160 lanes, 11-12 for 92 lanes | partial: 392 of 520 words right |
+| 300 | 6 | 256 for all 256 lanes | **PASS, 520 of 520 words right** |
+
+Not linear (about 1.6 rounds per op at N = 5, 1.7 at 20-50, and 2.3 at N = 100-150): the cost per op or the teardown point depends on more than the pad count; but N = 300 is enough for spin256. So **the cut-off is the firmware's start->finish path time and a padded microsequence works around it.** Cost: each padded job takes longer to finish (not measured yet). Next: the real long kernels (matmul16, matmul16u, matu4, matk3/8, mandel32) with N = 300 and more, and a longer sequence for spin4096 (needs a larger relocation area, or a better fix: make the finish wait for the tasks, the Mesa fence kernel).
