@@ -1,0 +1,10 @@
+fact	where	tag
+[A1GbP+100] + 0x2b8 = event mask 0x83ec (bits 2,3,5,6,7,8,9,15)	seg0 0x10020938, 0x10020944	fwdis
+pending word +0x2bc |= EVENT_STATUS & mask on each interrupt; copy at [A1GbP+36] + 0x138	core memory 0x80009a44..0x80009a94	fwdis
+dispatcher by source: 0 clears 0x80/0x40 (TA side), 1 nothing, 2 clears 0x8000, 3 re-runs the microsequence runner, 4 clears 0x200	seg0 0x100037b0 (table 0x100037e8)	fwdis
+op 1: all mask bits present -> clear and continue; else mask to ctx+0xc, pointer to the slot, yield	core memory 0x80005ba4, 0x80006620	fwdis
+3D context awaits 0x8 at word 26	g2pc scan 2	capture
+0x8 = PIXELBE_END_RENDER, inside the mask	Rogue EVENT_STATUS layout	inferred (strong)
+0x4000 ZLS_FINISHED outside the mask, still set	g2x	capture
+0x201 -> 0x8 mapping	core memory 0x80005bac (undecoded instruction)	unknown
+which interrupt source carries the 3D event (2 or 3)	handler registration seg0 0x10020c98, 0x10020d18	unknown

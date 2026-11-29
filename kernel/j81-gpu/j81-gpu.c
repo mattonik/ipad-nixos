@@ -2232,12 +2232,12 @@ static int f3_job(u32 k)
 	writel(fw + 0x800, work + 0x1e0);
 	writel(39 * 4, work + 0x1e4);
 	f3_put64(F3_CHAN + 0x400 + 0x20c, stream_va);		/* tail */
-	f3_put64(F3_CHAN + 0x400 + 0x214, stream_va);		/* terminate: the address of the control stream's terminate word */
+	f3_put64(F3_CHAN + 0x400 + 0x214, stream_va + (f3.j2 ? f3_rd(hdr + F3_J2 + 4) : f3_rd(hdr + F3_PAYLOAD + 4)) - 4);	/* c3b (request 52/53): the stream's terminate word */
 	f3_put64(F3_CHAN + 0x400 + 0x21c, hdesc);		/* pds_store */
 	writel(0, work + 0x224);				/* c3a (request 52): pds_store1 = 0 as Mesa (was the descriptor word) */
 	f3_put64(F3_CHAN + 0x400 + 0x22c, hdesc);		/* pds_resume */
 	writel(0, work + 0x234);				/* c3a: pds_resume1 = 0 */
-	f3_put64(F3_CHAN + 0x400 + 0x23c, stream_va);		/* terminate */
+	f3_put64(F3_CHAN + 0x400 + 0x23c, stream_va + (f3.j2 ? f3_rd(hdr + F3_J2 + 4) : f3_rd(hdr + F3_PAYLOAD + 4)) - 4);	/* c3b: terminate */
 	writel(w244, work + 0x244);				/* the descriptor word (A8-family 0x00900004 first, A9 0x00a00004 second) */
 	writel(fw + 0x940, work + 0x258);
 	writel(fw + 0x944, work + 0x25c);
@@ -2819,7 +2819,7 @@ static int f3_g2s(void)
 	buf &= 0xffffff;
 	if (ctl + 0x14 > f3.heap_used || buf + 0x400 > f3.heap_used)
 		return fail(-EINVAL, "g2s-range");
-	if (call > 8)
+	if (call > 12)
 		call = 0;
 	for (i = 0; i < 8; i++) {
 		if (call == 0 && i < 2) {
@@ -2875,6 +2875,53 @@ static int f3_g2pc(void)
 	f3.m2[6] = base != ~0u ? f3_rd(base + 0x10) : ~0u;
 	f3.m2[7] = ta;
 	f3.m2sel = 63;
+	return 0;
+}
+
+/* g2ev (read only, request 53): m2 = hits, engine block offset, [+0x2b8] mask, [+0x2bc] pending, [+0x2c0], [+0x170] debug copy, STATE+0, 0. Label mKv (m2sel 64). */
+static int f3_g2ev(void)
+{
+	u32 off, n = 0, blk = ~0u, dbg = f3_rd(0x24000);
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (off = 0x2b8; off + 8 <= f3.heap_used; off += 4)
+		if (f3_rd(off) == 0x000083ecu && f3_rd(off - 0x2b8 + 0x170) == dbg) {
+			if (!n++)
+				blk = off - 0x2b8;
+		}
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = n;
+	f3.m2[1] = blk;
+	if (n) {
+		f3.m2[2] = f3_rd(blk + 0x2b8);
+		f3.m2[3] = f3_rd(blk + 0x2bc);
+		f3.m2[4] = f3_rd(blk + 0x2c0);
+		f3.m2[5] = f3_rd(blk + 0x170);
+	}
+	f3.m2[6] = dbg;
+	f3.m2sel = 64;
+	return 0;
+}
+
+/* g2kick (request 53): MTS 0x11 again, no new work entry (Orchard s8003_publish: a doorbell for an entry the firmware took adds no work). m2 = 3D stamp +0x1844 before, after 50 ms, 3D lane consumer, producer. Label mKw (m2sel 65). */
+static int f3_g2kick(void)
+{
+	u32 ch = F3_TDCH, ctl = f3_rd(F3_ROOT + 0x08) & 0xffffff;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "g2kick-not-state-1");
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = f3_rd(ch + 0x1844);
+	f3_dc_kick(0x11);
+	msleep(50);
+	f3_drain();
+	f3.m2[1] = f3_rd(ch + 0x1844);
+	f3.m2[2] = f3_rd(ctl);
+	f3.m2[3] = f3_rd(ctl + 0x10);
+	f3.m2sel = 65;
 	return 0;
 }
 
@@ -3569,6 +3616,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2t();
 	else if (sysfs_streq(buf, "g2x"))
 		ret = f3_g2x();
+	else if (sysfs_streq(buf, "g2ev"))
+		ret = f3_g2ev();
+	else if (sysfs_streq(buf, "g2kick"))
+		ret = f3_g2kick();
 	else if (sysfs_streq(buf, "g2s"))
 		ret = f3_g2s();
 	else if (sysfs_streq(buf, "g2pc"))

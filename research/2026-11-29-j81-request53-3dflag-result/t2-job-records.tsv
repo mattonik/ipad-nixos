@@ -1,0 +1,10 @@
+record	ts	object	code	reading
+0	865d4a7a	c0130000 compute channel	7	compute start
+1	865d4cfa (+640)	c0130000	8	compute finish
+2	865d5661	c0130944 compute stamp, value 1	0xe	stamp written (inferred)
+3	876a8de5	c0148000 PM set, 0x40	0xf	PM load (inferred)
+4	876a9aea	c0140000 TA channel	0	TA start
+5	876a9d59 (+623)	c0140000	1	TA finish
+6	876aa832	?	?	cut off at word 70
+7-8	-	-	-	not dumped (producer 9); the 3D records are likely here
+format	11 words (44 bytes): {5, ts, 0x10, 1|object, 0, (object), channel, code, 0, 0, 0}	-	-	capture; field names inferred

@@ -1,0 +1,7 @@
+item	value	note
+compute start->finish	640 ticks	TA 623 ticks: the same firmware path; the completion event does not wait for the tasks (inferred)
+c3a	13 rounds (c1 8, base 6)	one sample; compare rounds per tick across runs (g2s)
+c3b	next (2 lines)	terminate = stream + len - 4
+c2	after c3b (about 20 lines)	state buffer
+time register in the start op	none	start loads 0x4c0 0x4c8 0x68 0x498 0x4b8 0x480 0xe040[8] 0x4a8 0x4b0, kick 0x478 (fwdis)
+finish preamble	RGX 0x4000 = 1, DM2 step, MMU invalidate 0x1720/0x1740, SLC flush 0x3818 = 8	0x4000 meaning unknown
