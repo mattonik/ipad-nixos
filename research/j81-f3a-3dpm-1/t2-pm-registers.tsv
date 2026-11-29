@@ -1,0 +1,8 @@
+register	empty TA (request 56)	g5i (Y5)	decode	source	tag
+0x210 (TA side free stack)	c0150000	c0150000	META address of our free list F3_PMSET+0x8000	Orchard A8 BRINGUP §8 (TA side 0x210/0x220/0x390)	capture, orchard
+0x218 (3D side free stack)	c0150000	c0150000	the same stack: the 3D side loaded our PM set	Orchard A8 (3D side 0x218/0x230/0x398)	capture, orchard
+0x220	-	00000040	64: the stack's page count (control +0x20)	Orchard A10: control +0x24/+0x40 -> 0x220/0x224	capture, orchard, inferred
+0x230	0f000040	0a800040	"pages | top << 22": pages = 0x40 (64), top = 60 (empty) and 42 (triangle). The 3D side carries the TA's end state; 18 more pages consumed with a triangle	Orchard A8: "the 3D word is pages | top << 22"; A10: +0x24 | +0x40 << 22	capture, orchard, inferred
+0x390	0	0	TA-side extra word (iOS free-list +0x48 = 0)	Orchard A10	capture, orchard
+0x398	0	0000000c	unknown: a 3D-side count that is 0 without primitives and 12 with one (candidates: pages to free at the 3D's end, or MList entries). Not a "TA done" flag: the empty TA also completes with 0	-	capture, unknown
+0x130 EVENT_STATUS	-	0	no pending event and no MMU fault (bit 9) at the read	Orchard A8 §5	capture

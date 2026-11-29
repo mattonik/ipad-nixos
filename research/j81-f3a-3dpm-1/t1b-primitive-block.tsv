@@ -1,0 +1,12 @@
+pool offset	value	our PPP state word it equals (g5 PPP blocks, request 57)	reading	tag
+0x1f000	7f000000	-	primitive block header (unknown fields; Orchard's A10 triangle dump starts with the same 7f000000)	capture, orchard
+0x1f004	0	-	-	capture
+0x1f008	00001000	STATE_PDS_SHADERBASE = PG + KICK_DATA	fragment PDS program (the background's kick)	capture, code
+0x1f00c	00001040	STATE_PDS_TEXUNICODEBASE = PG + DMA_CODE	-	capture, code
+0x1f010	00800000	STATE_PDS_SIZEINFO1	-	capture, code
+0x1f014	00001490	STATE_PDS_VARYINGBASE = the device HALT code	not a firmware VDM-context address: we pointed the varying program at HALT	capture, code
+0x1f018	0	-	-	capture
+0x1f01c	00001440	STATE_PDS_UNIFORMDATABASE = PG + col_data	the green colour block	capture, code
+0x1f020	00800000	STATE_PDS_SIZEINFO2	-	capture, code
+0x1f024	03c40000	STATE_ISPA (front), word 1 of our ISP block	-	capture, code
+0x1f028..	unread	ISPB, back-face words, then the clipped vertices (inferred)	the scan stopped at 64 pairs	-

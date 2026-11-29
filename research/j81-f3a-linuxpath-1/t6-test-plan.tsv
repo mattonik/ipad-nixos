@@ -1,0 +1,20 @@
+patch	test	where	pass criterion	negative control (proves the test can fail)
+1 layout table refactor	kunit: build the A8 init data with the table and with the pre-patch constants (kept in the test) into two buffers; memcmp	kunit (QEMU arm64, no hardware)	byte-identical INIT/PLATFORM/CONTROL/POLICY	change one table offset by 4: the test fails
+1	kunit: every object of each layout lies inside its object size and objects do not overlap (s8003_layout_plan per entry)	kunit	no overlap, all within root/shared sizes	shrink POLICY by 0x100 in a test copy: fails
+2 hash lookup	kunit: known hash -> entry; one flipped byte -> -ENODEV	kunit	as stated	-
+2	A8 regression: N102 probe with the pinned file	A8 tester (Orchard)	probe and alive as before	wrong file: clean refusal, no GPU access
+3 segments from LDR	kunit: segments derived from a synthetic LDR (our own test image, no Apple bytes) equal the expected table	kunit	equal	corrupt one load record: refusal
+3	A8 regression: Vulkan smoke	A8 tester	32/32 compute, triangle exact	-
+4 core memory	J81: probe to the alive event with the 19H394 file	iPad (watchdog supervisor)	alive event (event 0) within 3 s; no BIF/TEXAS fault	coremem disabled in the entry: no alive (as runs 51-53)
+5 binding	make dt_binding_check / dtbs_check	host	clean	drop reg-names "bridges": schema error
+6 bridges from DT	J81: probe with the DT property; then runtime suspend/resume x10 (re-apply each power-on)	iPad	ID 0x00070500 each time; alive after each resume	property absent on J81: refuse to boot the core (no fallback table for T7001)
+7 A8X SoC	J81: ID read only (firmware boot disabled by module parameter)	iPad	CORE_REVISION 0x00070500, CORE_ID read, Fender back to state 0	rev check with the A8 value: clean -ENODEV, no hang
+8 A8X power-up	J81 ablation boots: (a) all stores; (b) without PLL4; (c) without MCC bits; (d) without the extra GFX power cycle	iPad, one boot each	ID + alive in (a); keep exactly the stores whose removal breaks it	(a) is the control
+9 SLC word	J81: SLC_CTRL_MISC readback after release	iPad	0x00320001 / 0x00035500 as in runs 41-44	A8 value 0x200001 on J81: record the outcome (expected different readback)
+10 19H394 entry	J81: alive, DC type 8 consumed, slot 1 load (DC type 3) consumed	iPad	consumer = producer on the DC ring; tag seen = host	-
+11 A9-form compute	J81: Mesa-free kernel tests through the render node uapi: store1, lid32, vaddgid4x64, saxpy256 x2, matmul16 (library battery)	iPad	read-back equal; stamps advance; faults 0	unmapped output VA: TEXAS fault reported, job error
+11	soak: 10 000 compute jobs, then 30 min idle with runtime suspend	iPad	no fault, no lost stamp	-
+12 refuse render jobs	J81: submit a geometry job	iPad	-EOPNOTSUPP, nothing written to rings	-
+13 TEXAS report	J81: the unmapped-store job	iPad	report names 0x1430 = 0x1001-class value	A8: one gated read, A8 tester kit unchanged
+14 dts	boot J81 with the node, driver built in	iPad	probe, render node present, compute test passes	status disabled: no probe
+all	A8 regression on each Orchard CI/tester round	A8 tester	tester kit 4 passes	-
