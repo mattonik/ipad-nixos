@@ -1,0 +1,6 @@
+boot	compute test	3D test	PASS / FAIL tells
+1	line380 (380 adds, no load, no jump)	g2d (end-of-tile skipped)	compute: PASS = long by itself is fine: loads and loop rounds are the cause (the task is lost when it is descheduled); FAIL = run time. 3D: PASS (stamp) = the end-of-tile/PBE path hangs; FAIL = the hang is before the end-of-tile task
+2	spin256prog (progress counter)	g2e (no clear DMA) if g2d failed, else an end-of-tile variant	compute: how many rounds ran before the cut-off. 3D: whether the clear DMA program hangs
+3	spin32 (binary search) and 0x4a0 read after saxpy256	g2b (A8 ISP_CTL)	compute: threshold; whether 0x4a0 = 1 is normal. 3D: the pipe-enable field
+4	spin256q3 (fence)	m2 (0x8238 selector), with the early trace dump	3D: whether the wait's polls were the hang (only if an end-of-render event shows in the trace)
+5	mand0 / mandel32 with whatever fixed the compute	m1 (A8 wait)	-
