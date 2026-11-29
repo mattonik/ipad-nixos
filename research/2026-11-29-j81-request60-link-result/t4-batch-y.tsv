@@ -1,0 +1,7 @@
+shot	payload	diagnostics	meaning
+Y1	g2-clear32	g1ax g1rg g1pd	baseline flags, aux
+Y2	g5i	g1ax g1rg g1pd	entry 0 flag differs = non-empty tile; aux non-zero = PM uses our tables
+Y3	g5f	g1ax g1rg g1pd	three primitives
+Y4	g5i	g1pd to 256 KiB	all primitive-block words
+Y5	g5i	g2x4 after 3D	3D-side PM words with a real scene
+Y6	g2-clear32	-	closing control

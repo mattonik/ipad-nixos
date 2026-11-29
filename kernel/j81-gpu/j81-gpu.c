@@ -2430,7 +2430,7 @@ static void f3_g1_put(u32 off, u32 v)
 }
 
 static u32 rgn0_snap[320], tpc0_snap[512];	/* g1rs (request 58): the region headers and TPC before the TA job */
-static u32 g1pd_at, g1rd_at;
+static u32 g1pd_at, g1rd_at, g1ax_at, g1rg_at;
 
 static int f3_g1ta(void)
 {
@@ -3055,7 +3055,7 @@ static int f3_g1pd(void)
 	if (state != ST_IDENTIFIED || !f3.loaded)
 		return -EBUSY;
 	memset(f3.m2, 0, sizeof(f3.m2));
-	for (; g1pd_at < 0x10000 && k < 4; g1pd_at += 4)
+	for (; g1pd_at < 0x40000 && k < 4; g1pd_at += 4)
 		if ((v = f3_rd(F3_PMPOOL + g1pd_at)) != 0) {
 			f3.m2[2 * k] = g1pd_at;
 			f3.m2[2 * k + 1] = v;
@@ -3078,6 +3078,52 @@ static int f3_g1rd(void)
 	}
 	g1rd_at = (g1rd_at + 4) & 63;
 	f3.m2sel = 74;
+	return 0;
+}
+
+/* g1ax (read only, request 60): call 0 = non-zero word counts of the 20 PM aux pages (F3_PMAUX), 4 pages per word as bytes, capped at 255; calls 1.. = PM control +0x80..+0xbc, 8 words per call (the scene record), then wraps. m2sel 75, label mAX */
+static int f3_g1ax(void)
+{
+	u32 i, j;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	if (g1ax_at == 0) {
+		for (i = 0; i < 20; i++) {
+			u32 n = 0;
+
+			for (j = 0; j < 1024; j++)
+				n += f3_rd(F3_PMAUX + 0x1000 * i + 4 * j) != 0;
+			if (n > 255)
+				n = 255;
+			f3.m2[i / 4] |= n << (8 * (i % 4));
+		}
+	} else {
+		for (i = 0; i < 8; i++)
+			f3.m2[i] = f3_rd(F3_PMSET + 0x80 + 4 * (8 * (g1ax_at - 1) + i));
+	}
+	g1ax_at = g1ax_at >= 2 ? 0 : g1ax_at + 1;
+	f3.m2sel = 75;
+	return 0;
+}
+
+/* g1rg (read only, request 60): the region array F3_RGN as 5-byte entries: the flag byte (byte 5e) of 32 entries per call, 4 per m2 word; 8 calls cover 256 entries, then wraps. m2sel 76, label mRG */
+static int f3_g1rg(void)
+{
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	for (i = 0; i < 32; i++) {
+		u32 o = 5 * (32 * g1rg_at + i);
+		u32 b = (f3_rd(F3_RGN + (o & ~3u)) >> (8 * (o & 3))) & 0xff;
+
+		f3.m2[i / 4] |= b << (8 * (i % 4));
+	}
+	g1rg_at = (g1rg_at + 1) & 7;
+	f3.m2sel = 76;
 	return 0;
 }
 
@@ -3762,6 +3808,8 @@ static int step_rearm(void)
 	g2tgt_call = 0;
 	g1pd_at = 0;
 	g1rd_at = 0;
+	g1ax_at = 0;
+	g1rg_at = 0;
 	memset(rgn0_snap, 0, sizeof(rgn0_snap));
 	memset(tpc0_snap, 0, sizeof(tpc0_snap));
 	memset(rgn_snap, 0, sizeof(rgn_snap));
@@ -3955,6 +4003,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g1pb();
 	else if (sysfs_streq(buf, "g1pd"))
 		ret = f3_g1pd();
+	else if (sysfs_streq(buf, "g1ax"))
+		ret = f3_g1ax();
+	else if (sysfs_streq(buf, "g1rg"))
+		ret = f3_g1rg();
 	else if (sysfs_streq(buf, "g1rd"))
 		ret = f3_g1rd();
 	else if (sysfs_streq(buf, "g2tgt"))
@@ -4153,8 +4205,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel == 73 || f3.m2sel == 74)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : "RD", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 76)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : "RG", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)
