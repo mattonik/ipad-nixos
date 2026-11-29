@@ -1,0 +1,8 @@
+item	value	note
+compute start->finish	639 ticks (shot 1), 656 (shot 2)	TA 640 / 606: the same firmware path
+rounds, STATE+0 = 1 + graphics	13/12/1, 12/13	shots 1-2
+rounds, STATE+0 = 0, compute only	7/8/1	shot 3
+model	the window = firmware time between the CDM kick and the finish teardown; debug posts add time	inferred; tested by B2, B5
+c2	no measurable change	fits the model
+time register in the start op	none	start loads 0x4c0 0x4c8 0x68 0x498 0x4b8 0x480 0xe040[8] 0x4a8 0x4b0, kick 0x478
+fix direction	completion event must wait for the tasks: Mesa ends each compute pass with a fence kernel (is_fence, sd_type PDS, usc_target ANY, 1x1x1) before terminate	the G5P hook body and the fence PDS program are not in the context

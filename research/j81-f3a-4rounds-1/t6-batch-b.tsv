@@ -1,0 +1,7 @@
+shot	blob	change	expected	meaning
+B1	spin256prog	STATE+0 = 0	7-8 rounds	noise check
+B2	spin256prog_dbg	STATE+0 = 1, no graphics	about 13 rounds	debug posts lengthen the window
+B3	saxpy256_dbg	STATE+0 = 1	PASS, about 640 ticks	window independent of the kernel
+B4	spin32_dbg	STATE+0 = 1	PASS, about 640 ticks	as B3
+B5	spin256prog_pad	useqpad: 5 timestamp ops before 0x101 (blob-gated module change)	more rounds than B2	window = firmware path time
+B6	spin256prog_dbg3	STATE+0 = 3	event record for the compute release	LAST (hang risk)
