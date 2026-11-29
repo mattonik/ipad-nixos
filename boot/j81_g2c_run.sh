@@ -16,7 +16,7 @@ steps="$steps g1pm g1ta"
 for i in $(seq 1 12); do steps="$steps g1p"; done
 steps="$steps g2fr"
 for i in $(seq 1 12); do steps="$steps g2p"; done
-steps="$steps g2r g2x g2x g2x"
+steps="$steps g2r g2x g2x"
 for i in $(seq 1 14); do steps="$steps g2t"; done
 steps="$steps g0r f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
 W=(); for s in $steps; do W+=(--write $s); done
