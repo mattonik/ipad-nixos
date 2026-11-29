@@ -1,0 +1,6 @@
+observable	where	binned means	batch V value	use
+pool non-zero words + offsets	F3_PMPOOL	the TA wrote parameter data	0x15 in V4 only	g1pd (dump)
+TPC tile 0	F3_TPC words 0-7	non-zero tail pointer	0 everywhere	g1rd
+region header tile 0	F3_RGN words 0-7	differs from the empty-TA values	all 256 rewritten each TA (count useless)	g1rd value compare
+PM control +0x20/+0x24	F3_PMSET	not live (inferred: written back only on PM store)	64/63 always	drop
+vertex marker	compute output page words 1008-1010	vertex tasks ran	600D7E50..52 in marker shots	keep
