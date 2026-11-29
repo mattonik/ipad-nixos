@@ -1,0 +1,7 @@
+reading	value	meaning
+g2x4 0x210 / 0x218	0xc0150000 / 0xc0150000	low half of 0xe1c0150000 = our free list (PM control +0x14): TA and 3D PM sides consistent
+g2x4 0x220 / 0x230	0x40 / 0x0f000040	64 pages; 3D word pages | top << 22 (Orchard n102 form)
+g2x4 0x390 / 0x398	0 / 0	unknown on A8X
+g2rgn	no change	expected either way: the ISP reads region headers and TPC, it does not write them
+g2ctx	words 2, 3, 4, 6/28, 7/29, 26 change	runner parked at word 26 awaiting 0x8 (as before)
+ZLS images	all 0	Mesa packs ISP_ZLSCTL only with a depth/stencil attachment: 0 is right

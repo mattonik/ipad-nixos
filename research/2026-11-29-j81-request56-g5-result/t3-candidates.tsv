@@ -1,0 +1,4 @@
+rank	candidate	test
+1	A8X-only record contents (tail after the 8-entry arrays, Apple additions)	capture an iOS 3D record on J81 (0x8c0 bytes behind the 3D pointer ring)
+2	A8 values only work together (g2c never ran)	batch Q: g2c, g2all8, g2b8psg, g3all8
+3	pixel back-end power/clock island	unknown; first a read of PMGR/Fender state at the stall

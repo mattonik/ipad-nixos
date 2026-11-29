@@ -1,0 +1,7 @@
+shot	payload	change	meaning
+Q1	g2c	A8 pixel words + A8 ISP_CTL	no ZLS = pixel words break ZLS; target written = fixed
+Q2	g2all8	Q1 + A8 TE_PSG	target written = A8 values work together
+Q3	g2b8psg	A8 ISP_CTL + TE_PSG	separates the pixel words
+Q4	g3all8	64x64 twiddled, all A8	Apple pass shape + A8 values
+Q5	g2-clear32	baseline	control
+Q6	g2all8 + g2x4	PM read last	3D-side PM words

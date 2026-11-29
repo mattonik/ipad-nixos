@@ -1,0 +1,11 @@
+piece	status	words / source
+vertex output (position, slots 0-3, from temps 0-7)	settled (A9 form = A8: Orchard g5p_usc.h)	1e14 | 1e15 0201 0100 | 1e15 0401 0200 | 5e15 06c1 0300 (g5p_usc_vout)
+vertex output (from a non-temp bank)	encodable	1e10 | 1e11 0201 0100 | 1e11 0401 0200 | 5e11 06c1 0300
+fetch PDS DDMAD (Apple A8 capture e0180002)	decoded	src0 const32 6 (stride), src1 temp 0 (vertex index), src2 const64 0 (base dw0-1), src3 const64 2 (control dw4-5)
+fetch PDS DOUTU (capture fc00000a)	unclear	names const64 0 like the base; cc and end set; bit 3 set (meaning unknown)
+DMA control word (dw4-5)	unknown	pvr_pds.c pvr_pds_vertex_shader
+vertex-input bank for the USC move	unknown	g5p compiler vertex-input lowering
+VDM draw words	packed (request 45 t2)	VDM_STATE0 0x4c002f80, STATE2 0x1400, STATE3 0x1440, STATE4 4, STATE5 0x1082, INDEX_LIST0 0x6e000600 (A8), INDEX_LIST2 3
+VDM draw order	unknown	pvr_arch_g5p_vertex.c 89-121 and the gfx.c VDM_STATE emission
+PPP state block	packed (request 45 t2); order from pvr_arch_cmd_buffer.c header fields	STATE_HEADER, ISPCTL 0x03c40000, ISPA 0x003e0f00, ISPB 0x0e000000, REGION_CLIP 0x80000001 0x00000001, OUTPUT_SEL 0x04010000, PPP_CTRL 0x6a0, STREAM_OUT1 0x11
+point/sprite alternative	not simpler	no POINT objtype; every primitive needs per-vertex positions
