@@ -1,6 +1,6 @@
 #!/bin/bash
 # usage: j81_multishot_run.sh LOG_SUFFIX SHOT [SHOT ...]      (module h87, f3rearm: several shots in ONE boot, one DFU cycle)
-# SHOT = BLOB:COMPUTE_NAME:KIND, KIND c = compute-only shot (as j81_lib_run.sh), g = compute job + G2 3D clear (as j81_g2c_run.sh).
+# SHOT = BLOB:COMPUTE_NAME:KIND, KIND c = compute-only shot, d = compute + f3draw (Mandelbrot to the panel) (as j81_lib_run.sh), g = compute job + G2 3D clear (as j81_g2c_run.sh).
 # Shot 1 runs the usual sequence (wrapper: precheck pmgr activate batch, then f3alloc f3upload f3load ...); every later shot is
 # f3rearm activate batch f3uploadN f3load ... (the GPU domain is powered off and on again, software state reset, blob N uploaded).
 # A hang or a failed step still ends the run (iPad resets); the check script reports the shots that finished. At most 6 shots.
@@ -40,13 +40,14 @@ for shot in "$@"; do
   case $KIND in
     c) body=$(c_steps $Q);;
     g) body=$(g_steps $Q);;
+    d) body="$(c_steps $Q) f3draw";;   # compute shot + f3draw: host writes the 32x32 result, scaled 8x, to the loader framebuffer at (64,64)
     *) echo "bad kind $KIND"; exit 2;;
   esac
   steps="$steps $pre ${body#f3alloc f3upload f3load }"
 done
 W=(); for s in $steps; do W+=(--write $s); done
 LOG=artifacts/live/private/j81-gpu-run-20261129-multi-$SUF
-/opt/homebrew/bin/python3 boot/j81_gpu_run.py $LOG --deadline $((420 * n)) ${RESUME:+--resume $RESUME} --module $MOD/j81-gpu.ko \
+/opt/homebrew/bin/python3 boot/j81_gpu_run.py $LOG --deadline $((420 * n)) ${RESUME:+--resume $RESUME} ${STOPDASH:+--stop-dashboard} --module $MOD/j81-gpu.ko \
   --supervisor artifacts/live/gcroot-gpu-watchdog-supervisor-j81/bin/gpu-watchdog-supervisor \
   "${blobs[@]}" "${W[@]}" > /dev/null 2>&1
 echo "run rc=$? log=$LOG"; grep -c INCOMPLETE $LOG/result.txt
