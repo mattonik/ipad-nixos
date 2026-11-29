@@ -1,0 +1,53 @@
+#!/bin/bash
+# usage: j81_multishot_run.sh LOG_SUFFIX SHOT [SHOT ...]      (module h86 f3rearm: several shots in ONE boot, one DFU cycle)
+# SHOT = BLOB:COMPUTE_NAME:KIND, KIND c = compute-only shot (as j81_lib_run.sh), g = compute job + G2 3D clear (as j81_g2c_run.sh).
+# Shot 1 runs the usual sequence (wrapper: precheck pmgr activate batch, then f3alloc f3upload f3load ...); every later shot is
+# f3rearm activate batch f3uploadN f3load ... (the GPU domain is powered off and on again, software state reset, blob N uploaded).
+# A hang or a failed step still ends the run (iPad resets); the check script reports the shots that finished. At most 6 shots.
+set -u
+cd /Users/martinp/Work/Sandbox/ipadlinux/ipad-nixos
+SUF=$1; shift
+MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h86}
+LIBP=artifacts/live/private/lib36/payloads
+[ "$#" -ge 1 ] && [ "$#" -le 6 ] || { echo "1..6 shots"; exit 2; }
+c_steps() {  # compute-only shot body after f3load: taken from j81_lib_run.sh so the two runners cannot drift
+  local q=$1 body i
+  body=$(sed -n 's/^steps="\(.*\)"$/\1/p' boot/j81_lib_run.sh | head -1)
+  body=${body#f3alloc f3upload f3load }
+  for i in $(seq 1 $q); do body="$body f3j2q"; done
+  echo "$body f3j2z f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
+}
+g_steps() {
+  local q=$1 s i
+  s="w1 w2a h0 h1 h2 h3pb h4 h5 h6 h7f2 h8 h9 h10 h11 f3poll f3poll f3poll f3poll f3trc f3drn f3sum f3ctl f3dcE f3dcp f3dcp f3dcS f3dcp f3dcp f3dcp f3dcp f3ctl f3x1a g0r f3trc f3drn f3j1 f3n2 f3n1"
+  for i in $(seq 1 12); do s="$s f3j1p"; done
+  s="$s f3j2r"; for i in $(seq 1 $q); do s="$s f3j2q"; done
+  for i in $(seq 1 8); do s="$s f3poll"; done
+  s="$s f3j2r"; for i in $(seq 1 $q); do s="$s f3j2q"; done
+  s="$s g1pm g1ta"; for i in $(seq 1 12); do s="$s g1p"; done
+  s="$s g2fr g2pc"; for i in $(seq 1 12); do s="$s g2p"; done
+  s="$s g2pc g2ev g2kick g2pc g2ev g2p"; for i in $(seq 1 13); do s="$s g2s"; done
+  s="$s g2r g2x g2x"; for i in $(seq 1 27); do s="$s g2t"; done
+  echo "$s g0r f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
+}
+steps=""; blobs=(); n=0
+for shot in "$@"; do
+  IFS=: read -r BLOB CN KIND <<<"$shot"
+  n=$((n+1))
+  RW=$(awk '$1=="read_words"{print $2}' $LIBP/$CN.payload.expect); Q=$(( (RW + 7) / 8 ))
+  blobs+=(--f3a-blob artifacts/live/private/f3a-blob-20261128lib-$BLOB/j81-f3a.blob)
+  if [ $n -eq 1 ]; then pre="f3alloc f3upload f3load"; else pre="f3rearm activate batch f3upload$n f3load"; fi
+  case $KIND in
+    c) body=$(c_steps $Q);;
+    g) body=$(g_steps $Q);;
+    *) echo "bad kind $KIND"; exit 2;;
+  esac
+  steps="$steps $pre ${body#f3alloc f3upload f3load }"
+done
+W=(); for s in $steps; do W+=(--write $s); done
+LOG=artifacts/live/private/j81-gpu-run-20261129-multi-$SUF
+/opt/homebrew/bin/python3 boot/j81_gpu_run.py $LOG --deadline $((420 * n)) --module $MOD/j81-gpu.ko \
+  --supervisor artifacts/live/gcroot-gpu-watchdog-supervisor-j81/bin/gpu-watchdog-supervisor \
+  "${blobs[@]}" "${W[@]}" > /dev/null 2>&1
+echo "run rc=$? log=$LOG"; grep -c INCOMPLETE $LOG/result.txt
+/opt/homebrew/bin/python3 boot/j81_multishot_check.py $LOG "$@"

@@ -2817,10 +2817,11 @@ static int f3_g2t(void)
 	return 0;
 }
 
+static u32 g2s_call, g2x_call;	/* call counters of g2s and g2x (file scope so that f3rearm can reset them) */
+
 /* g2s (read only): the job/event ring at ROOT +0x30 ctl / +0x34 buf (request 52): call 0 = producer, consumer, then buf words 0..5; calls 1..8 = buf words 6 + 8(i-1) .. ; label mKt (m2sel 62) */
 static int f3_g2s(void)
 {
-	static u32 call;
 	u32 ctl = f3_rd(F3_ROOT + 0x30), buf = f3_rd(F3_ROOT + 0x34), i, w;
 
 	if (state != ST_IDENTIFIED || !f3.loaded)
@@ -2831,17 +2832,17 @@ static int f3_g2s(void)
 	buf &= 0xffffff;
 	if (ctl + 0x14 > f3.heap_used || buf + 0x400 > f3.heap_used)
 		return fail(-EINVAL, "g2s-range");
-	if (call > 12)
-		call = 0;
+	if (g2s_call > 12)
+		g2s_call = 0;
 	for (i = 0; i < 8; i++) {
-		if (call == 0 && i < 2) {
+		if (g2s_call == 0 && i < 2) {
 			f3.m2[i] = f3_rd(ctl + (i ? 0 : 0x10));	/* producer, consumer */
 			continue;
 		}
-		w = call == 0 ? i - 2 : 6 + 8 * (call - 1) + i;
+		w = g2s_call == 0 ? i - 2 : 6 + 8 * (g2s_call - 1) + i;
 		f3.m2[i] = f3_rd(buf + 4 * w);
 	}
-	call++;
+	g2s_call++;
 	f3.m2sel = 62;
 	return 0;
 }
@@ -2945,7 +2946,6 @@ static int f3_g2x(void)
 		{ 0x6b8, 0x1510, 0x1550, 0xc28, 0x408, 0x470, 0x4a0, 0x130 },
 		{ 0x8238, 0x1040, 0x8388, 0x4070, 0xfd8, 0xfc0, 0x138, 0x130 },	/* request 49: the pipe selectors and the 0x1040 poll register, the A9/A8 pixel-output words, the occlusion base, EVENT_CLEAR, EVENT_STATUS */
 	};
-	static u32 call;
 	u32 i;
 
 	if (state != ST_IDENTIFIED || !f3.loaded)
@@ -2953,8 +2953,8 @@ static int f3_g2x(void)
 	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
 		return fail(-EBUSY, "g2x-not-state-1");
 	for (i = 0; i < 8; i++)
-		f3.m2[i] = readl(core_regs + off[call % 3][i]);
-	call++;
+		f3.m2[i] = readl(core_regs + off[g2x_call % 3][i]);
+	g2x_call++;
 	f3.m2sel = 61;
 	return 0;
 }
@@ -3463,6 +3463,58 @@ static int step_z(int n)
 	return -EINVAL;
 }
 
+/* f3rearm (multi-shot, h86): after a shot, power the GFX domain off and put the module back in the state step_pmgr leaves (ST_PMGR_DONE), so the host can run `activate`, `batch` and a whole new shot (f3upload, f3load, ...) in the same boot.
+ * The PMGR stores of step_pmgr stay in place: h3pb already power-cycles the domain with them applied, and `batch` ran after them in the first shot too. Software state is reset (all one-shot flags, h/g/f/wr/res records, call counters); the f3 DMA buffer is kept
+ * and zeroed, so the next blob must be uploaded again (and f3alloc must NOT be repeated: the buffer exists). Only from ST_IDENTIFIED: after a failure the hardware state is unknown and the host must stop. A hang here resets the iPad like any hang. */
+static int step_rearm(void)
+{
+	void *cpu = f3.cpu;
+	dma_addr_t dma = f3.dma;
+	bool show = f3.show;
+	u32 ps;
+	int ret, i;
+
+	if (state != ST_IDENTIFIED)
+		return -EBUSY;
+	ret = pm_runtime_put_sync(consumer);
+	ps = PR(PM_GFX_PS);
+	if (ret < 0)
+		return fail(ret, "rearm-runtime-put");
+	if (ps & 0xf0)
+		return fail(-EIO, "rearm-gfx-not-off");
+	vfree(f3.snap);
+	if (cpu)
+		memset(cpu, 0, F3_SIZE);
+	memset(&f3, 0, sizeof(f3));
+	f3.cpu = cpu;
+	f3.dma = dma;
+	f3.show = show;
+	memset(&res, 0, sizeof(res));
+	memset(&wr, 0, sizeof(wr));
+	memset(fr, 0, sizeof(fr));
+	memset(&gs, 0, sizeof(gs));
+	memset(&hs, 0, sizeof(hs));
+	for (i = 0; i < 3; i++)
+		atomic_set(&f_attempted[i], 0);
+	atomic_set(&w1_attempted, 0);
+	atomic_set(&w2a_attempted, 0);
+	atomic_set(&activate_attempted, 0);
+	atomic_set(&batch_attempted, 0);
+	cfg_n = 0;
+	cfg_readback = false;
+	autopm_done = false;
+	h_nowr = false;
+	z3_done = false;
+	peek_valid = false;
+	meta_valid = false;
+	g2s_call = 0;
+	g2x_call = 0;
+	res.gfx_ps = ps;
+	strscpy(reason, "-", sizeof(reason));
+	state = ST_PMGR_DONE;
+	return 0;
+}
+
 static ssize_t step_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
 {
 	int ret;
@@ -3476,6 +3528,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = step_activate();
 	else if (sysfs_streq(buf, "batch"))
 		ret = step_batch();
+	else if (sysfs_streq(buf, "f3rearm"))
+		ret = step_rearm();
 	else if (sysfs_streq(buf, "w1"))
 		ret = step_w1();
 	else if (sysfs_streq(buf, "hn"))

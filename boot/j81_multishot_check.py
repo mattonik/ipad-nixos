@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Per-shot report for a boot/j81_multishot_run.sh log. usage: j81_multishot_check.py LOG BLOB:COMPUTE:KIND ..."""
+import re, sys
+from pathlib import Path
+
+P = "artifacts/live/private/lib36/payloads/%s.payload.expect"
+log = Path(sys.argv[1], "console.log").read_text(errors="replace").splitlines()
+shots = [s.split(":") for s in sys.argv[2:]]
+# split the console into shots at every f3rearm
+parts, cur = [], []
+for l in log:
+    if l.startswith("stage=after-write-f3rearm"):
+        parts.append(cur); cur = []
+    cur.append(l)
+parts.append(cur)
+print(f"{len(parts)} shot(s) seen in the log, {len(shots)} asked for")
+for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
+    exp = dict(l.split(None, 1) for l in Path(P % cn).read_text().splitlines() if l.strip())
+    rw = int(exp["read_words"]); h = bytes.fromhex(exp["expect_hex"].strip())
+    want = [int.from_bytes(h[4 * i:4 * i + 4], "little") for i in range(rw)]
+    got = []
+    for l in lines:
+        if l.startswith("stage=after-write-f3j2q"):
+            m = re.search(r" mKg=([0-9a-f,]+)", l)
+            if m: got += [int(x, 16) for x in m.group(1).split(",")]
+    failed = [l for l in lines if l.startswith("stage=failed")]
+    print(f"--- shot {n}: {blob} / {cn} / kind {kind}")
+    for k, blk in enumerate((got[:rw], got[rw:2 * rw]), 1) if kind == "g" else [(1, got[:rw])]:
+        if len(blk) < rw: print(f"  compute read-back {k}: only {len(blk)} of {rw} words"); continue
+        bad = [i for i in range(rw) if blk[i] != want[i]]
+        print(f"  compute read-back {k}: {'PASS' if not bad else 'FAIL'}: {rw - len(bad)} of {rw} words right, {sum(1 for w in blk if w != 0xdead0001)} differ from the sentinel")
+    if kind == "g":
+        for key, title in (("mKo", "g2fr"), ("mKp", "g2p last"), ("mKq", "g2r")):
+            v = []
+            for l in lines:
+                if l.startswith("stage=after-write"):
+                    m = re.search(r" %s=([0-9a-f,]+)" % key, l)
+                    if m: v.append(m.group(1))
+            if v: print(f"  {title}: {v[-1]}")
+    if failed: print("  " + failed[0][:200])
