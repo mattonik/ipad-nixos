@@ -2143,11 +2143,19 @@ static int f3_job(u32 k)
 	u64 stream_va = 0x200000, hdesc;
 	u32 w244;
 	u8 *ch = f3.cpu + F3_CHAN, *work = ch + 0x400;
-	u32 useq[64];
-	int n = 0, nw = 39, pad = (f3_rd(F3_FLAGS) & 1) ? 5 : 0;
+	static u32 useq[2048];
+	int n = 0, nw = 39, pad = 0;
+	u32 ub = fw + 0x800;	/* microsequence fwaddr: the channel page, or (h88, more than 5 pad copies) the free pages at F3_CHAN + 0x1000 */
 
 	if (state != ST_IDENTIFIED || !f3.loaded || !f3.job || !f3.payload || !f3.wr)
 		return -EBUSY;
+	if (f3_rd(F3_FLAGS) & 1) {	/* useqpad: copies of the start timestamp op, count in F3_FLAGS + 4 (0 = 5), at most 400 */
+		pad = f3_rd(F3_FLAGS + 4);
+		if (!pad)
+			pad = 5;
+		if (pad > 400)
+			pad = 400;
+	}
 	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
 		return fail(-EBUSY, "f3j1-not-state-1");
 	if (k > 1) {
@@ -2222,8 +2230,12 @@ static int f3_job(u32 k)
 		if (pad)
 			useq[37 + 5 * pad] = (u32)-(4 * (27 + 5 * pad));
 	}
+	if (pad > 5) {	/* h88: relocate the sequence to the free heap pages 0x131000.. (mapped with the other channel pages), 2039 words at most */
+		ub = fw + 0x1000;
+		memset(ch + 0x1000, 0, 0x2000);
+	}
 	for (i = 0; i < nw; i++)
-		writel(useq[i], ch + 0x800 + 4 * i);
+		writel(useq[i], ch + (ub - fw) + 4 * i);
 	/* record W (0x290 bytes, request 31 t1) */
 	writel(3, work + 0x0);
 	writel(slot, work + 0x8);
@@ -2251,7 +2263,7 @@ static int f3_job(u32 k)
 	}
 	f3_put64(F3_CHAN + 0x400 + 0x68, hdesc);		/* PDS terminate program */
 	f3_put64(F3_CHAN + 0x400 + 0x70, stream_va);		/* CDM control stream base */
-	writel(fw + 0x800, work + 0x1e0);
+	writel(ub, work + 0x1e0);
 	writel(nw * 4, work + 0x1e4);
 	f3_put64(F3_CHAN + 0x400 + 0x20c, f3.j2 ? 0x380000 + 0x6020 : stream_va);		/* tail (c2: the state buffer) */
 	f3_put64(F3_CHAN + 0x400 + 0x214, stream_va + (f3.j2 ? f3_rd(hdr + F3_J2 + 4) : f3_rd(hdr + F3_PAYLOAD + 4)) - 4);	/* c3b (request 52/53): the stream's terminate word */

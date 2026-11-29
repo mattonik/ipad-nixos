@@ -87,6 +87,7 @@ def main() -> int:
     assert gfxfile is None or not extra_jobs, "J81_GFX and extra compute jobs share the blob area"
     img = bytearray(max(BLOB_SIZE + 0x2000 * len(extra_jobs), HDR + 0x5000 if gfxfile else 0))
     struct.pack_into("<I", img, HDR + 60, 1 + len(extra_jobs))   # header word +60: number of jobs
+    struct.pack_into("<I", img, HDR + 0x3f4, int(os.environ.get("J81_PADN", "0"), 0))   # h88: useqpad copy count (0 = 5)
     struct.pack_into("<I", img, HDR + 0x3f0, int(os.environ.get("J81_FLAGS", "0"), 0))   # h87 blob flags (module F3_FLAGS): bit 0 = useqpad (request 54)
     img[FWBUF:FWBUF + len(fwbuf)] = fwbuf
 
