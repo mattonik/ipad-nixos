@@ -1,0 +1,10 @@
+item	finding	source	status
+g2a (A8 pixel-output words)	EVENT_STATUS 0 at the end (run 133/134 with the A9 words: 0x4000): with the A8 words even ZLS does not finish; the A9 words go further: keep them	request 50 log	capture
+step 1 of the 3D wait (0x201)	op 1 waits for a firmware event flag, set by the event handler when a masked EVENT_STATUS bit (mask 0x83ec) arrives; for the 3D most likely PIXELBE_END_RENDER (bit 3). 0x130 = 0 does not tell whether it came: handled bits are cleared by the handler	request 49 t1	inferred
+the trace	J81's trace codes are 0, 1, 2, 3, 4 and 7 (the firmware's nine trace posts), not the A10's 0x102/0x103; code 4 is a utilisation sample every ~2.5 ms; after 3 s the 256-entry ring has turned over: the last 12 records cannot show the 3D's events	seg0 trace posts (0x10008558 code 0, 0x1000b620 2, 0x1000cef4 7, 0x1000f030/0x1000fd20 4, 0x1001b9ec/be0c/c03c 1, 0x1001bfb0 3)	fwdis
+g2d	EVENT_PIXEL_PDS_INFO = 0: the end-of-tile task is skipped (cr.xml: "if zero pixel event task is skipped"); PASS (3D stamp, no pixels) = the end-of-tile/PBE path is the hang	this result	payload
+g2e	BGRND3 pds_uniformsize = 0: the clear-colour DMA program is not run	this result	payload
+g2b	the A8 ISP_CTL (pipe_enable 7), A9 words otherwise	request 49	payload
+m2 (module)	f3_3dwait with 0x8388204 -> 0x8238204 in all four places (J81's pipe selector, seg0 0x10018bf4/0x10018cb4); 84 words, finish jump -0x104 unchanged	request 49	module
+m1 (module)	Orchard's A8 wait: 0x201, 0x138204, 0x10, 0xf, G, 0x14, 0x109f, 0x104000a, 0x1f, 0x1f, 0xf48008, 0x10000015, 4, 0, 0x14, 0x109f, 0x13000a, 0x4000, 0x4000, 0x138204, 0x4000, 0x104000a, 8, 8 (G = CHANNEL 0x48 fwaddr + 0x724); 74 words, finish jump -0xdc	request 49	module
+single most likely	g2d first (it separates the pixel event path from the wait); m2 only after an end-of-render event is shown (a trace read within a few ms of the kick)	-	inferred

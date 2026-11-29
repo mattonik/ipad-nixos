@@ -1,0 +1,8 @@
+register	risk while a 3D job is pending	why	suggestion
+0x130 EVENT_STATUS	low	read every run so far	keep
+0x4070, 0xfd8	low	plain configuration registers the 3D start writes	keep, each in its own step
+0x8238, 0x8388	medium	select registers: a read is harmless in principle, but they index other units	own step each, after the above
+0xfc0	medium-high	indexed by 0x8388 (occlusion base, pipe 0/1): reading it with a selection that points at a busy or absent pipe may stall	drop for now
+0x1040	high	the per-pipe status the 3D wait polls, indexed by 0x8238: a read of a pipe that is stuck or absent is the most likely bus hang	drop for now; read last, in its own boot, if ever
+0x138 EVENT_CLEAR	medium	a clear register (write side); a read has no use	drop
+trace	-	the last 12 records are 30 ms old after 3 s of polling, all governor ticks	add a step that dumps the trace about 5 ms after the 3D kick (before the polls), or the whole ring, and look for codes 0/1/2/3/7
