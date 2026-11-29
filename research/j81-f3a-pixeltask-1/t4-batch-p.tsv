@@ -1,0 +1,7 @@
+shot	blob / module	change	expected	meaning
+P1	g2-clear32 + g2ctx + g2rgn	read-only dumps	baseline	region-header change = the ISP walked the tiles
+P2	g2q4	0xfd8 = 4	target written or marker	(a) partitions
+P3	g2mb + extras (blob bit 1)	Mesa restore/eot_resume	target written	extras needed
+P4	g2q4z	count 4, 0xe080[4..7] = 0	as P2	second cluster group
+P5	g2-clear32, STATE+0 = 0	control	as P1	debug posts irrelevant
+P6	g2-clear32 + g2x4	PM register read	3D-side PM words	LAST (register read risk unknown)
