@@ -1,0 +1,7 @@
+shot	blob	change	expected	meaning
+A1	g2psg_spin256prog	TE_PSG 0x22000	3D stamp 0 or 1	1 = fixed
+A2	g2mc_spin256prog	clear marker	word 1 = 0x600DC1EA	background task runs
+A3	g2me_spin256prog	EOT marker	word 0 = 0x600DE071	end-of-tile task runs
+A4	g2mb_spin256prog	both	words 0 and 1	confirms A2/A3
+A5	g2me_spin256prog	repeat of A3	as A3	noise check
+A6	g2dbg3_spin256prog	STATE+0 = 3	event records 0x103 in the job ring	which EVENT_STATUS bits came during the 3D; LAST (hang risk)

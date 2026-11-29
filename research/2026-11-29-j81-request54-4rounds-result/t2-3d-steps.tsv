@@ -1,0 +1,7 @@
+step	evidence	state
+work ring, pointer ring, CMD_WAIT	job record 0xb	done
+3D start op 0x25	job record 4; registers read back	done
+ISP / ZLS over the tiles	EVENT_STATUS bit 14	done
+background pixel task	-	unknown: g2mc
+end-of-tile PDS -> USC -> emit	g2d no effect	unknown: g2me
+PBE write, PIXELBE_END_RENDER (flag 0x8)	target sentinel; wait parked at word 26	not done

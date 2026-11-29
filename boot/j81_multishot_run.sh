@@ -1,5 +1,5 @@
 #!/bin/bash
-# usage: j81_multishot_run.sh LOG_SUFFIX SHOT [SHOT ...]      (module h86 f3rearm: several shots in ONE boot, one DFU cycle)
+# usage: j81_multishot_run.sh LOG_SUFFIX SHOT [SHOT ...]      (module h87, f3rearm: several shots in ONE boot, one DFU cycle)
 # SHOT = BLOB:COMPUTE_NAME:KIND, KIND c = compute-only shot (as j81_lib_run.sh), g = compute job + G2 3D clear (as j81_g2c_run.sh).
 # Shot 1 runs the usual sequence (wrapper: precheck pmgr activate batch, then f3alloc f3upload f3load ...); every later shot is
 # f3rearm activate batch f3uploadN f3load ... (the GPU domain is powered off and on again, software state reset, blob N uploaded).
@@ -7,7 +7,7 @@
 set -u
 cd /Users/martinp/Work/Sandbox/ipadlinux/ipad-nixos
 SUF=$1; shift
-MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h86}
+MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h87}
 LIBP=artifacts/live/private/lib36/payloads
 [ "$#" -ge 1 ] && [ "$#" -le 6 ] || { echo "1..6 shots"; exit 2; }
 c_steps() {  # compute-only shot body after f3load: taken from j81_lib_run.sh so the two runners cannot drift
@@ -26,7 +26,7 @@ g_steps() {
   s="$s f3j2r"; for i in $(seq 1 $q); do s="$s f3j2q"; done
   s="$s g1pm g1ta"; for i in $(seq 1 12); do s="$s g1p"; done
   s="$s g2fr g2pc"; for i in $(seq 1 12); do s="$s g2p"; done
-  s="$s g2pc g2ev g2kick g2pc g2ev g2p"; for i in $(seq 1 13); do s="$s g2s"; done
+  s="$s g2pc g2ev g2ev2 g2kick g2pc g2ev g2p"; for i in $(seq 1 13); do s="$s g2s"; done
   s="$s g2r g2x g2x"; for i in $(seq 1 27); do s="$s g2t"; done
   echo "$s g0r f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
 }

@@ -765,6 +765,7 @@ static int step_at(void)
 #define F3_PT4		0x139000u
 #define F3_OUTPG	0x137000u	/* J2: output page (mapped at the J2 block's out_va; the host reads it back after f3j2r) */
 #define F3_J2		0x800u		/* J2 block in the blob header page: +0 magic 'J2PL', +4 stream_len, +8 pds_len, +0xc usc_len, +0x10 usc_va u64, +0x18 out_va u64, +0x20 out_init u32 (written at out +0 and +4 after zeroing), +0x28 pds_code_va u64, +0x30 pds_data_va u64, +0x38 W+0x244 descriptor word, +0x3c cluster mask, +0x40 stream bytes (0x80), +0xc0 PDS bytes (0x40), +0x100 pipeline-heap image bytes (0x300). usc_va: page aligned, either inside the 0x202000..0x3fffff window or above 0x400000 with its own PC index (not 0, 3, 32 or the firmware heap): the whole pipeline-heap image (up to 0x300 bytes) maps there (USC kernel, PDS programs and data); out_va: page aligned in 0x202000..0x3fffff */
+#define F3_FLAGS	(F3_HDR + 0x3f0u)	/* h87 blob flags word (builder env J81_FLAGS): bit 0 = useqpad (request 54), bit 1 = reserved for the Mesa 3D extras */
 #define F3_PAYLOAD	0x400u		/* payload block in the blob header page: +0 magic 'J1PL', +4 stream_len, +8 pds_len, +0xc W+0x244 word, +0x10 cluster mask, +0x14 pds_va u64, +0x20 .. +0x3f spare, +0x40 stream bytes (0x100), +0x140 PDS bytes (0x300) */
 #define F3_CL_CTL	0x46000u
 #define F3_CL_BUF	0x47000u
@@ -2142,8 +2143,8 @@ static int f3_job(u32 k)
 	u64 stream_va = 0x200000, hdesc;
 	u32 w244;
 	u8 *ch = f3.cpu + F3_CHAN, *work = ch + 0x400;
-	u32 useq[39];
-	int n = 0;
+	u32 useq[64];
+	int n = 0, nw = 39, pad = (f3_rd(F3_FLAGS) & 1) ? 5 : 0;
 
 	if (state != ST_IDENTIFIED || !f3.loaded || !f3.job || !f3.payload || !f3.wr)
 		return -EBUSY;
@@ -2209,10 +2210,19 @@ static int f3_job(u32 k)
 			0x40000017,
 		};
 
-		for (n = 0; n < 39; n++)
+		for (n = 0; n < 18; n++)
 			useq[n] = u[n];
+		/* useqpad (request 54, h87): pad copies of the start timestamp op (words 13..17) before 0x101: more firmware path time between the CDM kick and the finish op. The finish op's last operand is a byte offset back to the sequence start: it grows with the op's position. */
+		for (i = 0; i < pad; i++)
+			for (n = 0; n < 5; n++)
+				useq[18 + 5 * i + n] = u[13 + n];
+		for (n = 18; n < 39; n++)
+			useq[n + 5 * pad] = u[n];
+		nw = 39 + 5 * pad;
+		if (pad)
+			useq[37 + 5 * pad] = (u32)-(4 * (27 + 5 * pad));
 	}
-	for (i = 0; i < 39; i++)
+	for (i = 0; i < nw; i++)
 		writel(useq[i], ch + 0x800 + 4 * i);
 	/* record W (0x290 bytes, request 31 t1) */
 	writel(3, work + 0x0);
@@ -2242,7 +2252,7 @@ static int f3_job(u32 k)
 	f3_put64(F3_CHAN + 0x400 + 0x68, hdesc);		/* PDS terminate program */
 	f3_put64(F3_CHAN + 0x400 + 0x70, stream_va);		/* CDM control stream base */
 	writel(fw + 0x800, work + 0x1e0);
-	writel(39 * 4, work + 0x1e4);
+	writel(nw * 4, work + 0x1e4);
 	f3_put64(F3_CHAN + 0x400 + 0x20c, f3.j2 ? 0x380000 + 0x6020 : stream_va);		/* tail (c2: the state buffer) */
 	f3_put64(F3_CHAN + 0x400 + 0x214, stream_va + (f3.j2 ? f3_rd(hdr + F3_J2 + 4) : f3_rd(hdr + F3_PAYLOAD + 4)) - 4);	/* c3b (request 52/53): the stream's terminate word */
 	f3_put64(F3_CHAN + 0x400 + 0x21c, hdesc);		/* pds_store */
@@ -2777,7 +2787,7 @@ static int f3_g2r(void)
 	f3.m2[4] = fval;
 	f3.m2[5] = f3_rd(F3_TGT);
 	f3.m2[6] = f3_rd(F3_TGT + 4 * (nw - 1));
-	f3.m2[7] = v;
+	f3.m2[7] = f3_rd(F3_TGT + 4);	/* h87: target word 1 (the g2mc marker), was 0x3898 */
 	f3.m2sel = 59;
 	return 0;
 }
@@ -2914,6 +2924,27 @@ static int f3_g2ev(void)
 	}
 	f3.m2[6] = dbg;
 	f3.m2sel = 64;
+	return 0;
+}
+
+/* g2ev2 (read only, request 54): every 0x000083ec word in the heap, unchecked: m2 = hit count, then up to 3 x {offset, next word}, 0. Label mKx (m2sel 66). */
+static int f3_g2ev2(void)
+{
+	u32 off, n = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	for (off = 0; off + 8 <= f3.heap_used; off += 4)
+		if (f3_rd(off) == 0x000083ecu) {
+			if (n < 3) {
+				f3.m2[1 + 2 * n] = off;
+				f3.m2[2 + 2 * n] = f3_rd(off + 4);
+			}
+			n++;
+		}
+	f3.m2[0] = n;
+	f3.m2sel = 66;
 	return 0;
 }
 
@@ -3684,6 +3715,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2x();
 	else if (sysfs_streq(buf, "g2ev"))
 		ret = f3_g2ev();
+	else if (sysfs_streq(buf, "g2ev2"))
+		ret = f3_g2ev2();
 	else if (sysfs_streq(buf, "g2kick"))
 		ret = f3_g2kick();
 	else if (sysfs_streq(buf, "g2s"))

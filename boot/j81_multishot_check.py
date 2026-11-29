@@ -30,7 +30,7 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
         bad = [i for i in range(rw) if blk[i] != want[i]]
         print(f"  compute read-back {k}: {'PASS' if not bad else 'FAIL'}: {rw - len(bad)} of {rw} words right, {sum(1 for w in blk if w != 0xdead0001)} differ from the sentinel")
     if kind == "g":
-        for key, title in (("mKo", "g2fr"), ("mKp", "g2p last"), ("mKq", "g2r")):
+        for key, title in (("mKo", "g2fr"), ("mKp", "g2p last"), ("mKq", "g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1)"), ("mKx", "g2ev2 (hits, then offset/next word pairs)")):
             v = []
             for l in lines:
                 if l.startswith("stage=after-write"):

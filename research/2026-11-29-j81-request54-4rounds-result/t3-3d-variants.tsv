@@ -1,0 +1,9 @@
+rank	variant	type	change	read	meaning
+1	g2psg	payload (built)	TA TE_PSG 0x00022000 (A8)	3D stamp, target	stamp 1 + clear colour: PSG was the cause
+2	g2mc	payload (built)	clear program stores 0x600DC1EA to target word 1 first	target word 1	marker: background pixel tasks run
+3	g2me	payload (built)	end-of-tile program stores 0x600DE071 through s0/s1 (target word 0) first	target word 0	marker: the end-of-tile task runs; PBE side is the problem
+4	g2mb	payload (built)	both markers	words 0 and 1	as 2 and 3
+5	Mesa 3D extras	module (blob-gated)	restore {0x01800000, 0x00800000, 0, 0} at W+0x600; eot_resume = eot at W+0x694..	3D stamp	-
+6	G5 one triangle	payload (to build, request 45 t2)	a non-empty scene	3D stamp	only if the markers show no pixel task ever launches
+7	m1	module	Orchard A8 24-word wait	-	only after word 26 passes
+done	g2a g2b g2d g2e g3a; second doorbell; PBE empty rectangles; EOT program and DMA	-	-	-	no effect or already Apple/Orchard values

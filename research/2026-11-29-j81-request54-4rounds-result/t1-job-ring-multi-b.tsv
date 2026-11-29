@@ -1,0 +1,12 @@
+shot	record	ts	object(s)	code	reading
+1	0	57abe31d	c0130000	7	compute start
+1	1	57abe59c (+639)	c0130000	8	compute finish
+1	2	57abef25	c0130944 = 1	0xe	compute stamp written
+1	3	58b622d9	c0148000, 0x40	0xf	PM load
+1	4	58b62fee	c0140000	0	TA start
+1	5	58b6326e (+640)	c0140000	1	TA finish
+1	6	58b63d8b	c0141844 = 1	0xa	TA stamp written
+1	7	58cec25d	c0141844, c0144000, 1	0xb	3D CMD_WAIT on the TA stamp satisfied
+1	8	58cecf30 (+3283)	(object field 0)	4	3D start; no finish follows
+2	0-8	6426c4f8 ... 65527110	same objects	same codes	compute 0x290 = 656 ticks; TA 0x25e = 606 ticks; 3D start 0xce3 after its wait record
+-	format	-	11 words: {5, ts lo, ts hi, 1|object, 0, object, object, code, 0, 0, 0}	-	field names inferred
