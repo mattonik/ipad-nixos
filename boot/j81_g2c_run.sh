@@ -3,7 +3,7 @@
 set -u
 cd /Users/martinp/Work/Sandbox/ipadlinux/ipad-nixos
 BLOB=$1; CN=$2; SUF=$3
-MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h81}
+MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h82}
 P=artifacts/live/private/lib36/payloads/$CN.payload.expect
 RW=$(awk '$1=="read_words"{print $2}' $P); Q=$(( (RW + 7) / 8 ))
 LOG=artifacts/live/private/j81-gpu-run-20261128-g2c-$BLOB-$SUF
@@ -17,7 +17,7 @@ for i in $(seq 1 12); do steps="$steps g1p"; done
 steps="$steps g2fr"
 for i in $(seq 1 12); do steps="$steps g2p"; done
 steps="$steps g2r g2x g2x"
-for i in $(seq 1 14); do steps="$steps g2t"; done
+for i in $(seq 1 27); do steps="$steps g2t"; done
 steps="$steps g0r f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
 W=(); for s in $steps; do W+=(--write $s); done
 /opt/homebrew/bin/python3 boot/j81_gpu_run.py $LOG --module $MOD/j81-gpu.ko \
@@ -58,8 +58,8 @@ for l in log:
     if l.startswith("stage=after-write-g2t"):
         m = re.search(r" mKr=([0-9a-f,]+)", l)
         if m: tr += [int(x, 16) for x in m.group(1).split(",")]
-tr = tr[:108]
-print("g2t: the last 12 firmware trace records (9 words each: code first):")
+tr = tr[:216]
+print("g2t: the last 24 firmware trace records, snapshot 5 ms after the 3D kick (9 words each: code first):")
 for r in range(0, len(tr), 9): print("  ", " ".join("%08x" % x for x in tr[r:r+9]))
 lab("mKf", "faults (0x130, 0x1430, 0x1438, 0x143c ...):", True)
 PY

@@ -1,0 +1,11 @@
+kernel	dynamic instructions per lane (emulator)	loads/stores	hardware
+looplong	106	0 / 1	PASS
+forms32	112	0 / 7	PASS
+matk2	68	4 loads	PASS
+matu4	87	8 loads	FAIL
+matk3	89	6 loads	FAIL
+line380	397	0	FAIL
+spin256prog	died at round 6-7: about 20 set-up + 7 x 8 = 76 instructions, 7 stores	7 stores by then	FAIL (rounds 6/7; one group at round 1)
+reading	not a fixed instruction count (matu4 dies at 87 with loads, looplong lives to 106 without): a fixed time; loads and stores take far longer than adds. One group at round 1 = a group that started later: (b) a fixed time from the job's start, not per task	-	inferred
+size of the window	about 100 adds, or 4 loads: at the GPU's 365-550 MHz (DVFS states) a few microseconds: the firmware's own latency from the CDM's end of dispatch through the microsequence (event flag 0x101, poll 0x4a0 bit 0, the finish's preamble)	-	inferred
+cheapest discriminating test	spin256g32prog (32 groups, per-round progress): equal rounds everywhere = a per-task budget (a); rounds falling with the group index = a fixed time from the start (b); some groups 0, others full = preemption (c)	-	-

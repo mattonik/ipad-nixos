@@ -798,6 +798,8 @@ static struct {
 	u32 m2[8], m2sel, m2match, j2q, seq;
 	bool gfx;
 	u32 tq;
+	u32 early_ok;
+	u32 early[216];
 	u32 n1[8], n2[8], b08_ms, b08_zero, s1_ms, s1_ready;
 	bool s1_issued, dc_nokick;
 	u32 cur, chg4[8], chgsel;
@@ -2212,6 +2214,8 @@ static int f3_job(u32 k)
 	writel(3, work + 0x0);
 	writel(slot, work + 0x8);
 	writel(fw + 0x980, work + 0xc);
+	writel(0x40200003, work + 0x10);	/* c1 (request 51): Mesa's compute config[0], loaded into RGX 0x4c0 */
+	writel(0, work + 0x14);
 	if (f3.j2) {
 		writel(f3_rd(hdr + F3_J2 + 0x3c), work + 0x18);
 		w244 = f3_rd(hdr + F3_J2 + 0x38);
@@ -2669,6 +2673,19 @@ static int f3_g2fr(void)
 	writel((prod + 1) & 0xff, f3.cpu + ctl + 0x10);
 	wmb();
 	f3_dc_kick(0x11);
+	/* g2t5 (request 51): snapshot the last 24 firmware trace records about 5 ms after the kick */
+	msleep(5);
+	{
+		u32 tctl = f3_rd(F3_ROOT + 0x38) & 0xffffff, tbuf = f3_rd(F3_ROOT + 0x3c) & 0xffffff, tp, k;
+
+		f3.early_ok = 0;
+		if (tctl + 0x14 <= f3.heap_used && tbuf + 256 * 36 <= f3.heap_used) {
+			tp = f3_rd(tctl + 0x10) & 0xff;
+			for (k = 0; k < 216; k++)
+				f3.early[k] = f3_rd(tbuf + ((tp - 24 + k / 9) & 0xff) * 36 + 4 * (k % 9));
+			f3.early_ok = 1;
+		}
+	}
 	memset(f3.m2, 0, sizeof(f3.m2));
 	f3.m2[0] = cons;
 	f3.m2[1] = prod;
@@ -2767,15 +2784,19 @@ static int f3_g2t(void)
 	if (ctl + 0x14 > f3.heap_used || buf + 256 * 36 > f3.heap_used)
 		return fail(-EINVAL, "g2t-range");
 	p = f3_rd(ctl + 0x10) & 0xff;
-	if (f3.tq >= 14)
+	if (f3.tq >= 27)
 		f3.tq = 0;
 	for (i = 0; i < 8; i++) {
 		w = f3.tq * 8 + i;
-		if (w >= 108) {
+		if (w >= 216) {
 			f3.m2[i] = 0;
 			continue;
 		}
-		r = (p - 12 + w / 9) & 0xff;
+		if (f3.early_ok) {	/* the snapshot taken 5 ms after the 3D kick */
+			f3.m2[i] = f3.early[w];
+			continue;
+		}
+		r = (p - 24 + w / 9) & 0xff;
 		e = buf + r * 36 + 4 * (w % 9);
 		f3.m2[i] = f3_rd(e);
 	}

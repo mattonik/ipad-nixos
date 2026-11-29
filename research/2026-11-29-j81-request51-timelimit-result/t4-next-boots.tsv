@@ -1,0 +1,6 @@
+boot	module	compute	3D	tells
+1	h82: c1 (W+0x10 = 0x40200003), g2t5 (early trace)	spin256prog	g2-clear32 + early trace	compute: config[0] is the limit (PASS) or not; 3D: the stage the job reaches
+2	h82 + c2 (context state buffer 0x8000, W+0x60/0x20c = buffer + 0x6020, W+0x1ec.. = buffer + 4 i)	spin256prog	g2 with Mesa's restore/eot_resume (rank 2)	compute: the state buffer; 3D: the extras
+3	h82 + c3 (terminate addresses, store1/resume1 = 0)	spin256g32prog	g2b or g2e by boot 1's trace	compute: a/b/c pattern if still failing
+4	-	spin256f5 / spin256f6 (fence variants)	m2 if the trace shows end of render	-
+5	-	matmul16 and mandel32 with the compute fix	m1	the demos
