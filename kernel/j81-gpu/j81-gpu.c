@@ -940,6 +940,10 @@ static int f3_load(void)
 					f3_put64(F3_PT0B + 8 * ((uva - 0x200000) >> 12), (f3.dma + F3_USCPG) | wfl);
 				}
 				f3_put64(F3_PT0B + 8 * ((ova - 0x200000) >> 12), (f3.dma + F3_OUTPG) | wfl);
+				/* c2 (request 52/53): a 0x8000-byte CDM context state buffer at GPU VA 0x380000 (backed at region 0x180000, zeroed) */
+				memset(f3.cpu + 0x180000, 0, 0x8000);
+				for (i = 0; i < 8; i++)
+					f3_put64(F3_PT0B + 8 * ((0x380000 - 0x200000) / 0x1000 + i), (f3.dma + 0x180000 + 0x1000ULL * i) | wfl);
 				f3.j2 = true;
 			}
 		}
@@ -2226,12 +2230,20 @@ static int f3_job(u32 k)
 	w244 = f3_rd(hdr + F3_PAYLOAD + 0xc);
 	hdesc = f3.pds_va | (f3.pds_va << 32);		/* PDS program field = code | data << 32: the HALT at 0x201000 for both */
 	}
-	f3_put64(F3_CHAN + 0x400 + 0x60, stream_va);		/* tail */
+	if (f3.j2) {	/* c2: the context state buffer (Mesa: W+0x60 and W+0x20c = state + 0x6020, W+0x1ec + 8 i = state + 4 i) */
+		for (i = 0; i < 6; i++) {
+			writel(0x380000 + 4 * i, work + 0x1ec + 8 * i);
+			writel(0, work + 0x1ec + 8 * i + 4);
+		}
+		f3_put64(F3_CHAN + 0x400 + 0x60, 0x380000 + 0x6020);
+	} else {
+		f3_put64(F3_CHAN + 0x400 + 0x60, stream_va);		/* tail */
+	}
 	f3_put64(F3_CHAN + 0x400 + 0x68, hdesc);		/* PDS terminate program */
 	f3_put64(F3_CHAN + 0x400 + 0x70, stream_va);		/* CDM control stream base */
 	writel(fw + 0x800, work + 0x1e0);
 	writel(39 * 4, work + 0x1e4);
-	f3_put64(F3_CHAN + 0x400 + 0x20c, stream_va);		/* tail */
+	f3_put64(F3_CHAN + 0x400 + 0x20c, f3.j2 ? 0x380000 + 0x6020 : stream_va);		/* tail (c2: the state buffer) */
 	f3_put64(F3_CHAN + 0x400 + 0x214, stream_va + (f3.j2 ? f3_rd(hdr + F3_J2 + 4) : f3_rd(hdr + F3_PAYLOAD + 4)) - 4);	/* c3b (request 52/53): the stream's terminate word */
 	f3_put64(F3_CHAN + 0x400 + 0x21c, hdesc);		/* pds_store */
 	writel(0, work + 0x224);				/* c3a (request 52): pds_store1 = 0 as Mesa (was the descriptor word) */

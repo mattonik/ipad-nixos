@@ -3,7 +3,7 @@
 set -u
 cd /Users/martinp/Work/Sandbox/ipadlinux/ipad-nixos
 BLOB=$1; CN=$2; SUF=$3
-MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h84}
+MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h85}
 P=artifacts/live/private/lib36/payloads/$CN.payload.expect
 RW=$(awk '$1=="read_words"{print $2}' $P); Q=$(( (RW + 7) / 8 ))
 LOG=artifacts/live/private/j81-gpu-run-20261128-g2c-$BLOB-$SUF
