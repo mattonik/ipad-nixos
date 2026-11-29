@@ -1,0 +1,7 @@
+entry (5 bytes)	flag byte	pointer	note
+0	0x90	0	tile 0; pointer 0 = virtual parameter page 0 (= the control stream when the PM maps it)
+1, 2	0x60	0	-
+3	0x70	0	-
+4-11	0x60	0	-
+12	0x70	0	-
+meaning of 0x90 / 0x60 / 0x70	unknown	-	Y1 vs Y2 compare

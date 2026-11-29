@@ -1,0 +1,10 @@
+pool offset	words	decode	source / status
+0xc000	2c170000 (full) / 2c070000 (inside)	PRIMITIVE_FORMAT: PRIM, isp_state_read 1, isp_state_size 3, cs_prim_total 2 / 0, mask FULL, prim_base_pres 1	ipf.xml (csbpack)
+0xc004	00000009	PRIMITIVE_BASE cs_prim_base 9 (address, shift 2)	ipf.xml
+0xc008	c0000000	CONTROL_STREAM TERMINATE	ipf.xml
+0x6000-0x601c	0110c001 8, 0110b001 8, 0110a001 8, 01109001 8	page entries {PPN low 20 bits, valid} + 8: virtual page 0 -> pool+0xc000	inferred (PPN range of our pool)
+0x7000-0x7004	01106001 8	page entry (pool page 6)	inferred
+0x0000-0x0004	0113f001 8	page entry: pool page 63 = top of our free list	inferred
+0x1000	08011001	unknown (primitive block or PM list)	unknown
+0x5000-0x500c	00000001 80000000 00000001 84000000	unknown (PM list / block header)	unknown
+0x8000	08011071	unknown	unknown
