@@ -1,0 +1,6 @@
+change	what	size
+c1	f3_job: writel(0x40200003, work + 0x10); writel(0, work + 0x14)	2 lines
+c2	allocate 0x8000 bytes (8 pages, GPU uncached, zeroed) in the DMA region (e.g. 0x180000), map them in the job's VM; W+0x60 and W+0x20c = state VA + 0x6020; W+0x1ec + 8 i = state VA + 4 i	about 20 lines
+c3	W+0x214 and W+0x23c = stream VA + stream length - 4; W+0x224 = W+0x234 = 0	3 lines
+g2t5	after g2fr's kick: msleep(5), copy the trace producer and the last 32 records into m2 over four steps	about 30 lines
+g2 extras	W+0x600 = 0x01800000, W+0x604 = 0x00800000, W+0x694..0x69c = W+0x680..0x688	5 lines

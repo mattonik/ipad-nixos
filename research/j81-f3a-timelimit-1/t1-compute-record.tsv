@@ -1,0 +1,11 @@
+record field	firmware use	Mesa/Orchard A9 (long kernels work)	ours (h81)	test
+W+0x10 config[0]	32-bit block word 0 of the compute start -> RGX 0x4c0	0x40200003 (Mesa pvr_arch_g5p.c 1542)	0	c1: write 0x40200003 (module, 1 line)
+W+0x14 config[1]	-> RGX 0x4c8	0	0	-
+W+0x60 tail	64-bit block word 0 -> RGX 0x498 (CDM context state base, by Rogue's order and Orchard's A10 notes)	context state buffer + 0x6020 (a 0x8000-byte GPU-uncached buffer, zeroed)	the CDM stream's own address	c2: a real context state buffer
+W+0x1ec + 8i (i = 0..3) state[i]	-	state buffer + 4 i	0	c2
+W+0x20c tail	-	state buffer + 0x6020	the stream address	c2
+W+0x214, W+0x23c terminate	-	address of the stream's terminate word (stream + length - 4)	the stream's start address	c3
+W+0x21c / W+0x22c pds_store / pds_resume	-> RGX 0x4a8/0x4b0 at every start (request 48)	the HALT program (Mesa: "serial execution: no captured save/restore window")	the HALT program	same: the HALTs are not the cause
+W+0x224 / W+0x234 store1 / resume1	-	0	0x00900004	c3
+W+0x244	-	0x00a00004 (A9)	0x00900004 (run 99, A8 family)	keep ours
+W+0x68 pds_terminate	-> RGX 0x4b8	HALT	the payload's PDS (HALT)	same

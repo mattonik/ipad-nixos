@@ -1,0 +1,7 @@
+rank	change	why	where
+1	the early trace dump: after the MTS 0x11 write, msleep(5), then the trace ring's producer and its last 32 records (4 steps of 8, as f3j2q)	the 3 s dump holds only governor ticks; J81's codes 0/1/2/3/7 (trace posts at seg0 0x10008558, 0x1000b620, 0x1000cef4, 0x1001b9ec/be0c/c03c, 0x1001bfb0) are not named yet: what appears right after the kick names the stage the 3D job reached	module step g2t5 (about 30 lines)
+2	Mesa's 3D extras: restore {0x01800000, 0x00800000, 0, 0} at W+0x600/0x604/0x610/0x614, eot_resume = eot at W+0x694..0x69c	Mesa always sends them (pvr_arch_g5p.c 1517-1524: "the partial render's end of tile: the same"); ours are 0	module (5 lines)
+3	g2e (the clear DMA program off)	-	payload
+4	g2b (A8 ISP_CTL)	-	payload
+5	m2 (0x8238 selector), m1 (A8 wait)	only once the early trace shows the end-of-render event	module
+-	the compute time limit as the 3D's cause	a clear's fragment tasks are a few instructions; the 3D job never writes its stamp, the compute job does: different	unlikely
