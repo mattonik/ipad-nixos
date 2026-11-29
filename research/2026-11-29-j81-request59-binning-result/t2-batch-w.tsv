@@ -1,0 +1,7 @@
+shot	payload	change	meaning
+W1	g5amt + g1pd + g1rd	dump	what the TA wrote
+W2	g5i	inside, z 0.5	binned = clip or z was the cause
+W3	g5f	full, z 0.5	binned = z was the cause
+W4	g5iz	inside, z 0	binned = clipping was the cause
+W5	g5ipsg	+ A8 TE_PSG	PSG with real vertices
+W6	g5iall8	+ all A8 values	-

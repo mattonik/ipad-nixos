@@ -26,6 +26,7 @@ g_steps() {
   s="$s f3j2r"; for i in $(seq 1 $q); do s="$s f3j2q"; done
   s="$s g1pm g1ta"; for i in $(seq 1 12); do s="$s g1p"; done
   if [ $x -ge 4 ]; then s="$s g1mk g1pb"; fi
+  if [ $x -ge 5 ]; then for i in $(seq 1 12); do s="$s g1pd"; done; for i in $(seq 1 4); do s="$s g1rd"; done; fi   # request 59: pool non-zero words (offset,value) + region/TPC words 0..15
   s="$s g2fr g2pc"
   if [ $x -ge 1 ]; then for i in $(seq 1 24); do s="$s g2ctx"; done; fi
   for i in $(seq 1 12); do s="$s g2p"; done
@@ -49,6 +50,7 @@ for shot in "$@"; do
     h) body=$(g_steps $Q 1);;   # g + g2ctx (3D runner context, 5 ms and at the stall) + g2rgn (region/TPC diff), request 55
     x) body=$(g_steps $Q 2);;
     v) body=$(g_steps $Q 3);;
+    y) body=$(g_steps $Q 5);;   # w + g1pd x12 + g1rd x4 (request 59)
     w) body=$(g_steps $Q 4);;   # v + g1mk (vertex marker words) + g1pb (PM/pool/TPC/region binning evidence) after g1p, request 58   # h + g2tgt x 128 (the whole 32x32 target, for boot/gpu_show.py)   # h + g2x4 (PM context registers) as the very last step: register-read risk
     d) body="$(c_steps $Q) f3draw";;   # compute shot + f3draw: host writes the 32x32 result, scaled 8x, to the loader framebuffer at (64,64)
     *) echo "bad kind $KIND"; exit 2;;

@@ -2430,6 +2430,8 @@ static void f3_g1_put(u32 off, u32 v)
 }
 
 static u32 rgn0_snap[320], tpc0_snap[512];	/* g1rs (request 58): the region headers and TPC before the TA job */
+static u32 g1pd_at, g1rd_at;
+
 static int f3_g1ta(void)
 {
 	const u32 ch = F3_TACH, fw = F3_META(ch), slot = 1, pm_id = 1, seq = 1;
@@ -3042,6 +3044,40 @@ static int f3_g1pb(void)
 	f3.m2[6] = dt;
 	f3.m2[7] = nr;
 	f3.m2sel = 72;
+	return 0;
+}
+
+/* g1pd (read only, request 59): m2 = {offset, value} x 4 of the PM pool's next non-zero words (first 64 KiB), continuing from the last call. m2sel 73, label mPD */
+static int f3_g1pd(void)
+{
+	u32 k = 0, v;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	for (; g1pd_at < 0x10000 && k < 4; g1pd_at += 4)
+		if ((v = f3_rd(F3_PMPOOL + g1pd_at)) != 0) {
+			f3.m2[2 * k] = g1pd_at;
+			f3.m2[2 * k + 1] = v;
+			k++;
+		}
+	f3.m2sel = 73;
+	return 0;
+}
+
+/* g1rd (read only, request 59): m2 = F3_RGN words n..n+3 then F3_TPC words n..n+3, n = 0, 4, 8, ... per call. m2sel 74, label mRD */
+static int f3_g1rd(void)
+{
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 4; i++) {
+		f3.m2[i] = f3_rd(F3_RGN + 4 * (g1rd_at + i));
+		f3.m2[4 + i] = f3_rd(F3_TPC + 4 * (g1rd_at + i));
+	}
+	g1rd_at = (g1rd_at + 4) & 63;
+	f3.m2sel = 74;
 	return 0;
 }
 
@@ -3724,6 +3760,8 @@ static int step_rearm(void)
 	g2x_call = 0;
 	g2ctx_call = 0;
 	g2tgt_call = 0;
+	g1pd_at = 0;
+	g1rd_at = 0;
 	memset(rgn0_snap, 0, sizeof(rgn0_snap));
 	memset(tpc0_snap, 0, sizeof(tpc0_snap));
 	memset(rgn_snap, 0, sizeof(rgn_snap));
@@ -3915,6 +3953,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g1mk();
 	else if (sysfs_streq(buf, "g1pb"))
 		ret = f3_g1pb();
+	else if (sysfs_streq(buf, "g1pd"))
+		ret = f3_g1pd();
+	else if (sysfs_streq(buf, "g1rd"))
+		ret = f3_g1rd();
 	else if (sysfs_streq(buf, "g2tgt"))
 		ret = f3_g2tgt();
 	else if (sysfs_streq(buf, "g2kick"))
@@ -4111,6 +4153,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel == 73 || f3.m2sel == 74)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : "RD", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)
