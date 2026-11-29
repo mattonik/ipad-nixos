@@ -1,0 +1,7 @@
+#	shot	steps (module h93 + g1pf; kind h; STATE+0 = 1; compute job plain spin256prog)	change	expected	meaning
+Z1	g5i	TA, g1pf x8, 3D, g2p, g1ax x3 after the 3D	read only: the whole first primitive block, and the S record after the 3D stall	0x1f028.. = ISPB, then vertex words; S record as after the TA	the vertex/ISP words for an exact decode; any S record change after the 3D = the 3D-side PM ran its end-of-render update
+Z2	g5isd	as Y2, then 3D + g2p	scissor and depth-bias table bases -> zeroed, mapped tables (W+0x60/0x68 -> RGX 0xfb0/0xfb8)	tile 0 green or red, stamp 1	any written target word = the 3D was fetching ISP tables at VA 0
+Z3	g2sd	empty TA, 3D + g2p	the same bases, empty clear	target red	red = the bases gated even the background; sentinel = they do not
+Z4	g2-clear32	empty TA, 3D, g2p, g1ax x3	read only: S record after an empty 3D (baseline for Z1)	as Y1	-
+Z5	g2-clear32	as Y6	control	as Y6	re-establishes the baseline
+Z6	g5isd	TA, 3D, then g2x4 as the LAST step of the boot	3D-side PM registers with the tables mapped	0x230/0x398 as Y5	-

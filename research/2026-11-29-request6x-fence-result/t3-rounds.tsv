@@ -1,0 +1,9 @@
+kernel	rounds needed	padding N = 0 (STATE+0 = 1)	padding N = 300	padding N = 400 (max)	W1 useqwait (predicted)	source
+spin256prog	255	14-15 FAIL	256 PASS (520/520)	PASS	PASS 520/520	capture (multi-c, multi-h); W1 inferred
+spin256prog, STATE+0 = 0	255	7-8 FAIL	-	-	PASS	capture; inferred
+spin4096	4095	FAIL	FAIL (predicted)	FAIL (predicted: ~700-900 rounds at 2.3 per op, unknown above N = 300)	PASS	inferred
+matmul16 / matmul16u / matu4 / matk3 / matk8 (loads in loops)	-	FAIL	PASS 264/264	PASS	PASS	capture (multi-i); W1 inferred
+mandel32	-	FAIL	PASS 1024/1024	PASS	PASS	capture (multi-i); W1 inferred
+saxpy256 / spin32 (short)	-	PASS	PASS	PASS	PASS	capture; inferred
+model	-	window ~639 ticks; ~44 ticks per spin256 round (14.5 rounds)	each pad op ~50-65 ticks (from the sweep: 20 -> 36, 50 -> 86.5, 100 -> 117, 150 -> 229.5, 200 partial, 300 -> 256)	-	start -> finish = kernel run time + ~640 ticks	inferred from capture
+tick unit	-	unknown: the timestamp op reads RGX TIMER 0x160/0x164; if it runs at 24 MHz (Orchard n102 timer period 24000), 639 ticks ~ 27 us	-	-	-	unknown

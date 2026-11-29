@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-2.0+ OR MIT
+/*
+ * DRAFT (request 64): the J81/J82 (A8X, T7001) GPU node for Orchard's powervr Apple driver.
+ * Addresses: the J81 module h93 and its runs; Apple's device tree names the node "gpu,t7001" with IRQs 134-138 and PMGR
+ * gate 124 (Orchard's A8X note, from the kernelcache). Values marked UNKNOWN are not established; do not guess them.
+ * No Apple data table is in here: bridge-settings is filled in from the ADT by the bootloader (or a private overlay).
+ */
+
+/ {
+	soc {
+		gpu: gpu@201000000 {
+			/* UNKNOWN: the exact strings Orchard's binding uses for the A8 (pvr_drv.c is not in this context) */
+			compatible = "apple,t7001-gpu", "apple,t7000-gpu";
+			reg = <0x2 0x01000000 0x0 0x100000>,	/* "rgx": Rogue registers (R0) */
+			      <0x2 0x01e00000 0x0 0x100000>,	/* "fender": Apple's power block (R1); >= 0x21000 is used */
+			      <0x2 0x0e000000 0x0 0x40000>,	/* "pmgr": PS_GFX 0x20320, PLL page 5, MISC_ACG, SOC_TVM; mapped, not requested */
+			      <0x2 0x01f00000 0x0 0x100000>;	/* "bridges": the two GPU bridges at +0 and +0x80000 */
+			reg-names = "rgx", "fender", "pmgr", "bridges";
+
+			interrupt-parent = <&aic>;
+			/* five lines as on the A8; the fifth is the firmware's (AIC software-set) interrupt.
+			 * Trigger types: UNKNOWN for the J81 (copy the A8's once Orchard's dtsi is at hand). */
+			interrupts = <AIC_IRQ 134 IRQ_TYPE_LEVEL_HIGH>,
+				     <AIC_IRQ 135 IRQ_TYPE_LEVEL_HIGH>,
+				     <AIC_IRQ 136 IRQ_TYPE_LEVEL_HIGH>,
+				     <AIC_IRQ 137 IRQ_TYPE_LEVEL_HIGH>,
+				     <AIC_IRQ 138 IRQ_TYPE_LEVEL_HIGH>;
+
+			/*
+			 * Power: the A8 path writes PS_GFX itself (t7000_ps_set), so the GFX power-state node must not ALSO be
+			 * driven by genpd for this device. ps_dwi must stay on (apple,always-on) or the GPU rail request never
+			 * reaches the PMIC (J81 hardware result). Alternative if the genpd path is kept: power-domains = <&ps_gfx>;
+			 * with MISC_ACG / SOC_TVM set before the domain comes up (our module's order).
+			 */
+			/* power-domains = <&ps_gfx>; */
+
+			/* No iommus: the GPU translates through its own Rogue MMU (BIF_CAT_BASE0); there is no DART in front of
+			 * it. The DMA mask the module used and proved is 36 bits. */
+
+			firmware-name = "apple/gfx-t7001.bin";	/* extracted on the user's machine; the driver keys the layout on its hash */
+
+			/* {offset, value} pairs for the two bridges (66 stores), from the ADT, written after every GPU power-on.
+			 * Left out of the kernel and this file: the bootloader copies them from the ADT. */
+			/* apple,bridge-settings = <...>; */
+
+			operating-points-v2 = <&gpu_opp>;
+			status = "disabled";
+		};
+
+		gpu_opp: opp-table-gpu {
+			compatible = "operating-points-v2";
+			/* 4 + 4 states on the J81 (365/450/500/550 MHz and a half-clock set 182/225/250/275); the driver pins
+			 * state 1. Voltages are fused per device: UNKNOWN here, filled by the bootloader from the ADT. */
+			opp-365000000 { opp-hz = /bits/ 64 <365000000>; opp-level = <1>; };
+			opp-450000000 { opp-hz = /bits/ 64 <450000000>; opp-level = <2>; };
+			opp-500000000 { opp-hz = /bits/ 64 <500000000>; opp-level = <3>; };
+			opp-550000000 { opp-hz = /bits/ 64 <550000000>; opp-level = <4>; };
+		};
+	};
+};
+
+/* j81.dts / j82.dts */
+&ps_dwi {
+	apple,always-on;	/* our patch 0125 */
+};
+
+&gpu {
+	status = "okay";
+};

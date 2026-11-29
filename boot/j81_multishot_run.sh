@@ -26,11 +26,13 @@ g_steps() {
   s="$s f3j2r"; for i in $(seq 1 $q); do s="$s f3j2q"; done
   s="$s g1pm g1ta"; for i in $(seq 1 12); do s="$s g1p"; done
   if [ $x -ge 4 ]; then s="$s g1mk g1pb"; fi
+  if [ $x -ge 7 ]; then for i in $(seq 1 8); do s="$s g1pf"; done; fi   # request 61: the first primitive block
   if [ $x -ge 6 ]; then for i in $(seq 1 3); do s="$s g1ax"; done; for i in $(seq 1 8); do s="$s g1rg"; done; fi   # request 60: PM aux page counts + scene record, region flag bytes
   if [ $x -ge 5 ]; then for i in $(seq 1 16); do s="$s g1pd"; done; for i in $(seq 1 4); do s="$s g1rd"; done; fi   # request 59: pool non-zero words (offset,value) + region/TPC words 0..15
   s="$s g2fr g2pc"
   if [ $x -ge 1 ]; then for i in $(seq 1 24); do s="$s g2ctx"; done; fi
   for i in $(seq 1 12); do s="$s g2p"; done
+  if [ $x -ge 7 ]; then for i in $(seq 1 3); do s="$s g1ax"; done; fi   # S record after the 3D stall
   if [ $x -ge 1 ]; then for i in $(seq 1 24); do s="$s g2ctx"; done; s="$s g2rgn"; fi
   s="$s g2pc g2ev g2ev2 g2kick g2pc g2ev g2p"; for i in $(seq 1 13); do s="$s g2s"; done
   s="$s g2r"; if [ $x -ge 3 ]; then for i in $(seq 1 128); do s="$s g2tgt"; done; fi; s="$s g2x g2x"; for i in $(seq 1 27); do s="$s g2t"; done
@@ -51,6 +53,7 @@ for shot in "$@"; do
     h) body=$(g_steps $Q 1);;   # g + g2ctx (3D runner context, 5 ms and at the stall) + g2rgn (region/TPC diff), request 55
     x) body=$(g_steps $Q 2);;
     v) body=$(g_steps $Q 3);;
+    u) body=$(g_steps $Q 7);;   # z + g1pf x8 + g1ax x3 after the 3D (request 61)
     z) body=$(g_steps $Q 6);;   # y + g1ax x3 + g1rg x8 (request 60)
     y) body=$(g_steps $Q 5);;   # w + g1pd x12 + g1rd x4 (request 59)
     w) body=$(g_steps $Q 4);;   # v + g1mk (vertex marker words) + g1pb (PM/pool/TPC/region binning evidence) after g1p, request 58   # h + g2tgt x 128 (the whole 32x32 target, for boot/gpu_show.py)   # h + g2x4 (PM context registers) as the very last step: register-read risk

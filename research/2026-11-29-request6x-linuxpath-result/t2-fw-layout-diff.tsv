@@ -1,0 +1,45 @@
+object / field	Orchard A8 path (AGXG4P 133.6, iOS 12.4, g4p_b0)	ours, J81 19H394 (G4G), from j81_f3a_build.py + module	delta	status of our value	version-table field
+LDR format, 27 config writes	same	same (31-word ConfigRAM list built from them)	none	proven (boots)	-
+image size	0x24000 (no core memory)	firmware buffer 0x212b4 + core memory block; Orchard KC for A8X 12.x: image 0x29000, core memory 0xc590	differs per build	layout tool output (private table)	image_size
+core memory	none (t7000_ldr_mem rejects it)	present: loaded range seen 0x80000080..0x80005334 (run 51); INIT +0x480/+0x484/+0x48c = fwaddr, VA, size	A8X needs the A9 core-memory path	proven (firmware runs only with it)	coremem (bool) + taken from the LDR
+segment table	seg0 0x10000000 size 0x1e000 @0x1000; seg1 0x20000000 0x3000; seg3 0x60000000 0x2000	thread 0 PCs sampled up to 0x100228d0 (run 56/57): seg0 is larger than 0x1e000	differs	inferred from PC samples	derive from LDR records (preferred) or per-build table
+handover	image +0xff8 = {INIT, CONTROL} META addresses	the layout tool writes ROOT and STATE fwaddrs (where in the image: in the private layout table, not in this context)	location unknown here	proven (firmware reads ROOT/STATE)	handover_off
+thread 1 entry	PLATFORM +0x4a0 pc, +0x4a4 sp	CONFIG (=PLATFORM) +0x2f0 u64 = sp << 32 | pc (0x8000b3c8_20000000)	offset 0x4a0 -> 0x2f0	proven (run 54: firmware runs only with it)	platform_thread
+INIT ring table	+0x00..+0x3c: 8 x {ctl, ring}: work 0/1/2, DC, event, log, stats, trace	ROOT +0x00..+0x3c: TA, 3D, CL, DEVCTL, EVENT, LOG, FWTRACE, R36	same order and offsets	proven	-
+INIT object list (0x47, 0x48, 0x49, POLICY, 0x4b)	+0x88..+0x98	ROOT +0x64..+0x74	-0x24	proven (channels found by the firmware)	init_objects
+INIT tail (0x4e, 0x4c, PLATFORM, TAG_SEEN, 0x4f)	+0x470..+0x480	ROOT +0x44c..+0x45c	-0x24	proven	init_tail
+INIT core memory words	+0x4a4 (u32 META addr), +0x4a8 (u64 VA)	ROOT +0x480 (fwaddr), +0x484 (u64 VA), +0x48c (size)	-0x24, plus a size word	proven	init_coremem
+object sizes: CHANNEL 0x47/0x48/0x49	0x990 / 0x8e0 / 0x8c0	0x990 / 0x8e0 / 0x8c0	none	proven	-
+object size: POLICY	0x1058	0x938	smaller	builder (request 4 decode)	size_policy
+object size: 0x4b, 0x4e, 0x4f	0x28, 0x84, 0x36000	0x28, 0x84, 0x36000	none	builder	-
+object 0x4c ({BRN44455, fence})	0x10, {+0, +8}	block "0x218" (4 KiB reserved), {+0, +8} the same pointers	size unresolved	builder (sizes unresolved)	size_4c
+TAG_SEEN / TAG_HOST / MMU_ROOT	0x20 / 0x20 / 0x40	0x3f8 block / 0x3f0 block / 0x400 block, 8 slots (MMU_ROOT 8 x u64)	same content, sizes as named	proven (slot loads, run 87)	-
+PLATFORM heap bases +0x00..+0x28	5, 6, 1, 1, 3, 3 (x 2^32)	same	none	proven	-
+PLATFORM YUV CSC object	+0x30	+0x30	none	builder E4	-
+PLATFORM CSC block	+0x38..+0xaf (30 words, Apple data)	not written (zero)	-	compute works without it; needed for YUV: unknown	(no table upstream)
+PLATFORM PIO window table	+0x190, 4 x {u64 phys, u32 META addr, u32 size}	+0x1c0, same entry format	+0x30	proven (run 54: firmware needs the windows)	platform_pio
+PLATFORM border table	+0x188	+0x1b8	+0x30	builder (table left zero)	platform_border
+PLATFORM fence buffer	+0x4a8	+0x2f8	moved	builder	platform_fence
+PLATFORM flags +0x250..+0x2dc	+0x250 Fender boot, +0x254 lockup detection, +0x258 PIO, +0x274/+0x278/+0x27c timeslice/timer, +0x280 timer period 24000, +0x284 0x10, +0x290 dwb, +0x294, +0x29c, +0x2b4 0x1f, +0x2dc	ours set +0x250, +0x258, +0x26c, +0x270, +0x274, +0x288 = 1, +0x2e4 = 0x10, +0x2e8 = 0x400, +0x2ec = 0x20, +0x30c = 7	names per offset: unknown for 19H394 (request 4 decode lists values, not names)	builder	platform_flags (list of {off, val})
+PLATFORM perf states	+0x30c highest, +0x310 count, +0x314 MHz x7, +0x354 mV x7	+0x29c number of states (4), +0x2a0 count (16), +0x2a4 MHz x16	moved, 16 entries	builder E2	platform_perf
+PLATFORM chip info	+0x300..+0x308	not written (our +0x300 is the image VA u64)	collision: same offset, different field	builder	platform_chipinfo (19H394: unknown)
+PLATFORM image VA	+0x4b0	+0x300	moved	builder	platform_image_va
+PLATFORM 0x700000000 word	+0x4b8	not written	unknown in 19H394	-	unknown
+PLATFORM firmware IRQ word/bit	+0x494 / +0x498, +0x49c AIC time offset	not written (we poll)	unknown	-	platform_irq (unknown)
+CONTROL temperature limit	+0x34 = 0x78	STATE +0x24 = 120	-0x10	builder	control_temp
+CONTROL +0x28 = 1	+0x28	STATE +0x30 = 1 (inferred)	?	builder (inferred)	control_flag
+CONTROL power target / clock targets	+0xc66 = 1867, +0xc6a / +0xc6e = 100 q	STATE +0x1028 = 3348 (A9 envelope), +0x102c / +0x1040 = 100 q, +0x1030 / +0x1038 = 100 N	+0x3c2 region	builder (governor pins)	control_power
+CONTROL TAG_HOST / MMU_ROOT pointers	+0xd0e / +0xd12	STATE +0x1044 / +0x1048	+0x336	proven	control_tags
+CONTROL debug word	not used	STATE +0 (1 = job records, 3 = + event records to the ROOT +0x30 ring)	-	proven (request 52)	control_debug (optional)
+POLICY fields	+0x04 0x10, +0x10 1.0f, +0x28 0x1_00000001, +0x3c 100, governor +0x634.., +0x1008 timestamp	+0x0c 4 (N), +0x10 1.0f, +0x28 0x1_00000001, +0x38 100, +0x688/+0x68c, +0x6f0/+0x6f4, +0x6fc/+0x7cc 400, +0x8f8 timestamp	several moved	builder (E3, governor pins)	policy_* (pins only; no coefficient tables)
+ring control lane	0x30	0x30 (consumer +0, producer +0x10)	none	proven	-
+event record	44 bytes	44 bytes (11 words)	none	proven	-
+DC / work ring entry	20 bytes	20 bytes, 256 entries	none	proven	-
+MMU	BIF_CAT_BASE0 + 8 contexts, 8 slots, users from 1	same	none	proven	-
+SLC boot write	SLC_CTRL_MISC 0x200001, 0x3808 = 1	64-bit 0x00035500_00300001, 0x3808 = 1	A8X value	proven (boots)	slc_ctrl_misc (u64)
+kick values	TA 0x10, 3D 0x11, CU 0x12, DC 0x10, Fender +0x14 = 7 first	same	none	proven (CU, DC, TA)	-
+compute record	0x298 (zero u64 at W+0x10), terminate 0x00900004	0x290 (A9 offsets), terminate 0x00900004	-8	proven (A9 form runs)	rec_layout
+TA record	0x568 (+8 from 0x20 and 0x3a4), TE_PSG 0x22000	0x560 A9 form, per-cluster 0xe030 x8 at W+0xa0..0xdf	-8	proven to bin (requests 59-61)	rec_layout
+3D record	0x8b0, start op 0x25 with 23 args, barrier command before the record	0x8c0 A9 form, A9 start op	-0x10, args differ	NOT proven: 3D parks	rec_layout (open)
+PM control	+0x18 stack VA, +0x20 size, +0x24 pages, +0x28 top, +0x38 page size, +0x44 list; S records stride 0xc0 from +0x80	A9: +0x14 stack VA, +0x1c bytes, +0x20 pages, +0x24 top, +0x34 0x4000, +0x40 list, scene record +0x80 (aux +0xa0/+0xa8/+0xb0, +0xb8 list)	-4	proven for the TA side (batch Y)	pm_layout
+compute path time	-	~639 timer ticks start to finish, then cut off	19H394 behaviour (cause: request 63)	measured	none yet

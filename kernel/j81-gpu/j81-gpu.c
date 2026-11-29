@@ -2430,7 +2430,7 @@ static void f3_g1_put(u32 off, u32 v)
 }
 
 static u32 rgn0_snap[320], tpc0_snap[512];	/* g1rs (request 58): the region headers and TPC before the TA job */
-static u32 g1pd_at, g1rd_at, g1ax_at, g1rg_at;
+static u32 g1pd_at, g1rd_at, g1ax_at, g1rg_at, g1pf_at;
 
 static int f3_g1ta(void)
 {
@@ -3127,6 +3127,20 @@ static int f3_g1rg(void)
 	return 0;
 }
 
+/* g1pf (read only, request 61): PM pool words 0x1f000 + 32 * n .. + 28, 8 per call, wraps after 8 calls. m2sel 77, label mPF */
+static int f3_g1pf(void)
+{
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = f3_rd(F3_PMPOOL + 0x1f000 + 32 * g1pf_at + 4 * i);
+	g1pf_at = (g1pf_at + 1) & 7;
+	f3.m2sel = 77;
+	return 0;
+}
+
 /* g2ctx (read only, request 55): the 3D runner context, 8 words per call, 24 calls (0x2e8 bytes at heap 0x177c8, the base g2pc found in every run); m2sel 67, label mKy */
 static int f3_g2ctx(void)
 {
@@ -3810,6 +3824,7 @@ static int step_rearm(void)
 	g1rd_at = 0;
 	g1ax_at = 0;
 	g1rg_at = 0;
+	g1pf_at = 0;
 	memset(rgn0_snap, 0, sizeof(rgn0_snap));
 	memset(tpc0_snap, 0, sizeof(tpc0_snap));
 	memset(rgn_snap, 0, sizeof(rgn_snap));
@@ -4003,6 +4018,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g1pb();
 	else if (sysfs_streq(buf, "g1pd"))
 		ret = f3_g1pd();
+	else if (sysfs_streq(buf, "g1pf"))
+		ret = f3_g1pf();
 	else if (sysfs_streq(buf, "g1ax"))
 		ret = f3_g1ax();
 	else if (sysfs_streq(buf, "g1rg"))
@@ -4205,8 +4222,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 76)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : "RG", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 77)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : "PF", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)

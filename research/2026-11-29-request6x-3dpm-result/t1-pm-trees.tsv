@@ -1,0 +1,17 @@
+place (pool offset or PM control word)	value(s)	reading	shots	tag
+PM control +0x90/+0x94 (S record +0x10)	0111b001 00000008	64-bit entry {PA 0x8_0111B000, valid}: root of tree V (pool page 0x1b)	all	capture, inferred
+pool 0x1b000	080111a1	compact entry PA>>8 | 1: pool page 0x1a (level 2 of tree V)	all	capture, inferred
+pool 0x1a000	01119001 00000008	64-bit entry: pool page 0x19 (level 3 of tree V)	all	capture, inferred
+pool 0x19000..0x1907c	16 x 64-bit entries: pages 0x1f 0x1e 0x1d 0x1c 0x18 0x17 ... 0x0d	tree V leaf: 16 data pages (virtual pages 0..15); 0x19-0x1b are its own table pages	all	capture, inferred
+pool 0x1f000..0x1f024 (cut off at the 64-pair scan limit)	7f000000 0 00001000 00001040 00800000 00001490 0 00001440 00800000 03c40000 ...	tree V virtual page 0 = the first primitive block: the TA's copy of our PPP fragment/uniform/ISP state (t1b)	triangle only	capture, code
+PM control +0xb0/+0xb4 (S record +0x30)	01108001 00000008	64-bit entry: pool page 0x08, root of tree C	triangle only	capture, inferred
+pool 0x8000	08011071	compact entry: pool page 0x07 (level 2 of tree C)	triangle only	capture, inferred
+pool 0x7000	01106001 00000008	64-bit entry: pool page 0x06 (level 3 of tree C)	triangle only	capture, inferred
+pool 0x6000..0x601c	pages 0x0c 0x0b 0x0a 0x09 (64-bit entries)	tree C leaf: virtual pages 0..3	triangle only	capture, inferred
+pool 0xc000	2c070000 / 2c170000, 00000009, c0000000	tree C virtual page 0 = tile 0's control stream (PRIMITIVE_FORMAT, PRIMITIVE_BASE 9, TERMINATE)	triangle only	capture, orchard-mesa
+pool 0x1000	08011001	compact entry: pool page 0x00	triangle only	capture, inferred
+pool 0x0000	0113f001 00000008	64-bit entry: pool page 0x3f	triangle only	capture, inferred
+pool 0x5000	00000001 80000000 00000001 84000000	unknown (Orchard's A10 triangle dump shows the same shape: 00000001 80000000 00000001 84000008 00000001 84000000)	triangle only	capture, orchard
+PM control +0x80 (S record +0x00)	0 -> 2	firmware-written count (not an aux page: the g1ax line's second group is PM +0x80..0x9c)	empty -> triangle	capture
+PM control +0x88 (S record +0x08)	3 -> 9	firmware-written count	empty -> triangle	capture
+aux page 0 (F3_PMAUX)	0x22 -> 0x28 non-zero words	the only aux page that changes; pages 1-19 stay zero, including the VHEAP table page at aux+0x10080	empty -> triangle	capture

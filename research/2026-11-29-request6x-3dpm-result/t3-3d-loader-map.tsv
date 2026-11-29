@@ -1,0 +1,63 @@
+record word (g5i)	RGX register (19H394 3D loader, core 0x80007ba4)	our value	meaning (Orchard s8003_fill_3d names; inferred)
+W+0x3a0	0xf18	00040004	padded macrotiles (Orchard 0x3a0 = rt->padded)
+W+0x3a4	0xf80	3f800000	ISP_BGOBJDEPTH (Orchard 0x3a4)
+W+0x3a8	0xf88	00000300	ISP_BGOBJVALS (Orchard 0x3a8)
+W+0x3ac	-	00000000	not read by the loader
+W+0x3b0	0x6d0	0000001f	Orchard 0x3b0 = 0x1f
+W+0x3b4	0x618	000010e0	end-of-tile word (Orchard 0x3b4 = eot[1])
+W+0x3b8	0x620	000010c0	end-of-tile word (0x3b8 = eot[0])
+W+0x3bc	0x628	00000202	end-of-tile info (0x3bc = eot[2]; EVENT_PIXEL_PDS_INFO form)
+W+0x3c0	0xf38	0023000f	ISP_CTL (Orchard 0x3c0 = 0x0023000f)
+W+0x3c4	0x4070	00000408	Orchard 0x3c4 = 0x408
+W+0x3c8	0xfd8	00000008	Orchard 0x3c8 = 8
+(none)	0xf08	00000000	written 0 by the loader itself
+(none)	0x298, 0x1c8	00000000	written 0 by the loader itself
+W+0x58	0xfa8	0000000000000088	sample positions (Orchard W+0x58)
+W+0x60	0xfb0	0000000000000000	ISP scissor table base (Orchard W+0x60 isp_scissor_base)
+W+0x68	0xfb8	0000000000000000	ISP depth-bias table base (Orchard W+0x68 isp_dbias_base)
+W+0x70	0xfc0 with 0x8388 = 0	0000000000000000	occlusion-query base, cluster group 0 (Orchard W+0x70 isp_oclqry_base)
+W+0x78	0xfc0 with 0x8388 = 1	0000000000000000	occlusion-query base, cluster group 1 (Orchard W+0x78, same value)
+W+0x80	0xf48	0000000000000000	ZLS image (Orchard W+0x80)
+W+0x88	0xf50	0000000000000000	ZLS image (W+0x88)
+W+0x90	0xf58	0000000000000000	ZLS image (W+0x90)
+W+0x98	0xf60	0000000000000000	ZLS image (W+0x98)
+W+0xa0	0xf68	0000000000000000	ZLS image (W+0xa0)
+W+0xa8	0xf28	0000000000000014	region >> 2 (Orchard W+0xa8)
+W+0xb0	0x6a0	0000104000001000	background PDS word 0 (W+0xb0)
+W+0xb8	0x6a8	0000000000000000	background texture (W+0xb8)
+W+0xc0	0x6b0	0000000000001060	background PDS word 4/5 (W+0xc0)
+W+0xc8	0x6b8	0080000000800000	background PDS word 6/7 (W+0xc8)
+W+0xd0	0xf30	0000000000000000	Orchard W+0xd0 (msaa: rt->state; else 0)
+W+0xd8	0xe020 with 0x8000 = 0	0000000000000000	per-cluster word (Orchard: 0 except fill_output)
+W+0xe0	0xe020 with 0x8000 = 1	0000000000000000	per-cluster word (Orchard: 0 except fill_output)
+W+0xe8	0xe020 with 0x8000 = 2	0000000000000000	per-cluster word (Orchard: 0 except fill_output)
+W+0xf0	0xe020 with 0x8000 = 3	0000000000000000	per-cluster word (Orchard: 0 except fill_output)
+W+0xf8	0xe020 with 0x8000 = 4	0000000000000000	per-cluster word (Orchard: 0 except fill_output)
+W+0x100	0xe020 with 0x8000 = 5	0000000000000000	per-cluster word (Orchard: 0 except fill_output)
+W+0x108	0xe020 with 0x8000 = 6	0000000000000000	per-cluster word (Orchard: 0 except fill_output)
+W+0x110	0xe020 with 0x8000 = 7	0000000000000000	per-cluster word (Orchard: 0 except fill_output)
+W+0x118	0xe080 with 0x8000 = 0	00000000000003c3	per-cluster pixel output word (Orchard fixed 0x3c3)
+W+0x120	0xe080 with 0x8000 = 1	00000000000003c3	per-cluster pixel output word (Orchard fixed 0x3c3)
+W+0x128	0xe080 with 0x8000 = 2	00000000000003c3	per-cluster pixel output word (Orchard fixed 0x3c3)
+W+0x130	0xe080 with 0x8000 = 3	00000000000003c3	per-cluster pixel output word (Orchard fixed 0x3c3)
+W+0x138	0xe080 with 0x8000 = 4	00000000000003c3	per-cluster pixel output word (Orchard fixed 0x3c3)
+W+0x140	0xe080 with 0x8000 = 5	00000000000003c3	per-cluster pixel output word (Orchard fixed 0x3c3)
+W+0x148	0xe080 with 0x8000 = 6	00000000000003c3	per-cluster pixel output word (Orchard fixed 0x3c3)
+W+0x150	0xe080 with 0x8000 = 7	00000000000003c3	per-cluster pixel output word (Orchard fixed 0x3c3)
+W+0x158	0x1510	0200000168800000	pixel output state pair 0, word 0 (s8003_fill_output)
+W+0x160	0x1550	5000001f5000001f	pixel output state pair 0, word 1
+W+0x168	0x1518	0000000000000040	pixel output state pair 1, word 0 (s8003_fill_output)
+W+0x170	0x1558	0000400000000000	pixel output state pair 1, word 1
+W+0x178	0x1520	0000000000000040	pixel output state pair 2, word 0 (s8003_fill_output)
+W+0x180	0x1560	0000400000000000	pixel output state pair 2, word 1
+W+0x188	0x1528	0000000000000040	pixel output state pair 3, word 0 (s8003_fill_output)
+W+0x190	0x1568	0000400000000000	pixel output state pair 3, word 1
+W+0x198	0x1530	0000000000000040	pixel output state pair 4, word 0 (s8003_fill_output)
+W+0x1a0	0x1570	0000400000000000	pixel output state pair 4, word 1
+W+0x1a8	0x1538	0000000000000040	pixel output state pair 5, word 0 (s8003_fill_output)
+W+0x1b0	0x1578	0000400000000000	pixel output state pair 5, word 1
+W+0x1b8	0x1540	0000000000000040	pixel output state pair 6, word 0 (s8003_fill_output)
+W+0x1c0	0x1580	0000400000000000	pixel output state pair 6, word 1
+W+0x1c8	0x1548	0000000000000040	pixel output state pair 7, word 0 (s8003_fill_output)
+W+0x1d0	0x1588	0000400000000000	pixel output state pair 7, word 1
+W+0x1d8	0xfd0	0000000000000000	last loaded word

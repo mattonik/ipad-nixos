@@ -1,0 +1,22 @@
+piece	module h93 functions (lines in j81-gpu.c)	class	what goes upstream (as Orchard code, not a copy)	estimated new lines upstream
+PMGR pre-power	step_precheck 22, store_check 13, step_pmgr 30	production (logic), experiment (exact-word guards)	A8X branch in t7000_boot: MISC_ACG, SOC_TVM (exist), TVM status poll, PLL4 / MCC bank bits behind a SoC flag until ablated	25
+power domain	step_activate 19, step_pa 27	production	reuse t7000_ps_set (A8 path owns PS_GFX, AUTO_PM second store already there); dwi always-on is DT	0-5
+bridges + ID	step_batch 79	production	t7000_bridges reading 66 {offset, value} pairs from DT; t7000_rev_ok for 0x00070500; chip_info for T7001	40
+GFX power cycle + bridge re-apply	step_h case 3 mode 12 (~40 of 282)	production if ablation says so	A8X flag in t7000_boot: re-apply bridges after every power-on (already: t7000_boot calls t7000_bridges after ps_set); the extra cycle only if proven	10
+boot stream	step_h cases 4-11 + h7f2 (~70 of 282), cfg_put 8, cfg_put64 9, gpc_wait_idle 13	production	t7000_release: 64-bit SLC word for T7001 (version/SoC field); optional ConfigRAM load-back	15
+other h-step modes	step_h remaining modes (~170), step_f 107, step_g 58, step_at 138, step_z 29, step_w1 30, step_w2a 41, step_hn 8, h_obs 10, fb_crumb_clear 15	experiment only	nothing	0
+memory, page tables	f3_alloc 19, f3_load 193 (~60 production: heap/window/zero-page/hwobj maps; rest = blob flags, J1/J2 payload windows, scratch buffers, walk check)	mixed	nothing new: pvr_vm + t7000_map do it; coremem range in the image mapping	10
+firmware image + init data	j81_f3a_build.py 270 (host side, private LDR)	production logic	core-memory support in the A8 loader; per-build layout table; init_build reads offsets from it	150-200
+version table	none (constants in the builder)	production	struct t7000_fw_layout + two entries (A8 12.4 = today's constants; T7001 19H394)	80
+rings	f3_ring_ctl 10, f3_drain 18, f3_rings 20, f3_poll 26	production (drain), experiment (status)	nothing: s8003_drain exists	0
+device control	f3_dc_kick 26 (production: Fender +0x14 = 7 then MTS store, ~4), f3_dc_submit 24, f3_dc_slot 12	production	nothing: s8003_device_control / t7000_doorbell exist	0
+compute	f3_j0 41, f3_job 161 (~90 production: channel, useq, W, ring entry, kick; rest payload parsing, useqpad)	production	t7000_submit_compute with the A9-form record selected by the version table	30
+long-compute padding	useqpad in f3_job (~25), F3_FLAGS	experiment only (workaround)	nothing (request 63)	0
+graphics PM/TA/3D	f3_g1pm 51, f3_g1_put 5, f3_g1ta 139, f3_g2fr 160	not ready (3D parks)	A9-form PM control selector now; TA/3D later patches	20 now
+graphics dumps	f3_g0 23, g1p 40, g1mk 13, g1pb 33, g1pd 18, g1rd 16, g1ax 27, g1rg 19, g2p 28, g2r 46, g2t 37, g2s 28, g2pc 44, g2ev 26, g2ev2 21, g2ctx 17, g2rgn 36, g2x4 16, g2tgt 16, g2kick 21, g2x 21	experiment only	nothing	0
+compute dumps / probes	f3_bif 10, f3_sum 24, f3_meta 19, f3_meta2 31, f3_meta3 27, f3_chg 27, f3_mread 23, f3_mwrite 24, f3_pc 39, f3_timer 23, f3_reg 35, f3_pch 60, f3_core 20, f3_tb 45, f3_usc 42, f3_creg 19, f3_halt 29, f3_t1 23, f3_kick 24, f3_t1start 45, f3_slc 43, f3_dc_empty 11, f3_dcQ 11, f3_dcK 10, f3_n1 9, f3_b08w 19, f3_b08p 26, f3_s1a 17, f3_s1b 31, f3_s2 30, f3_c1 21, f3_x1 16, f3_x1c 17, f3_clr 24, f3_ctl 19, f3_j0p 32, f3_j1 5, f3_jn 6, f3_draw 29, f3_j2r 32, f3_j2q 14, f3_j2z 19, f3_j1p 31, f3_n2 7, f3_bc8 21, f3_mts 17, f3_dc_poll 28	experiment only	only the fault census idea: TEXAS 0x1430/0x1438/0x143c in t7000_report_fault	15
+fault report	f3_flt 17	production idea	see above	(in the 15)
+rearm / power off	step_rearm 59	production logic	nothing: t7000_core_off / t7000_idle exist	0
+sysfs / status UI	step_store 318, status_show 92, peek_store 26, peek_show 20, meta_store 39, meta_show 22, meta_wait_ready 14, f3_img_write 7	experiment only	nothing	0
+module init	j81_gpu_init 84	replaced	platform driver probe in pvr_apple (exists) + DT node	0
+totals	h93: 4437 lines; production-candidate functions 1575 lines, of which ~600 are production logic; experiment-only ~2700	-	-	about 400-450 new or changed lines across the series (estimate)
