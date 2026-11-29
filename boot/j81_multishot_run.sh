@@ -61,6 +61,6 @@ W=(); for s in $steps; do W+=(--write $s); done
 LOG=artifacts/live/private/j81-gpu-run-20261129-multi-$SUF
 /opt/homebrew/bin/python3 boot/j81_gpu_run.py $LOG --deadline $((420 * n)) ${RESUME:+--resume $RESUME} ${STOPDASH:+--stop-dashboard} ${KEEPDASH:+--dashboard-top} --module $MOD/j81-gpu.ko \
   --supervisor artifacts/live/gcroot-gpu-watchdog-supervisor-j81/bin/gpu-watchdog-supervisor \
-  "${blobs[@]}" "${W[@]}" > /dev/null 2>&1
+  "${blobs[@]}" "${W[@]}" > /tmp/runner.err 2>&1
 echo "run rc=$? log=$LOG"; grep -c INCOMPLETE $LOG/result.txt
 /opt/homebrew/bin/python3 boot/j81_multishot_check.py $LOG "$@"
