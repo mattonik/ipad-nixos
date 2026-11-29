@@ -1,0 +1,14 @@
+# 19H394 kernelcache (iPad5,3), unslid addresses. Function entries unless noted "inside".
+0xfffffff0066980d4  # 3D record pixel/ISP builder (HAL vtable 0xfffffff006f2f070 slot 0x1a0; assert func "agxkHalGetNumberOfPartitionsG4")
+0xfffffff006698b60  # its helper f(cmd): feeds ISP_CTL bits 12+ and W+0x3c8
+0xfffffff006698524  # slot 0x1a8: a second record layout from the same command fields (unknown which job type)
+0xfffffff006697e40  # slot 0x198
+0xfffffff00669ca78  # inside: a virtual call through slot 0x1a0
+0xfffffff00669d8a0  # inside: a virtual call through slot 0x1a0
+0xfffffff0066a2970  # inside: render-target object setup (stores 0x3ac..0x3d0, region constant 0x50)
+0xfffffff00668c850  # inside: creates "Firmware VDM/PDM Command Pool"
+0xfffffff0066a0ea8  # inside: command type dispatcher ("Unhandled command type")
+0xfffffff0066a0f78  # inside: "Unknown command type"
+0xfffffff0066a63e4  # inside: "Unknown command type" (second site)
+0xfffffff00667ff98  # inside: render target tail pointers
+0xfffffff0066966e4  # inside: render target tail pointers (second site)

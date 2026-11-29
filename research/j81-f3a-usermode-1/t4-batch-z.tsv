@@ -1,0 +1,7 @@
+#	shot	payload	change against g2-clear32 (W+0x3c0 / +0x3c4 / +0x3c8 / +0x118..0x150)	expected / meaning
+Z1	g2k	payloads/g2k.gfx	0x0003700f / 0x1fc / 4 / 0 x8: the full kext-derived set for width 2, 1 sample	target red (clear) or the 3D stamp = the A8X pixel words were the blocker. Differs from batch Q's g2c only in 0xfd8 (4, not 0)
+Z2	g5ik	payloads/g5ik.gfx	g5i + the Z1 words	triangle green on red = first rendered triangle
+Z3	g2k3	payloads/g2k3.gfx	0x0003500f / 0x1fc / 3 / 0 x8 (the byte C+0x3ea != 0 branch: f = 5)	only if Z1 fails: the other self-consistent Apple set
+Z4	g2kq	payloads/g2kq.gfx	Z1 but 0xe080 = 0x3c3 x8 kept	only if Z1 passes: whether the zeroed partition array matters
+Z5	g2k9	payloads/g2k9.gfx	A9 ISP_CTL 0x0023000f with 0x1fc / 4 / 0 x8	isolates 0xfd8 + 0x4070 from ISP_CTL
+Z6	g2-clear32	(request 45)	control, last	as batches P/Q

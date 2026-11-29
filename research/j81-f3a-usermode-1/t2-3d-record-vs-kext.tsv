@@ -1,0 +1,20 @@
+W offset	RGX (19H394 3D loader)	ours (g2-clear32 / module h93)	Apple AGXG4G (slot 0x1a0, 0xfffffff0066980d4): source or formula	Apple value, 32x32, 1 sample, width 2 (inferred)	tested so far	rank
++0x3c8	0xfd8	8	f + 1 > 3 ? ((f + 1) >> 1) & 0x1f : 1; f = 0 if C+0x348 != 0, else 7 for width 2 (5 if byte C+0x3ea != 0)	4 (or 3)	0 (g2a, g2c, g2all8: a value the kext never writes), 4 only with 0x408 and 0x3c3 x8 (g2q4)	1
++0x3c4	0x4070	0x408 (A9)	((1 << s) - 1) << 3 | 4 | t from width C+0x9c and sample bits C+0x418 & 3: width 2 -> s 6, t 0; width 4 -> s 6 or 3, t 1; width 8 -> s 3 or 1, t 2; other -> 4 and "Unknown pixel width!"	0x1fc (= Orchard's A8 value)	0x1fc only with 0xfd8 = 0	1
++0x3c0	0xf38 ISP_CTL	0x0023000f (reads back 0x0003000f)	C+0x3e0 | f << 12 | byte C+0x3e5 << 17 | byte C+0x3ec << 18 | byte C+0x3ef << 20 | 0x10000	0x0003700f if C+0x3e0 = 0xf and byte 0x3e5 = 1 (the A8's value; f = 7 is the 0x7000)	0x0003700f only with 0xfd8 = 0	1
++0x118..+0x150	0xe080 USC_PARTITION_CONFIG x8 (name from the kext's register dump)	0x3c3 x8 (all equal)	only if C+0x348 != 0 and the count N != 0: (C+0x338 + i * C+0x348) | 3 (distinct per entry); otherwise not written	not written (0 if the record is zeroed first: unknown)	zeroed with 0xfd8 = 0 (g2a, g2c)	2
++0xd8..+0x110	0xe020 USC_INST_BASE_FRAG x8 (per-cluster instance memory, by the kext's LDINST/STIST names)	0	only if C+0x34c != 0: (C+0x340 + i * C+0x34c) | 1 | C+0x350 << 1; else 0	0 for shaders without per-instance memory (inferred; compute's W+0x78 array works at 0)	-	low
++0xd0	(3D loader)	0	(u32) C+0x418 (sample/state bits)	0 for 1 sample (inferred)	-	low
++0x58	(3D loader)	0x88	C+0x408 sample positions	0x88	same	-
++0x60 / +0x68	(3D loader)	0 / 0	C+0xb0 & ~3, C+0xa8 & ~3 (scissor, depth-bias table bases by Orchard's names)	unknown (Metal may always bind tables)	-	3
++0x70 / +0x78	(3D loader)	0 / 0	C+0xb8 & ~0xf (both; occlusion query)	0 without queries	-	low
++0x80, +0x88..+0x97, +0x98..+0xa7	ZLS images (Orchard)	0	C+0x238, C+0x248 (16 B), C+0x260 (16 B)	0 without depth/stencil (inferred)	-	low
++0xa8	(3D loader)	0x14	C+0x410 >> 2	0x14	same	-
++0xb0, +0xc0..+0xcf	PDS_BGRND0, 2/3	payload	C+0x1d8, C+0x1e8 (16 B)	ours	same	-
++0xb8	(3D loader)	0	C+0x210 (background texture)	0	same	-
++0x158..+0x1d0, +0x1d8	PBE words	payload, 0	C+0xd8..+0x150 (16 x u64), C+0x240	ours (user values)	same	-
++0x3a0	0xf18 ISP_MTILE_SIZE	0x00040004	C+0x420	0x00040004	same	-
++0x3a4 / +0x3a8	bgobj depth / vals	1.0f / 0x300	C+0x330 (8 B)	ours	same	-
++0x3b0	(3D loader)	0x1f	constant 0x1f	0x1f	same	-
++0x3b4 / +0x3b8 / +0x3bc	EVENT_PIXEL_PDS code / data / info	0x10e0 / 0x10c0 / 0x202	C+0x308 with its halves swapped, C+0x310	ours (same swap)	same	-
++0x20..+0x50, +0x5b8.., +0x600.., +0x680.., +0x6a8.., +0x6b0, +0x868, +0x3cc..+0x3e4	various	A9 values	not written by slot 0x1a0; another builder (unknown; candidates in tools/kernel-targets.txt)	unknown	-	open (decompile)

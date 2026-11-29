@@ -1,0 +1,13 @@
+C offset	read by	meaning (inferred from use)	to find in AGXMetalA8X
++0x9c	slot 0x1a0, helper f, slot 0x108	pixel output width in registers (2, 4, 8; anything else logs "Unknown pixel width!")	where it is computed from the attachment formats
++0x418 (& 3)	slot 0x1a0, f	sample mode (0 = 1 sample) and render-target state	sample count encoding
++0x338 / +0x348	slot 0x1a0, f, slot 0x108	pixel-output partition base and stride; stride != 0 switches f to 0 and writes the 0xe080 array	when (if ever) the stride is non-zero
++0x340 / +0x34c / +0x350	slot 0x1a0	per-cluster fragment instance memory: base, stride, size code	spill/scratch allocation
++0x3e0 (u32), bytes +0x3e5, +0x3ea, +0x3ec, +0x3ef	slot 0x1a0, f	ISP_CTL low bits and flags; byte +0x3ea selects f = 5 instead of 7	the ISP_CTL inputs for a plain clear
++0x408 / +0x410 / +0x420	slot 0x1a0, slot 0x108	sample positions, region size, macrotile size (render-target derived: probably kernel-filled)	-
++0xa8 / +0xb0 / +0xb8	slot 0x1a0	depth-bias / scissor table bases, occlusion query base	whether a clear binds them
++0xd8..+0x150, +0x240	slot 0x1a0	PBE state words	-
++0x1d8 / +0x1e8 / +0x210	slot 0x1a0	PDS background words, background texture	-
++0x308 / +0x310	slot 0x1a0	end-of-tile PDS code/data (swapped) and info	the EOT program builder
++0x330	slot 0x1a0	ISP background object depth and values	-
++0x238 / +0x248 / +0x260	slot 0x1a0	ZLS words	-
