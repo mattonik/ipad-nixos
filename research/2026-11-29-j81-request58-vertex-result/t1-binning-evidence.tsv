@@ -1,0 +1,7 @@
+place	heap / VA	binned-primitive change	reader	batch T value
+PM control +0x20 (free pages)	F3_PMSET + 0x20	drops below 64	g1p m2[7]	0x40 (64) in every shot
+PM control +0x24 (top index)	F3_PMSET + 0x24	changes	g1pm sets 63; add to g1pb	-
+PM pool	F3_PMPOOL (zeroed by g1pm)	non-zero parameter data	new g1pb	-
+TPC	F3_TPC, VA 0x230000	tile tail pointer non-zero	g1p m2[6]	0
+region headers	F3_RGN, VA 0x210000	the tile header value changes	g1rs snapshot before g1ta + diff	0x100 non-zero (origin unknown: TA empty headers or old contents)
+vertex marker	compute output page VA 0x203000 words 1008-1010	0x600D7E50 + index	new g1mk	-

@@ -945,6 +945,10 @@ static int f3_load(void)
 				memset(f3.cpu + 0x180000, 0, 0x8000);
 				for (i = 0; i < 8; i++)
 					f3_put64(F3_PT0B + 8 * ((0x380000 - 0x200000) / 0x1000 + i), (f3.dma + 0x180000 + 0x1000ULL * i) | wfl);
+				/* t1 (request 58): a 0x8000-byte TA scratch / VDM context state buffer at GPU VA 0x390000 (backed at region 0x188000, zeroed) */
+				memset(f3.cpu + 0x188000, 0, 0x8000);
+				for (i = 0; i < 8; i++)
+					f3_put64(F3_PT0B + 8 * ((0x390000 - 0x200000) / 0x1000 + i), (f3.dma + 0x188000 + 0x1000ULL * i) | wfl);
 				f3.j2 = true;
 			}
 		}
@@ -2425,6 +2429,7 @@ static void f3_g1_put(u32 off, u32 v)
 	writel(v, f3.cpu + off);
 }
 
+static u32 rgn0_snap[320], tpc0_snap[512];	/* g1rs (request 58): the region headers and TPC before the TA job */
 static int f3_g1ta(void)
 {
 	const u32 ch = F3_TACH, fw = F3_META(ch), slot = 1, pm_id = 1, seq = 1;
@@ -2448,6 +2453,10 @@ static int f3_g1ta(void)
 	if (cons != prod || prod >= 256)
 		return fail(-EBUSY, "g1ta-lane-busy");
 	f3_drain();
+	for (i = 0; i < 320; i++)
+		rgn0_snap[i] = f3_rd(F3_RGN + 4 * i);
+	for (i = 0; i < 512; i++)
+		tpc0_snap[i] = f3_rd(F3_TPC + 4 * i);
 	memset(f3.cpu + ch, 0, 0x3000);
 	/* channel init (s8003_channel_init: tq 0x1800, dep 0x1900) */
 	f3_g1_put(ch + 0x00, fw + 0x100);
@@ -2478,6 +2487,24 @@ static int f3_g1ta(void)
 	f3_put64(ch + 0x400 + 0x444, 0x230000);
 	f3_g1_put(ch + 0x400 + 0x44c, 0x800);
 	/* the kernel's parts of the record (s8003_job_write, TA) */
+	if (f3_rd(F3_FLAGS) & 4) {				/* t1 (request 58, blob flag bit 2): Orchard's g5p_geom_stream scratch and VDM context words */
+		const u64 scr = 0x390000;			/* 0x8000 zeroed bytes mapped at 0x390000 (PT0B, region 0x188000) */
+		const u32 halt = 0x1490, hdata = 0x1480;	/* the device HALT in the G5 programs page */
+		static const u32 st0[6] = { 0x24001002, 0x00030005, 0, 0, 0x00004820, 0 };
+		static const u32 st1[6] = { 0x21001002, 0x00030021, 0, 0, 0x00004820, 0 };
+		u32 k;
+
+		memset(f3.cpu + 0x188000, 0, 0x8000);
+		f3_put64(ch + 0x400 + 0x48, scr + 0x6240);	/* -> RGX 0x428 VDM_CONTEXT_STATE_BASE */
+		f3_put64(ch + 0x400 + 0x50, scr + 0x6040);	/* -> RGX 0xcc0 */
+		for (k = 0; k < 6; k++) {
+			f3_g1_put(ch + 0x400 + 0x58 + 4 * k, k == 2 ? halt : k == 5 ? hdata : st0[k]);
+			f3_g1_put(ch + 0x400 + 0x70 + 4 * k, k == 2 ? halt : k == 5 ? hdata : st1[k]);
+		}
+		for (k = 0; k < 4; k++)
+			f3_put64(ch + 0x400 + 0x468 + 8 * k, scr + 0x20 + 4 * k);
+		f3_put64(ch + 0x400 + 0x488, scr + 0x6240);
+	}
 	f3_g1_put(ch + 0x400 + 0x550, 0);
 	f3_g1_put(ch + 0x400 + 0x554, 0);
 	f3_g1_put(ch + 0x400 + 0x558, times);
@@ -2969,6 +2996,52 @@ static int f3_g2ev2(void)
 		}
 	f3.m2[0] = n;
 	f3.m2sel = 66;
+	return 0;
+}
+
+/* g1mk (read only, request 58): the compute output page words 1008..1015 (the vertex markers 0x600D7E50 + index). m2sel 71, label mK} */
+static int f3_g1mk(void)
+{
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = f3_rd(F3_OUTPG + 4 * (1008 + i));
+	f3.m2sel = 71;
+	return 0;
+}
+
+/* g1pb (read only, request 58): PM evidence of binning. m2 = PM control +0x20, +0x24, +0x10, non-zero words in the first 64 KiB of the PM pool, non-zero TPC words, region-header words that differ from the g1rs snapshot, TPC words that differ, non-zero region-header words. m2sel 72, label mK~ */
+static int f3_g1pb(void)
+{
+	u32 i, np = 0, nt = 0, dr = 0, dt = 0, nr = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 16384; i++)
+		np += f3_rd(F3_PMPOOL + 4 * i) != 0;
+	for (i = 0; i < 512; i++) {
+		u32 v = f3_rd(F3_TPC + 4 * i);
+
+		nt += v != 0;
+		dt += v != tpc0_snap[i];
+	}
+	for (i = 0; i < 320; i++) {
+		u32 v = f3_rd(F3_RGN + 4 * i);
+
+		nr += v != 0;
+		dr += v != rgn0_snap[i];
+	}
+	f3.m2[0] = f3_rd(F3_PMSET + 0x20);
+	f3.m2[1] = f3_rd(F3_PMSET + 0x24);
+	f3.m2[2] = f3_rd(F3_PMSET + 0x10);
+	f3.m2[3] = np;
+	f3.m2[4] = nt;
+	f3.m2[5] = dr;
+	f3.m2[6] = dt;
+	f3.m2[7] = nr;
+	f3.m2sel = 72;
 	return 0;
 }
 
@@ -3651,6 +3724,8 @@ static int step_rearm(void)
 	g2x_call = 0;
 	g2ctx_call = 0;
 	g2tgt_call = 0;
+	memset(rgn0_snap, 0, sizeof(rgn0_snap));
+	memset(tpc0_snap, 0, sizeof(tpc0_snap));
 	memset(rgn_snap, 0, sizeof(rgn_snap));
 	memset(tpc_snap, 0, sizeof(tpc_snap));
 	res.gfx_ps = ps;
@@ -3836,6 +3911,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2rgn();
 	else if (sysfs_streq(buf, "g2x4"))
 		ret = f3_g2x4();
+	else if (sysfs_streq(buf, "g1mk"))
+		ret = f3_g1mk();
+	else if (sysfs_streq(buf, "g1pb"))
+		ret = f3_g1pb();
 	else if (sysfs_streq(buf, "g2tgt"))
 		ret = f3_g2tgt();
 	else if (sysfs_streq(buf, "g2kick"))
