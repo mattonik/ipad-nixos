@@ -1,0 +1,6 @@
+piece	status	needed
+VDM stream, PPP state words	packed (request 45 t2)	-
+fetch PDS (DDMAD, DOUTU, HALT)	encodable now (pvr_rogue_pds_encode.h in context)	-
+vertex USC program (position out)	missing	Orchard Mesa src/imagination/g5p USC encoders (g5p_usc_vout) or Apple A8 vertex capture
+vertex data	3 x 16 bytes f32	-
+fragment program	the clear program (72 bytes)	-

@@ -18,17 +18,22 @@ c_steps() {  # compute-only shot body after f3load: taken from j81_lib_run.sh so
   echo "$body f3j2z f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
 }
 g_steps() {
-  local q=$1 s i
+  local q=$1 x=${2:-0} s i
   s="w1 w2a h0 h1 h2 h3pb h4 h5 h6 h7f2 h8 h9 h10 h11 f3poll f3poll f3poll f3poll f3trc f3drn f3sum f3ctl f3dcE f3dcp f3dcp f3dcS f3dcp f3dcp f3dcp f3dcp f3ctl f3x1a g0r f3trc f3drn f3j1 f3n2 f3n1"
   for i in $(seq 1 12); do s="$s f3j1p"; done
   s="$s f3j2r"; for i in $(seq 1 $q); do s="$s f3j2q"; done
   for i in $(seq 1 8); do s="$s f3poll"; done
   s="$s f3j2r"; for i in $(seq 1 $q); do s="$s f3j2q"; done
   s="$s g1pm g1ta"; for i in $(seq 1 12); do s="$s g1p"; done
-  s="$s g2fr g2pc"; for i in $(seq 1 12); do s="$s g2p"; done
+  s="$s g2fr g2pc"
+  if [ $x -ge 1 ]; then for i in $(seq 1 24); do s="$s g2ctx"; done; fi
+  for i in $(seq 1 12); do s="$s g2p"; done
+  if [ $x -ge 1 ]; then for i in $(seq 1 24); do s="$s g2ctx"; done; s="$s g2rgn"; fi
   s="$s g2pc g2ev g2ev2 g2kick g2pc g2ev g2p"; for i in $(seq 1 13); do s="$s g2s"; done
   s="$s g2r g2x g2x"; for i in $(seq 1 27); do s="$s g2t"; done
-  echo "$s g0r f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
+  s="$s g0r f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
+  if [ $x -ge 2 ]; then s="$s g2x4"; fi
+  echo "$s"
 }
 steps=""; blobs=(); n=0
 for shot in "$@"; do
@@ -40,6 +45,8 @@ for shot in "$@"; do
   case $KIND in
     c) body=$(c_steps $Q);;
     g) body=$(g_steps $Q);;
+    h) body=$(g_steps $Q 1);;   # g + g2ctx (3D runner context, 5 ms and at the stall) + g2rgn (region/TPC diff), request 55
+    x) body=$(g_steps $Q 2);;   # h + g2x4 (PM context registers) as the very last step: register-read risk
     d) body="$(c_steps $Q) f3draw";;   # compute shot + f3draw: host writes the 32x32 result, scaled 8x, to the loader framebuffer at (64,64)
     *) echo "bad kind $KIND"; exit 2;;
   esac

@@ -2582,6 +2582,7 @@ static const u32 f3_3dwait[34] = {
 };
 
 /* g2fr: m2 = 3D lane consumer, producer (before), 3D stamps +0x1840/+0x1844, TA stamp, 0, 0, 0. Label mKo (m2sel 57). */
+static u32 rgn_snap[320], tpc_snap[512];	/* g2rgn (request 55): the region headers and tail pointer cache before the 3D kick */	/* call counters of g2s and g2x (file scope so that f3rearm can reset them) */
 static int f3_g2fr(void)
 {
 	const u32 ch = F3_TDCH, fw = F3_META(ch), tafw = F3_META(F3_TACH), slot = 1, pm_id = 1, seq = 1;
@@ -2658,6 +2659,13 @@ static int f3_g2fr(void)
 	f3_g1_put(wk + 0x6ac, f3_rd(wk + 0x3a8));
 	f3_g1_put(wk + 0x6b0, 2);
 	f3_g1_put(wk + 0x868, 0x08002358);
+	if (f3_rd(F3_FLAGS) & 2) {	/* request 54/55 extras (blob flag bit 1): Mesa's G5P frag extras, restore words and eot_resume = eot (A9 record offsets) */
+		f3_g1_put(wk + 0x600, 0x01800000);
+		f3_g1_put(wk + 0x604, 0x00800000);
+		f3_g1_put(wk + 0x694, f3_rd(wk + 0x680));
+		f3_g1_put(wk + 0x698, f3_rd(wk + 0x684));
+		f3_g1_put(wk + 0x69c, f3_rd(wk + 0x688));
+	}
 	/* the kernel's parts of the record (s8003_job_write, 3D) */
 	f3_g1_put(wk + 0x8ac, 0);
 	f3_g1_put(wk + 0x8b0, 0);
@@ -2706,6 +2714,10 @@ static int f3_g2fr(void)
 	wmb();
 	writel((prod + 1) & 0xff, f3.cpu + ctl + 0x10);
 	wmb();
+	for (i = 0; i < 320; i++)
+		rgn_snap[i] = f3_rd(F3_RGN + 4 * i);
+	for (i = 0; i < 512; i++)
+		tpc_snap[i] = f3_rd(F3_TPC + 4 * i);
 	f3_dc_kick(0x11);
 	/* g2t5 (request 51): snapshot the last 24 firmware trace records about 5 ms after the kick */
 	msleep(5);
@@ -2839,7 +2851,7 @@ static int f3_g2t(void)
 	return 0;
 }
 
-static u32 g2s_call, g2x_call;	/* call counters of g2s and g2x (file scope so that f3rearm can reset them) */
+static u32 g2s_call, g2x_call, g2ctx_call;
 
 /* g2s (read only): the job/event ring at ROOT +0x30 ctl / +0x34 buf (request 52): call 0 = producer, consumer, then buf words 0..5; calls 1..8 = buf words 6 + 8(i-1) .. ; label mKt (m2sel 62) */
 static int f3_g2s(void)
@@ -2957,6 +2969,75 @@ static int f3_g2ev2(void)
 		}
 	f3.m2[0] = n;
 	f3.m2sel = 66;
+	return 0;
+}
+
+/* g2ctx (read only, request 55): the 3D runner context, 8 words per call, 24 calls (0x2e8 bytes at heap 0x177c8, the base g2pc found in every run); m2sel 67, label mKy */
+static int f3_g2ctx(void)
+{
+	const u32 base = 0x177c8;
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || base + 0x2e8 > f3.heap_used)
+		return -EBUSY;
+	if (g2ctx_call >= 24)
+		g2ctx_call = 0;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = 8 * g2ctx_call + i < 0x2e8 / 4 ? f3_rd(base + 4 * (8 * g2ctx_call + i)) : 0;
+	g2ctx_call++;
+	f3.m2sel = 67;
+	return 0;
+}
+
+/* g2rgn (read only, request 55): region headers (320 words) and TPC (512 words) now against their snapshot taken before the 3D kick: m2 = rgn diffs, tpc diffs, then up to 3 x {offset, new word}; m2sel 68, label mKz */
+static int f3_g2rgn(void)
+{
+	u32 i, nr = 0, nt = 0, k = 0, v;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	for (i = 0; i < 320; i++) {
+		v = f3_rd(F3_RGN + 4 * i);
+		if (v != rgn_snap[i]) {
+			if (k < 3) {
+				f3.m2[2 + 2 * k] = F3_RGN + 4 * i;
+				f3.m2[3 + 2 * k] = v;
+				k++;
+			}
+			nr++;
+		}
+	}
+	for (i = 0; i < 512; i++) {
+		v = f3_rd(F3_TPC + 4 * i);
+		if (v != tpc_snap[i]) {
+			if (k < 3) {
+				f3.m2[2 + 2 * k] = F3_TPC + 4 * i;
+				f3.m2[3 + 2 * k] = v;
+				k++;
+			}
+			nt++;
+		}
+	}
+	f3.m2[0] = nr;
+	f3.m2[1] = nt;
+	f3.m2sel = 68;
+	return 0;
+}
+
+/* g2x4 (request 55, register reads, risk unknown: only as the LAST step of a boot): the PM's TA-side (0x210 0x220 0x390) and 3D-side (0x218 0x230 0x398) context registers and EVENT_STATUS 0x130 twice; m2sel 69, label mK{ */
+static int f3_g2x4(void)
+{
+	static const u16 off4[8] = { 0x210, 0x218, 0x220, 0x230, 0x390, 0x398, 0x130, 0x130 };
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
+		return fail(-EBUSY, "g2x4-not-state-1");
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = readl(core_regs + off4[i]);
+	f3.m2sel = 69;
 	return 0;
 }
 
@@ -3552,6 +3633,9 @@ static int step_rearm(void)
 	meta_valid = false;
 	g2s_call = 0;
 	g2x_call = 0;
+	g2ctx_call = 0;
+	memset(rgn_snap, 0, sizeof(rgn_snap));
+	memset(tpc_snap, 0, sizeof(tpc_snap));
 	res.gfx_ps = ps;
 	strscpy(reason, "-", sizeof(reason));
 	state = ST_PMGR_DONE;
@@ -3729,6 +3813,12 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2ev();
 	else if (sysfs_streq(buf, "g2ev2"))
 		ret = f3_g2ev2();
+	else if (sysfs_streq(buf, "g2ctx"))
+		ret = f3_g2ctx();
+	else if (sysfs_streq(buf, "g2rgn"))
+		ret = f3_g2rgn();
+	else if (sysfs_streq(buf, "g2x4"))
+		ret = f3_g2x4();
 	else if (sysfs_streq(buf, "g2kick"))
 		ret = f3_g2kick();
 	else if (sysfs_streq(buf, "g2s"))

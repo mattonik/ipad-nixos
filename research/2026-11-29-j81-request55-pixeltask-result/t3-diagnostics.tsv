@@ -1,0 +1,5 @@
+diagnostic	where	kind	risk
+g2ctx: 3D runner context 0x2e8 bytes (186 words), at 5 ms and at the stall	heap 0x177c8	RAM read	none
+g2rgn: region headers (1280 bytes) and TPC (2 KiB) before the 3D and at the stall, word diff	F3_RGN 0x440000, F3_TPC 0x450000	RAM read	none
+W after the stall (0x8c0 bytes) and F3_PMSET control block after TA and after 3D	heap	RAM read	none
+g2x4: RGX 0x210 0x218 0x220 0x230 0x390 0x398 (PM TA/3D sides), 0x130	registers	register read	unknown; separate last shot

@@ -1,0 +1,6 @@
+item	value	source
+poster	seg0 0x10010038 (periodic tick): 0x105 at entry, 0x106 at exit, only when debug bit 1 is set	fwdis
+what the tick does	ticks++ at [A1GbP+56]; reload debug word from STATE (0x1000131c); timer-gated checks 0x10000388(counter, period): governor/power/utilisation	fwdis
+period	about 24000 timestamp ticks	capture
+render-related	no; expected on an idle GPU	inferred from the code
+hazard	two records per tick nearly filled the ring (252/238); a full ring stalls the firmware (request 38)	capture + request 38

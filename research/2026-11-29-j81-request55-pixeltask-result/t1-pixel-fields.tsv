@@ -1,0 +1,18 @@
+field	ours (g2-clear32 / module)	Orchard A9 s8003_fill_3d	Orchard A8 t7000_fill_3d	status
+W+0x20 region headers	0x210000 (= TA)	hwrt rgn	rgn slice (mirrored ring)	same as A9
+W+0x28 / +0x58 sample positions	0x88 / 0x88	0x88	0x88	same
+W+0x30 rt state	0	0 (1x)	0	same
+W+0x34 padded	payload	mx<<16|my	same	same
+W+0x38 region	80	mx*my*5 = 80	same	same
+W+0xa8 region>>2	0x14	0x14	same	same
+W+0xb0/+0xc0/+0xc8 BGRND0/2/3	0x104000001000 / 0x1060 / 0x80000000800000	background[]	background[]	read back in RGX 0x6a0-0x6b8
+W+0xd8.. 0xe020 array	8 entries (A8X)	6 entries at 0xd8	-	A8X-only (decoded loader)
+W+0x118.. 0xe080 partitions	0x3c3 x8	0x3c3 x6 at 0x108	(A8 sets none; 0x3cc 0x1fc)	A8X-only: g2q4, g2q4z
+W+0x3a0 block	00040004 3f800000 300 0 1f eot eot eot 0023000f 408 8	same fixed values	A8 0x3c8 ISP_CTL 0x3700f|bit17	same as A9 (g2b tried A8 ISP_CTL)
+0xfd8 partition count	8	8 (fill_output)	-	g2q4
+W+0x5b8.. background copy	copy of 0xb0..	background[]	+0x5c0	same as A9
+W+0x600 restore, +0x694 eot_resume	0	Mesa {0x01800000, 0x00800000}, eot	A8 +0x608, +0x684	P3 (extras)
+W+0x680 eot copy	copy	eot	A8 +0x670	same as A9
+W+0x6a8/+0x6ac/+0x6b0	bgobjdepth, bgobjvals, 2	same	A8 +0x698/0x69c/0x6a0 = 2	same as A9; A8X tail position unknown
+W+0x868	0x08002358	0x08002358	A8 +0x858 = 1	same as A9; constant not in the A8X AGXG4G kext
+PDS/USC exec base	CONFIG +0x20/+0x28 = 0x3_00000000	-	PLATFORM +0x20/+0x28 = 0x3_00000000	same
