@@ -35,7 +35,23 @@ def sh(cmd, timeout=10):
         c.close()
 
 
-def run(logdir: Path, module: Path, supervisor: Path, skip_pll1: bool, peeks: list[str], stop_dashboard: bool, metas: list[str] = [], skip_pll4: bool = False, writes: list[str] = [], f3a_blob: list[Path] | None = None, deadline_s: int = 420) -> int:
+def stage_list(path, items, chunk=1500):
+    """Stage one item per line in several short console commands (a single line of ~9 KB is dropped by the iPad shell: batch A, 2026-11-29)."""
+    sh(": > " + path)
+    line = []
+    for it in items + [None]:
+        if it is not None and sum(len(x) + 1 for x in line) + len(it) < chunk:
+            line.append(it)
+            continue
+        if line:
+            sh("printf '%s\\n' " + " ".join(line) + " >> " + path)
+        line = [it] if it is not None else []
+    n = sh("wc -l < " + path)
+    if str(len(items)) not in n.split():
+        raise RuntimeError(f"staged list {path}: expected {len(items)} lines, got {n.strip()!r}")
+
+
+def run(logdir: Path, module: Path, supervisor: Path, skip_pll1: bool, peeks: list[str], stop_dashboard: bool, metas: list[str] = [], skip_pll4: bool = False, writes: list[str] = [], f3a_blob: list[Path] | None = None, deadline_s: int = 420, resume: int = 0) -> int:
     logdir.mkdir(parents=True)  # refuses an existing directory
     wrapper = Path(__file__).resolve().parent / "j81-gpu-run"
     files = {"j81-gpu.ko": module.read_bytes(), "j81-gpu-run": wrapper.read_bytes(),
@@ -53,6 +69,12 @@ def run(logdir: Path, module: Path, supervisor: Path, skip_pll1: bool, peeks: li
         raise RuntimeError("kernel notes mismatch: " + notes.strip())
     for name, data in files.items():
         stage(HOST, "/tmp/" + name, data)
+    if resume:
+        sh("touch /tmp/j81-gpu.resume")
+    if resume == 2:
+        sh("touch /tmp/j81-gpu.resume2")
+    elif resume == 0:
+        sh("rm -f /tmp/j81-gpu.resume /tmp/j81-gpu.resume2")
     if skip_pll1:
         sh("touch /tmp/j81-gpu.skip-pll1")
     if skip_pll4:
@@ -62,7 +84,7 @@ def run(logdir: Path, module: Path, supervisor: Path, skip_pll1: bool, peeks: li
     if metas:
         sh("printf '%s\\n' " + " ".join(metas) + " > /tmp/j81-gpu.metas")
     if writes:
-        sh("printf '%s\\n' " + " ".join(writes) + " > /tmp/j81-gpu.writes")
+        stage_list("/tmp/j81-gpu.writes", writes)
     if stop_dashboard:
         sh("pkill tablet-dashboard; killall tablet-dashboard 2>/dev/null; echo stopped")
     (logdir / "plan.txt").write_text(f"boot={boot}\nshas={shas}\nskip_pll1={skip_pll1}\nskip_pll4={skip_pll4}\npeeks={peeks}\nmetas={metas}\nwrites={writes}\n")
@@ -136,6 +158,8 @@ def main() -> int:
     p.add_argument("--deadline", type=int, default=420, help="seconds the host waits for the whole run (multi-shot runs need more)")
     p.add_argument("--write", action="append", default=[], choices=["activate", "batch", "f3rearm", "f3upload2", "f3upload3", "f3upload4", "f3upload5", "f3upload6", "pa", "hn", "w1", "w2a", "h0", "h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8", "h9", "h10", "h11", "h7b", "h7c", "h7d", "h7e", "h7f", "h7g", "h7s", "h7m", "h7r", "h7z", "h7y", "h7q", "h7p", "h3at", "h3p", "h3pb", "h6x", "h6m", "h6md", "h7x", "h8n", "h12", "h12s", "h7k", "h7l", "h7a", "h7f1", "h7f2", "f3alloc", "f3upload", "f3load", "f3poll", "f3bif", "f3sum", "f3chg", "f3pc", "f3regA", "f3regB", "f3regC", "f3pch", "f3halt", "f3t1", "f3kick", "f3slc", "f3dcE", "f3dcS", "f3dcp", "f3dcK", "f3dcN", "f3dcM", "f3x1a", "f3j0", "f3j1", "f3j1p", "f3j2r", "f3j2q", "f3trc", "f3drn", "f3jn", "f3draw", "g0r", "g1pm", "g1ta", "g1p", "g2fr", "g2p", "g2r", "g2t", "g2x", "g2s", "g2pc", "g2ev", "g2ev2", "g2kick", "f3j2z", "f3fltA", "f3fltB", "f3j0p", "f3ctl", "f3clr", "f3x1c", "f3x1b", "f3dcQ", "f3dcN1", "f3dcN2", "f3c1", "f3s1a", "f3s1b", "f3s2", "f3b08w", "f3b08p", "f3n2", "f3n1", "f3bc8", "f3mtsA", "f3mtsB", "f3t1start", "f3tb", "f3usc", "f3coreA", "f3coreB", "f3coreC", "f3coreD", "f3coreE", "f3coreF", "f3timer", "f3meta", "f3metaA", "f3metaB", "f3metaC", "f3metaD", "z0", "z1", "z2", "z3", "g0", "g1", "g2", "g3", "g4", "f1a", "f1", "f2"])
     p.add_argument("--stop-dashboard", action="store_true")
+    p.add_argument("--resume", type=int, nargs="?", const=1, default=0, help="2 = chained after a finished multi-shot run in this boot (first step must be f3rearm); ")
+    p.add_argument("--resume-doc", action="store_true", help="the module is already loaded and idle in state=identified (an earlier run of this boot staged nothing and ran no steps): skip insmod and precheck..batch")
     a = p.parse_args()
     for off in a.peek:
         if not re.fullmatch(r"0x[0-9a-f]{4}", off):
@@ -143,7 +167,7 @@ def main() -> int:
     for addr in a.meta:
         if not re.fullmatch(r"0x[0-9a-f]{8}", addr):
             raise SystemExit("bad --meta address " + addr)
-    return run(a.logdir, a.module, a.supervisor, a.skip_pll1, a.peek, a.stop_dashboard, a.meta, a.skip_pll4, a.write, a.f3a_blob or None, a.deadline)
+    return run(a.logdir, a.module, a.supervisor, a.skip_pll1, a.peek, a.stop_dashboard, a.meta, a.skip_pll4, a.write, a.f3a_blob or None, a.deadline, a.resume)
 
 
 if __name__ == "__main__":

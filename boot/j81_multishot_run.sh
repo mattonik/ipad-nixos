@@ -36,7 +36,7 @@ for shot in "$@"; do
   n=$((n+1))
   RW=$(awk '$1=="read_words"{print $2}' $LIBP/$CN.payload.expect); Q=$(( (RW + 7) / 8 ))
   blobs+=(--f3a-blob artifacts/live/private/f3a-blob-20261128lib-$BLOB/j81-f3a.blob)
-  if [ $n -eq 1 ]; then pre="f3alloc f3upload f3load"; else pre="f3rearm activate batch f3upload$n f3load"; fi
+  if [ $n -eq 1 ] && [ "${RESUME:-0}" = 2 ]; then pre="f3rearm activate batch f3upload f3load"; elif [ $n -eq 1 ]; then pre="f3alloc f3upload f3load"; else pre="f3rearm activate batch f3upload$n f3load"; fi
   case $KIND in
     c) body=$(c_steps $Q);;
     g) body=$(g_steps $Q);;
@@ -46,7 +46,7 @@ for shot in "$@"; do
 done
 W=(); for s in $steps; do W+=(--write $s); done
 LOG=artifacts/live/private/j81-gpu-run-20261129-multi-$SUF
-/opt/homebrew/bin/python3 boot/j81_gpu_run.py $LOG --deadline $((420 * n)) --module $MOD/j81-gpu.ko \
+/opt/homebrew/bin/python3 boot/j81_gpu_run.py $LOG --deadline $((420 * n)) ${RESUME:+--resume $RESUME} --module $MOD/j81-gpu.ko \
   --supervisor artifacts/live/gcroot-gpu-watchdog-supervisor-j81/bin/gpu-watchdog-supervisor \
   "${blobs[@]}" "${W[@]}" > /dev/null 2>&1
 echo "run rc=$? log=$LOG"; grep -c INCOMPLETE $LOG/result.txt

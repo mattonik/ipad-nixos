@@ -13,6 +13,8 @@ for l in log:
         parts.append(cur); cur = []
     cur.append(l)
 parts.append(cur)
+if len(parts) == len(shots) + 1 and not any(l.startswith("stage=after-write-f3alloc") or l.startswith("stage=after-write-f3upload") for l in parts[0]):
+    parts = parts[1:]   # chained run (RESUME=2): the first shot itself starts with f3rearm, the leading part is only the wrapper preamble
 print(f"{len(parts)} shot(s) seen in the log, {len(shots)} asked for")
 for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
     exp = dict(l.split(None, 1) for l in Path(P % cn).read_text().splitlines() if l.strip())

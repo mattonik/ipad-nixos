@@ -18,22 +18,30 @@ dev=/sys/devices/j81-gpu
 tr '\000' '\n' </proc/device-tree/compatible | grep -qx apple,j81 || exit 1
 grep -q '^rootfs / rootfs ' /proc/mounts || exit 1
 if grep -q '^/dev/' /proc/mounts; then exit 1; fi
-[ ! -e /sys/module/j81_gpu ] || exit 1
-mkdir /tmp/j81-gpu.once || exit 1
-skip=0 skip4=0
-[ -e /tmp/j81-gpu.skip-pll1 ] && skip=1
-[ -e /tmp/j81-gpu.skip-pll4 ] && skip4=1
-/sbin/insmod /tmp/j81-gpu.ko "skip_pll1=$skip" "skip_pll4=$skip4" || exit 1
-for step in precheck pmgr activate batch; do
-    printf 'stage=before-%s width=32\n' "$step"
-    IFS= read -r reply
-    [ "$reply" = READ ] || exit 1
-    if ! echo "$step" >"$dev/step"; then
-        printf 'stage=failed-%s %s\nstage=finished rc=1\n' "$step" "$(cat $dev/status)"
-        exit 1
-    fi
-    printf 'stage=after-%s %s\n' "$step" "$(cat $dev/status)"
-done
+if [ -e /tmp/j81-gpu.resume ]; then
+    # resume (h87): the module is loaded and idle (state=identified after batch, nothing else run, no f3 state): skip insmod and the first four steps
+    [ -e /sys/module/j81_gpu ] || exit 1
+    [ -d /tmp/j81-gpu.once ] || exit 1
+    case "$(cat $dev/status)" in 'state=identified '*) ;; *) exit 1 ;; esac
+    [ -e /tmp/j81-gpu.resume2 ] || case "$(cat $dev/status)" in *' f3='*) exit 1 ;; esac	# resume2 (chained batch): a finished run left f3 state; the first step must then be f3rearm
+else
+    [ ! -e /sys/module/j81_gpu ] || exit 1
+    mkdir /tmp/j81-gpu.once || exit 1
+    skip=0 skip4=0
+    [ -e /tmp/j81-gpu.skip-pll1 ] && skip=1
+    [ -e /tmp/j81-gpu.skip-pll4 ] && skip4=1
+    /sbin/insmod /tmp/j81-gpu.ko "skip_pll1=$skip" "skip_pll4=$skip4" || exit 1
+    for step in precheck pmgr activate batch; do
+        printf 'stage=before-%s width=32\n' "$step"
+        IFS= read -r reply
+        [ "$reply" = READ ] || exit 1
+        if ! echo "$step" >"$dev/step"; then
+            printf 'stage=failed-%s %s\nstage=finished rc=1\n' "$step" "$(cat $dev/status)"
+            exit 1
+        fi
+        printf 'stage=after-%s %s\n' "$step" "$(cat $dev/status)"
+    done
+fi
 # Optional META slave-port survey: addresses (0x + 8 hex digits, one per line) staged in /tmp/j81-gpu.metas.
 if [ -f /tmp/j81-gpu.metas ]; then
     exec 3<&0
