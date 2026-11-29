@@ -1,0 +1,3 @@
+# G5: a full-target triangle; its fragments write green, the background red
+rt_words 1024 all green (0.0, 1.0, 0.0, 1.0 packed as the clear packs red; anything other than 0xdead0001 is progress)
+region_headers changed after the TA (g2rgn): the TA binned a primitive

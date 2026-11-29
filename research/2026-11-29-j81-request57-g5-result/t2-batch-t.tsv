@@ -1,0 +1,7 @@
+shot	payload	kind	change	meaning
+T1	g2-clear32	h	control	baseline
+T2	g5	h	triangle, vout register form	rgn changed = TA binned; target non-sentinel = pixels run
+T3	g5t	h	vout temp form	separates the vout flag
+T4	g5psg	h	+ A8 TE_PSG	-
+T5	g5all8	h	+ all A8 values	-
+T6	g5 + g2x4	x	PM read last	3D-side PM words after a real scene

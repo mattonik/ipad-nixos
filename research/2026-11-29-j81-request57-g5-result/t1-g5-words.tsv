@@ -1,0 +1,19 @@
+piece	words	source	status
+VDM step 1	44002f80 00001420 00000004 00001082	g5p_cmd_draw step 1; G5P_VS_STATE5	constants match Orchard
+VDM step 2 PPP varying	00000400 00231100 -> 001c0000 0 0 0	static_vary_words (no varyings)	packed
+VDM step 3	48002f80 00001400	step 3	packed
+PPP fragment	000000c0 00001000 00001040 00800000 00800000 00001490	static_frag_words: SHADERBASE clear kick, TEXUNICODEBASE clear DMA, sizes 1/1, VARYINGBASE HALT	packed
+PPP uniform data	00000200 00001440	fs_uploads block (pres_pds_state_ptr3)	packed
+PPP outsel	00020000 04010000	step 5 (vtxsize 4, rhw)	packed
+PPP isp	0000001f 03c40000 003e0f00 0e000000 00100f00 00000000	step 6 colour-only form, line width 15	packed
+PPP clip+viewport	00000c00 80000000 00000000 41800000 x4 00000000 3f800000	step 7 (32x32)	packed
+PPP wclamp+ctrl	00210000 1e3ce508 000006a0	step 8; A8 PPP_CTRL 0x6a0	A8 capture value
+PPP dbsc	00000020 00000000	step 9	packed
+PPP stream out	00c00000 00000001 00000011 00001480	step 10; A8 0x11	A8 value
+index list	6e000600 3 0 0	pvr_arch_g5p_vertex.c (A8: no split)	A8 value
+vertex kick data	00001500 00000010 80000000 00000000	compute kernel_pds form	J81-tested form
+vertex kick code	f0024001 fc000002 d3000000	DOUTW t0->r0, DOUTU end+cc, HALT	J81-tested form
+vertex USC	see g5-words.txt (130 bytes)	library A8 forms + g5p_usc_vout	vout flag inferred (g5/g5t)
+vertex data	(-1,-1) (3,-1) (-1,3) f32 at +0xC00	-	-
+colour	DMA data 00001460 00000003 90000004 0; green (0,1,0,1)	the clear DMA control	-
+device HALT	16 zero bytes, d3000000 at +0x490	pvr_arch_g5p.c	-
