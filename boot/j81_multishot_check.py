@@ -27,11 +27,11 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
             if m: got += [int(x, 16) for x in m.group(1).split(",")]
     failed = [l for l in lines if l.startswith("stage=failed")]
     print(f"--- shot {n}: {blob} / {cn} / kind {kind}")
-    for k, blk in enumerate((got[:rw], got[rw:2 * rw]), 1) if kind in ("g", "h", "x") else [(1, got[:rw])]:
+    for k, blk in enumerate((got[:rw], got[rw:2 * rw]), 1) if kind in ("g", "h", "x", "v") else [(1, got[:rw])]:
         if len(blk) < rw: print(f"  compute read-back {k}: only {len(blk)} of {rw} words"); continue
         bad = [i for i in range(rw) if blk[i] != want[i]]
         print(f"  compute read-back {k}: {'PASS' if not bad else 'FAIL'}: {rw - len(bad)} of {rw} words right, {sum(1 for w in blk if w != 0xdead0001)} differ from the sentinel")
-    if kind in ("g", "h", "x"):
+    if kind in ("g", "h", "x", "v"):
         for key, title in (("mKo", "g2fr"), ("mKp", "g2p last"), ("mKq", "g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1)"), ("mKx", "g2ev2 (hits, then offset/next word pairs)")):
             v = []
             for l in lines:
@@ -39,7 +39,7 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
                     m = re.search(r" %s=([0-9a-f,]+)" % key, l)
                     if m: v.append(m.group(1))
             if v: print(f"  {title}: {v[-1]}")
-    if kind in ("h", "x"):
+    if kind in ("h", "x", "v"):
         ctx = []
         for l in lines:
             if l.startswith("stage=after-write-g2ctx"):

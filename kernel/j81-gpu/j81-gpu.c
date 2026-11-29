@@ -2851,7 +2851,7 @@ static int f3_g2t(void)
 	return 0;
 }
 
-static u32 g2s_call, g2x_call, g2ctx_call;
+static u32 g2s_call, g2x_call, g2ctx_call, g2tgt_call;
 
 /* g2s (read only): the job/event ring at ROOT +0x30 ctl / +0x34 buf (request 52): call 0 = producer, consumer, then buf words 0..5; calls 1..8 = buf words 6 + 8(i-1) .. ; label mKt (m2sel 62) */
 static int f3_g2s(void)
@@ -3038,6 +3038,22 @@ static int f3_g2x4(void)
 	for (i = 0; i < 8; i++)
 		f3.m2[i] = readl(core_regs + off4[i]);
 	f3.m2sel = 69;
+	return 0;
+}
+
+/* g2tgt (read only, h90): the render target words, 8 per call (the target is F3_TGT, nw words from the blob header, at most 4096): m2sel 70, label mK|. Lets the host draw what the 3D job wrote (or the sentinel where it wrote nothing). */
+static int f3_g2tgt(void)
+{
+	u32 nw = f3_rd(F3_BLOB + 0x14), i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 4096)
+		return -EBUSY;
+	if (g2tgt_call * 8 >= nw)
+		g2tgt_call = 0;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = g2tgt_call * 8 + i < nw ? f3_rd(F3_TGT + 4 * (g2tgt_call * 8 + i)) : 0;
+	g2tgt_call++;
+	f3.m2sel = 70;
 	return 0;
 }
 
@@ -3634,6 +3650,7 @@ static int step_rearm(void)
 	g2s_call = 0;
 	g2x_call = 0;
 	g2ctx_call = 0;
+	g2tgt_call = 0;
 	memset(rgn_snap, 0, sizeof(rgn_snap));
 	memset(tpc_snap, 0, sizeof(tpc_snap));
 	res.gfx_ps = ps;
@@ -3819,6 +3836,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2rgn();
 	else if (sysfs_streq(buf, "g2x4"))
 		ret = f3_g2x4();
+	else if (sysfs_streq(buf, "g2tgt"))
+		ret = f3_g2tgt();
 	else if (sysfs_streq(buf, "g2kick"))
 		ret = f3_g2kick();
 	else if (sysfs_streq(buf, "g2s"))

@@ -30,9 +30,9 @@ g_steps() {
   for i in $(seq 1 12); do s="$s g2p"; done
   if [ $x -ge 1 ]; then for i in $(seq 1 24); do s="$s g2ctx"; done; s="$s g2rgn"; fi
   s="$s g2pc g2ev g2ev2 g2kick g2pc g2ev g2p"; for i in $(seq 1 13); do s="$s g2s"; done
-  s="$s g2r g2x g2x"; for i in $(seq 1 27); do s="$s g2t"; done
+  s="$s g2r"; if [ $x -eq 3 ]; then for i in $(seq 1 128); do s="$s g2tgt"; done; fi; s="$s g2x g2x"; for i in $(seq 1 27); do s="$s g2t"; done
   s="$s g0r f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
-  if [ $x -ge 2 ]; then s="$s g2x4"; fi
+  if [ $x -eq 2 ]; then s="$s g2x4"; fi
   echo "$s"
 }
 steps=""; blobs=(); n=0
@@ -46,7 +46,8 @@ for shot in "$@"; do
     c) body=$(c_steps $Q);;
     g) body=$(g_steps $Q);;
     h) body=$(g_steps $Q 1);;   # g + g2ctx (3D runner context, 5 ms and at the stall) + g2rgn (region/TPC diff), request 55
-    x) body=$(g_steps $Q 2);;   # h + g2x4 (PM context registers) as the very last step: register-read risk
+    x) body=$(g_steps $Q 2);;
+    v) body=$(g_steps $Q 3);;   # h + g2tgt x 128 (the whole 32x32 target, for boot/gpu_show.py)   # h + g2x4 (PM context registers) as the very last step: register-read risk
     d) body="$(c_steps $Q) f3draw";;   # compute shot + f3draw: host writes the 32x32 result, scaled 8x, to the loader framebuffer at (64,64)
     *) echo "bad kind $KIND"; exit 2;;
   esac
@@ -54,7 +55,7 @@ for shot in "$@"; do
 done
 W=(); for s in $steps; do W+=(--write $s); done
 LOG=artifacts/live/private/j81-gpu-run-20261129-multi-$SUF
-/opt/homebrew/bin/python3 boot/j81_gpu_run.py $LOG --deadline $((420 * n)) ${RESUME:+--resume $RESUME} ${STOPDASH:+--stop-dashboard} --module $MOD/j81-gpu.ko \
+/opt/homebrew/bin/python3 boot/j81_gpu_run.py $LOG --deadline $((420 * n)) ${RESUME:+--resume $RESUME} ${STOPDASH:+--stop-dashboard} ${KEEPDASH:+--dashboard-top} --module $MOD/j81-gpu.ko \
   --supervisor artifacts/live/gcroot-gpu-watchdog-supervisor-j81/bin/gpu-watchdog-supervisor \
   "${blobs[@]}" "${W[@]}" > /dev/null 2>&1
 echo "run rc=$? log=$LOG"; grep -c INCOMPLETE $LOG/result.txt
