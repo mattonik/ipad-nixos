@@ -563,3 +563,21 @@ doorbells there are, when they happen and which job stamps they carry; it
 then returns after the original store. Module
 `j81-ios-agx-3dkick-print6/k1-print6`; v5 cave with the reads is kept as
 `j81_agx3dkick_print_v5_reads.S.txt`. Host test PASS (47 cave words).
+
+### Run 17 (2026-11-30 16:34): v6 prints the first doorbell, then the iPad resets
+
+Phone photo with `k1-print6` (no register reads): after `OSCAR: Heap size=19312`
+and one `AppleCredentialManagerUserClient` line the console shows
+`J81R k t=460752b1 a=3 b=1 c=2` (cntpct low word, x20, x21, x22 = the
+doorbell function's x4, x3, x2: so the first 3D doorbell has x4=3, x3=1,
+x2=2 (job stamp 2)). Nothing printed after it in the photo, and the user
+reports the iPad later rebooted to iPadOS by itself. Earlier K1-only boots
+(no cave) stayed up for minutes, so the cave perturbs the system even without
+reads; when the reset happens relative to the photo is not known. Candidates:
+IOLog in the doorbell path (console lock or context), or the first kick of the
+GPU in this boot environment being fatal once its timing changes.
+Conclusions so far: (1) GPU core registers cannot be read at or just after the
+first 3D doorbell on iPadOS (reads hang, runs 12-15); (2) RAM-side job data
+(ring entry, channel block, records) are plain memory and safe to read.
+Plan: capture the 3D job from RAM at the first doorbells (stamps <= N only, no
+register reads), which is the original goal (Apple's working 3D task).
