@@ -63,7 +63,8 @@ int main(void)
 #else
 	setup();
 	test_call(rgx, lane, channel, 2);
-	check("iolog calls", iolog_n, 11);
+	check("iolog calls", iolog_n, 12);
+	check("done format", strcmp(iolog_log[11].fmt, "J81R done\n") == 0, 1);
 	check("hdr format", strcmp(iolog_log[0].fmt, "J81R hdr lane=%lx chan=%lx blk=%lx e=%x,%x,%x a=%lx b=%lx c=%lx\n") == 0, 1);
 	check("hdr lane", iolog_log[0].a[0], (uint64_t)lane);
 	check("hdr chan", iolog_log[0].a[1], (uint64_t)channel);

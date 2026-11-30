@@ -614,3 +614,12 @@ and read the IOLog lines from the log archive.
 Module `k1-cap7b` (gate stamps 2..4, header + block dump per doorbell, no
 register reads) added to `j81-ios-agx-3dkick-ram/` (SHA256SUMS lists k1-ctl7,
 k1-cap7, k1-cap7b); harness unchanged (applied=1).
+
+### Run 21 (2026-11-30 17:00): the dump scrolled by too fast to photograph; cap8 holds before the doorbell
+
+With `k1-cap7b` and `-V` the user saw one fast move of the console (the capture)
+but could not photograph it. `k1-cap8` (gate stamp 2 only) now: header +
+block dump, `J81R done`, then spins 5 s (cntpct) BEFORE it performs the
+doorbell store, so the screen stays still, and the system is not yet kicked
+while the user photographs. Host tests PASS (control and capture); harness:
+both patches applied, fixups decode to IOLog and site+8.

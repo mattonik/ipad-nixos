@@ -3,8 +3,9 @@
  * completes at the first doorbell. Entered by a plain `b` that replaces `mov w9, #0x11` at unslid 0xfffffff006690ff8 (x8 = R0,
  * x19 = lane, x23 = channel, x20/x21/x22 = the doorbell function's x4/x3/x2, x22 = the job stamp).
  *
- * The cave first performs the stock doorbell store itself (mov w9,#0x11; str w9,[x8,#0xb00]) and branches back to the instruction
- * after the original store, so the doorbell is rung exactly once. Only when the stamp (w22) is in [J81_GATE_LO, J81_GATE_HI] it
+ * The cave performs the stock doorbell store itself (mov w9,#0x11; str w9,[x8,#0xb00]) AFTER the optional dump and hold, and branches back to the instruction
+ * after the original store, so the doorbell is rung exactly once. After the dump (gated path only) it prints "J81R done" and spins J81_HOLD_TICKS
+ * counter ticks (default 5 s) so the console stays still for the camera BEFORE the doorbell is rung. Only when the stamp (w22) is in [J81_GATE_LO, J81_GATE_HI] it
  * prints, through IOLog, plain RAM: a header line (lane, channel, block kernel VA, the newest ring entry's three words, x20-x22)
  * and 80 words of the channel's firmware block at +0x100..+0x240 (the words at +0x140 and +0x200..+0x20c carry the record
  * pointers). Outside the gate it does the store only. J81_GATE_LO=1 with J81_GATE_HI=0 gives a control that never prints.
@@ -18,6 +19,13 @@
 #endif
 #ifndef J81_GATE_HI
 #define J81_GATE_HI 2
+#endif
+#ifndef J81_HOLD_TICKS
+#ifdef J81_AGX3DKICK_HOSTTEST
+#define J81_HOLD_TICKS 0
+#else
+#define J81_HOLD_TICKS 0x07270E00	/* 5 s at 24 MHz */
+#endif
 #endif
 .text
 .p2align 2
@@ -37,8 +45,6 @@ _j81_agx3dkick_entry:
  stp x29, x30, [sp, #0xf0]
  mrs x0, nzcv
  str x0, [sp, #0x100]
- mov w9, #0x11
- str w9, [x8, #0xb00]
  cmp w22, #J81_GATE_LO
  b.lo Ldone
  cmp w22, #J81_GATE_HI
@@ -71,7 +77,20 @@ _j81_agx3dkick_entry:
  mov x1, #80
  mov x2, #1
  bl Ldump
+ adr x0, Lfmt_done
+ bl Lcall
+ mrs x0, cntpct_el0
+ movz x1, #(J81_HOLD_TICKS & 0xffff)
+ movk x1, #(J81_HOLD_TICKS >> 16), lsl #16
+ add x1, x0, x1
+Lhold:
+ mrs x0, cntpct_el0
+ cmp x0, x1
+ b.lo Lhold
 Ldone:
+ ldr x8, [sp, #0xa0]
+ mov w9, #0x11
+ str w9, [x8, #0xb00]
  ldr x0, [sp, #0x100]
  msr nzcv, x0
  ldp x0, x1, [sp, #0x60]
@@ -139,6 +158,8 @@ _j81_print_iolog_b:
 #endif
 Lfmt_hdr:
  .asciz "J81R hdr lane=%lx chan=%lx blk=%lx e=%x,%x,%x a=%lx b=%lx c=%lx\n"
+Lfmt_done:
+ .asciz "J81R done\n"
 Lfmt_d:
  .asciz "J81R %05x %x %x %x %x %x %x %x %x\n"
 .p2align 2
