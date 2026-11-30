@@ -1,0 +1,67 @@
+6 shot(s) seen in the log, 6 asked for
+--- shot 1: g2k_spin256prog / spin256prog / kind w
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  compute read-back 2: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  g2fr: 00000000,00000000,00000000,00000000,00000001,00000000,00000000,00000000
+  g2p last: 00000001,00000001,00000000,00000000,00000000,00000100,00000001,00000000
+  g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1): 00000000,00000400,00000000,00000000,dead0001,dead0001,dead0001,dead0001
+  g2ev2 (hits, then offset/next word pairs): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g2ctx: 8 of 186 context words changed between 5 ms and the stall: 2:00000000->00000001 3:00000000->00000008 4:00000010->00000000 6:00000000->1d1aa005 7:00000000->00000002 26:c0144d00->c0144d68 28:00000000->1d1aa005 29:00000000->00000002
+  g2rgn (rgn diffs, tpc diffs, up to 3 x offset/new): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g1mk (compute output words 1008..1015: vertex markers 0x600D7E50+index): dead0001,dead0001,dead0001,dead0001,dead0001,dead0001,dead0001,dead0001
+  g1pb (PM+0x20, PM+0x24, PM+0x10, pool nz, tpc nz, rgn diff, tpc diff, rgn nz): 00000040,0000003f,c014c0a4,00000000,00000000,00000100,00000000,00000100
+--- shot 2: g5ik_spin256prog / spin256prog / kind w
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  compute read-back 2: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  g2fr: 00000000,00000000,00000000,00000000,00000001,00000000,00000000,00000000
+  g2p last: 00000001,00000001,00000000,00000000,00000000,00000100,00000001,00000000
+  g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1): 00000000,00000400,00000000,00000000,dead0001,dead0001,dead0001,dead0001
+  g2ev2 (hits, then offset/next word pairs): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g2ctx: 8 of 186 context words changed between 5 ms and the stall: 2:00000000->00000001 3:00000000->00000008 4:00000010->00000000 6:00000000->2aea27e9 7:00000000->00000002 26:c0144d00->c0144d68 28:00000000->2aea27e9 29:00000000->00000002
+  g2rgn (rgn diffs, tpc diffs, up to 3 x offset/new): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g1mk (compute output words 1008..1015: vertex markers 0x600D7E50+index): 600d7e50,600d7e51,600d7e52,dead0001,dead0001,dead0001,dead0001,dead0001
+  g1pb (PM+0x20, PM+0x24, PM+0x10, pool nz, tpc nz, rgn diff, tpc diff, rgn nz): 00000040,0000003f,c014c0a4,00000015,00000000,00000100,00000000,00000100
+--- shot 3: g5iskd_spin256prog / spin256prog / kind w
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  compute read-back 2: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  g2fr: 00000000,00000000,00000000,00000000,00000001,00000000,00000000,00000000
+  g2p last: 00000001,00000001,00000000,00000000,00000000,00000100,00000001,00000000
+  g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1): 00000000,00000400,00000000,00000000,dead0001,dead0001,dead0001,dead0001
+  g2ev2 (hits, then offset/next word pairs): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g2ctx: 8 of 186 context words changed between 5 ms and the stall: 2:00000000->00000001 3:00000000->00000008 4:00000010->00000000 6:00000000->399e6211 7:00000000->00000002 26:c0144d00->c0144d68 28:00000000->399e6211 29:00000000->00000002
+  g2rgn (rgn diffs, tpc diffs, up to 3 x offset/new): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g1mk (compute output words 1008..1015: vertex markers 0x600D7E50+index): 600d7e50,600d7e51,600d7e52,dead0001,dead0001,dead0001,dead0001,dead0001
+  g1pb (PM+0x20, PM+0x24, PM+0x10, pool nz, tpc nz, rgn diff, tpc diff, rgn nz): 00000040,0000003f,c014c0a4,00000015,00000000,00000100,00000000,00000100
+--- shot 4: g2skd_spin256prog / spin256prog / kind w
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  compute read-back 2: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  g2fr: 00000000,00000000,00000000,00000000,00000001,00000000,00000000,00000000
+  g2p last: 00000001,00000001,00000000,00000000,00000000,00000100,00000001,00000000
+  g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1): 00000000,00000400,00000000,00000000,dead0001,dead0001,dead0001,dead0001
+  g2ev2 (hits, then offset/next word pairs): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g2ctx: 8 of 186 context words changed between 5 ms and the stall: 2:00000000->00000001 3:00000000->00000008 4:00000010->00000000 6:00000000->46dcff84 7:00000000->00000002 26:c0144d00->c0144d68 28:00000000->46dcff84 29:00000000->00000002
+  g2rgn (rgn diffs, tpc diffs, up to 3 x offset/new): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g1mk (compute output words 1008..1015: vertex markers 0x600D7E50+index): dead0001,dead0001,dead0001,dead0001,dead0001,dead0001,dead0001,dead0001
+  g1pb (PM+0x20, PM+0x24, PM+0x10, pool nz, tpc nz, rgn diff, tpc diff, rgn nz): 00000040,0000003f,c014c0a4,00000000,00000000,00000100,00000000,00000100
+--- shot 5: g2k3_spin256prog / spin256prog / kind w
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  compute read-back 2: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  g2fr: 00000000,00000000,00000000,00000000,00000001,00000000,00000000,00000000
+  g2p last: 00000001,00000001,00000000,00000000,00000000,00000100,00000001,00000000
+  g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1): 00000000,00000400,00000000,00000000,dead0001,dead0001,dead0001,dead0001
+  g2ev2 (hits, then offset/next word pairs): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g2ctx: 8 of 186 context words changed between 5 ms and the stall: 2:00000000->00000001 3:00000000->00000008 4:00000010->00000000 6:00000000->5443e299 7:00000000->00000002 26:c0144d00->c0144d68 28:00000000->5443e299 29:00000000->00000002
+  g2rgn (rgn diffs, tpc diffs, up to 3 x offset/new): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g1mk (compute output words 1008..1015: vertex markers 0x600D7E50+index): dead0001,dead0001,dead0001,dead0001,dead0001,dead0001,dead0001,dead0001
+  g1pb (PM+0x20, PM+0x24, PM+0x10, pool nz, tpc nz, rgn diff, tpc diff, rgn nz): 00000040,0000003f,c014c0a4,00000000,00000000,00000100,00000000,00000100
+--- shot 6: g2dbg_spin256prog / spin256prog / kind w
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  compute read-back 2: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  g2fr: 00000000,00000000,00000000,00000000,00000001,00000000,00000000,00000000
+  g2p last: 00000001,00000001,00000000,00000000,00000000,00000100,00000001,00000000
+  g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1): 00000000,00000400,00000000,00000000,dead0001,dead0001,dead0001,dead0001
+  g2ev2 (hits, then offset/next word pairs): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g2ctx: 8 of 186 context words changed between 5 ms and the stall: 2:00000000->00000001 3:00000000->00000008 4:00000010->00000000 6:00000000->618211a7 7:00000000->00000002 26:c0144d00->c0144d68 28:00000000->618211a7 29:00000000->00000002
+  g2rgn (rgn diffs, tpc diffs, up to 3 x offset/new): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+  g1mk (compute output words 1008..1015: vertex markers 0x600D7E50+index): dead0001,dead0001,dead0001,dead0001,dead0001,dead0001,dead0001,dead0001
+  g1pb (PM+0x20, PM+0x24, PM+0x10, pool nz, tpc nz, rgn diff, tpc diff, rgn nz): 00000040,0000003f,c014c0a4,00000000,00000000,00000100,00000000,00000100
