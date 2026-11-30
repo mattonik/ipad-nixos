@@ -27,11 +27,13 @@ g_steps() {
   s="$s g1pm g1ta"; for i in $(seq 1 12); do s="$s g1p"; done
   if [ $x -ge 4 ]; then s="$s g1mk g1pb"; fi
   if [ $x -ge 7 ]; then for i in $(seq 1 8); do s="$s g1pf"; done; fi   # request 61: the first primitive block
+  if [ $x -ge 8 ]; then for i in $(seq 1 4); do s="$s g3clk"; done; fi   # batch CK: clock registers before the kick (one register per call)
   if [ $x -ge 6 ]; then for i in $(seq 1 3); do s="$s g1ax"; done; for i in $(seq 1 8); do s="$s g1rg"; done; fi   # request 60: PM aux page counts + scene record, region flag bytes
   if [ $x -ge 5 ]; then for i in $(seq 1 16); do s="$s g1pd"; done; for i in $(seq 1 4); do s="$s g1rd"; done; fi   # request 59: pool non-zero words (offset,value) + region/TPC words 0..15
   s="$s g2fr g2pc"
   if [ $x -ge 1 ]; then for i in $(seq 1 24); do s="$s g2ctx"; done; fi
   for i in $(seq 1 12); do s="$s g2p"; done
+  if [ $x -ge 8 ]; then for i in $(seq 1 4); do s="$s g3clk"; done; fi   # batch CK: at the stall
   if [ $x -ge 7 ]; then for i in $(seq 1 3); do s="$s g1ax"; done; fi   # S record after the 3D stall
   if [ $x -ge 1 ]; then for i in $(seq 1 24); do s="$s g2ctx"; done; s="$s g2rgn"; fi
   s="$s g2pc g2ev g2ev2 g2kick g2pc g2ev g2p"; for i in $(seq 1 13); do s="$s g2s"; done
@@ -53,6 +55,7 @@ for shot in "$@"; do
     h) body=$(g_steps $Q 1);;   # g + g2ctx (3D runner context, 5 ms and at the stall) + g2rgn (region/TPC diff), request 55
     x) body=$(g_steps $Q 2);;
     v) body=$(g_steps $Q 3);;
+    k) body=$(g_steps $Q 8);;   # u + g3clk x4 before the kick and x4 at the stall (batch CK)
     u) body=$(g_steps $Q 7);;   # z + g1pf x8 + g1ax x3 after the 3D (request 61)
     z) body=$(g_steps $Q 6);;   # y + g1ax x3 + g1rg x8 (request 60)
     y) body=$(g_steps $Q 5);;   # w + g1pd x12 + g1rd x4 (request 59)

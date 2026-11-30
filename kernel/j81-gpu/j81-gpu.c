@@ -2431,7 +2431,7 @@ static void f3_g1_put(u32 off, u32 v)
 }
 
 static u32 rgn0_snap[320], tpc0_snap[512];	/* g1rs (request 58): the region headers and TPC before the TA job */
-static u32 g1pd_at, g1rd_at, g1ax_at, g1rg_at, g1pf_at;
+static u32 g1pd_at, g1rd_at, g1ax_at, g1rg_at, g1pf_at, g3clk_at;
 
 static int f3_g1ta(void)
 {
@@ -2689,6 +2689,8 @@ static int f3_g2fr(void)
 	f3_g1_put(wk + 0x6ac, f3_rd(wk + 0x3a8));
 	f3_g1_put(wk + 0x6b0, 2);
 	f3_g1_put(wk + 0x868, 0x08002358);
+	if (f3_rd(F3_FLAGS) & 0x20)	/* request 65 (blob flag bit 5): the 3D start's skip word, firmware path 0x80009180 (RGX 0x130 = 0x4008) instead of the ISP kick */
+		f3_g1_put(wk + 0x878, 1);
 	if (f3_rd(F3_FLAGS) & 2) {	/* request 54/55 extras (blob flag bit 1): Mesa's G5P frag extras, restore words and eot_resume = eot (A9 record offsets) */
 		f3_g1_put(wk + 0x600, 0x01800000);
 		f3_g1_put(wk + 0x604, 0x00800000);
@@ -3139,6 +3141,22 @@ static int f3_g1pf(void)
 		f3.m2[i] = f3_rd(F3_PMPOOL + 0x1f000 + 32 * g1pf_at + 4 * i);
 	g1pf_at = (g1pf_at + 1) & 7;
 	f3.m2sel = 77;
+	return 0;
+}
+
+/* g3clk (batch CK, proposal 2026-11-30): ONE register per call, in the order CLK_STATUS 0x0008, CLK_CTRL 0x0000, 0x0004, SIDEKICK_IDLE 0x03c8 (all on the peek list), wraps after 4 calls. m2 = offset, value. m2sel 78, label mCK. A hang names the register by the call it happened in. */
+static int f3_g3clk(void)
+{
+	static const u32 regs[4] = { 0x0008, 0x0000, 0x0004, 0x03c8 };
+	u32 off = regs[g3clk_at & 3];
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = off;
+	f3.m2[1] = readl(core_regs + off);
+	g3clk_at = (g3clk_at + 1) & 3;
+	f3.m2sel = 78;
 	return 0;
 }
 
@@ -3826,6 +3844,7 @@ static int step_rearm(void)
 	g1ax_at = 0;
 	g1rg_at = 0;
 	g1pf_at = 0;
+	g3clk_at = 0;
 	memset(rgn0_snap, 0, sizeof(rgn0_snap));
 	memset(tpc0_snap, 0, sizeof(tpc0_snap));
 	memset(rgn_snap, 0, sizeof(rgn_snap));
@@ -4021,6 +4040,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g1pd();
 	else if (sysfs_streq(buf, "g1pf"))
 		ret = f3_g1pf();
+	else if (sysfs_streq(buf, "g3clk"))
+		ret = f3_g3clk();
 	else if (sysfs_streq(buf, "g1ax"))
 		ret = f3_g1ax();
 	else if (sysfs_streq(buf, "g1rg"))
@@ -4223,8 +4244,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 77)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : "PF", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 78)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : "CK", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)
