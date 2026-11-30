@@ -24,22 +24,25 @@ int main(void)
 {
 	memset(rgx, 0xee, sizeof(rgx));
 	w32(0x000, 0x11111111); w32(0x004, 0x22222222); w32(0x008, 0x33333333); w32(0x00c, 0x44444444);
-	w32(0x3c8, 0x55555555); w32(0x130, 0x66666666);
+	w32(0x3c8, 0x55555555); w32(0x130, 0x66666666); w32(0x20, 0x20202020);
 	test_call(rgx);
 
-	check("iolog calls", iolog_n, 9);
-	for (unsigned i = 0; i < 7; i++) {
-		unsigned k = i ? i + 1 : 0;		/* call 1 is the R0/PAR line */
-		check("pre format", strcmp(iolog_log[k].fmt, "J81R pre %u\n") == 0, 1);
-		check("pre index", iolog_log[k].a[0], i);
-	}
+	check("iolog calls", iolog_n, 2 + 14);
+	check("pre0 format", strcmp(iolog_log[0].fmt, "J81R pre %u\n") == 0, 1);
+	check("pre0 index", iolog_log[0].a[0], 0);
 	check("par format", strcmp(iolog_log[1].fmt, "J81R r0 %lx par %lx\n") == 0, 1);
 	check("par R0", iolog_log[1].a[0], (uint64_t)rgx);
 	check("par value", iolog_log[1].a[1], 0xfeed);
-	check("vals format", strcmp(iolog_log[8].fmt, "J81R vals %x %x %x %x %x %x\n") == 0, 1);
-	static const uint32_t want[6] = { 0x11111111, 0x22222222, 0x33333333, 0x44444444, 0x55555555, 0x66666666 };
-	for (int k = 0; k < 6; k++)
-		check("value", iolog_log[8].a[k], want[k]);
+	static const unsigned offs[7] = { 0x20, 0x130, 0x3c8, 0x8, 0xc, 0x4, 0x0 };
+	static const uint32_t vals[7] = { 0x20202020, 0x66666666, 0x55555555, 0x33333333, 0x44444444, 0x22222222, 0x11111111 };
+	for (unsigned k = 0; k < 7; k++) {
+		struct logrec *rd = &iolog_log[2 + 2 * k], *v = &iolog_log[3 + 2 * k];
+		check("rd format", strcmp(rd->fmt, "J81R rd %u +%x\n") == 0, 1);
+		check("rd index", rd->a[0], k + 1);
+		check("rd offset", rd->a[1], offs[k]);
+		check("val format", strcmp(v->fmt, "J81R = %x\n") == 0, 1);
+		check("val", v->a[0], vals[k]);
+	}
 
 	check("x0", test_regs[0], 0xa000);
 	check("x1", test_regs[1], 0xa001);

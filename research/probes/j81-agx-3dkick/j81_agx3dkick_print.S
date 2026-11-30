@@ -3,7 +3,8 @@
  * not panic, it prints the six RGX registers through the kernel's own IOLog and then carries on with the doorbell.
  *
  * Entered by a plain `b` that replaces `mov w9, #0x11` at unslid 0xfffffff006690ff8 (x8 = R0, the RGX register base).
- * (v3: after the entry marker it also prints R0 and the result of an AT S1E1R translation of it, PAR_EL1, which tells
+ * (v4: reads in the order +0x20, +0x130, +0x3c8, +0x8, +0xc, +0x4, +0x0, each as "J81R rd N +off" before and "J81R = value" after,
+ * because run 13 showed the first read (+0x0) never completes. v3: after the entry marker it also prints R0 and the result of an AT S1E1R translation of it, PAR_EL1, which tells
  * whether R0 is mapped without touching it.) It saves x0-x17, x29, x30 and NZCV on the stack, then for each register: prints "J81R pre N" (so that the last line
  * on the verbose console names a read that hung the bus), reads it with a plain 32-bit load into a stack slot. After
  * the six reads it prints them in one line, restores everything, executes the displaced `mov w9, #0x11` and branches
@@ -14,6 +15,19 @@
  * Frame (0x110): [sp+0x00..0x30) six variadic argument slots (Apple arm64 passes variadic arguments on the stack);
  * [sp+0x30+8*i] saved xi (i = 0..17); [sp+0xc0] x29, [sp+0xc8] x30, [sp+0xd0] NZCV; [sp+0xe0+8*k] the six values.
  */
+.macro READ idx, off
+ mov x9, #\idx
+ str x9, [sp]
+ mov x9, #\off
+ str x9, [sp, #8]
+ adr x0, Lfmt_rd
+ bl Lcall
+ ldr x8, [sp, #0x70]
+ ldr w9, [x8, #\off]
+ str x9, [sp]
+ adr x0, Lfmt_val
+ bl Lcall
+.endmacro
 .text
 .p2align 2
 .globl _j81_agx3dkick_start, _j81_agx3dkick_entry, _j81_print_iolog_b, _j81_print_ret_b, _j81_agx3dkick_end
@@ -48,56 +62,13 @@ _j81_agx3dkick_entry:
  str x9, [sp, #8]
  adr x0, Lfmt_par
  bl Lcall
- mov x9, #1
- str x9, [sp]
- adr x0, Lfmt_pre
- bl Lcall
- ldr x8, [sp, #0x70]
- ldr w9, [x8]
- str x9, [sp, #0xe0]
- mov x9, #2
- str x9, [sp]
- adr x0, Lfmt_pre
- bl Lcall
- ldr x8, [sp, #0x70]
- ldr w9, [x8, #0x4]
- str x9, [sp, #0xe8]
- mov x9, #3
- str x9, [sp]
- adr x0, Lfmt_pre
- bl Lcall
- ldr x8, [sp, #0x70]
- ldr w9, [x8, #0x8]
- str x9, [sp, #0xf0]
- mov x9, #4
- str x9, [sp]
- adr x0, Lfmt_pre
- bl Lcall
- ldr x8, [sp, #0x70]
- ldr w9, [x8, #0xc]
- str x9, [sp, #0xf8]
- mov x9, #5
- str x9, [sp]
- adr x0, Lfmt_pre
- bl Lcall
- ldr x8, [sp, #0x70]
- ldr w9, [x8, #0x3c8]
- str x9, [sp, #0x100]
- mov x9, #6
- str x9, [sp]
- adr x0, Lfmt_pre
- bl Lcall
- ldr x8, [sp, #0x70]
- ldr w9, [x8, #0x130]
- str x9, [sp, #0x108]
- ldp x9, x10, [sp, #0xe0]
- stp x9, x10, [sp]
- ldp x9, x10, [sp, #0xf0]
- stp x9, x10, [sp, #0x10]
- ldp x9, x10, [sp, #0x100]
- stp x9, x10, [sp, #0x20]
- adr x0, Lfmt_vals
- bl Lcall
+ READ 1, 0x20
+ READ 2, 0x130
+ READ 3, 0x3c8
+ READ 4, 0x8
+ READ 5, 0xc
+ READ 6, 0x4
+ READ 7, 0x0
  ldr x0, [sp, #0xd0]
  msr nzcv, x0
  ldp x0, x1, [sp, #0x30]
@@ -129,7 +100,9 @@ Lfmt_pre:
  .asciz "J81R pre %u\n"
 Lfmt_par:
  .asciz "J81R r0 %lx par %lx\n"
-Lfmt_vals:
- .asciz "J81R vals %x %x %x %x %x %x\n"
+Lfmt_rd:
+ .asciz "J81R rd %u +%x\n"
+Lfmt_val:
+ .asciz "J81R = %x\n"
 .p2align 2
 _j81_agx3dkick_end:

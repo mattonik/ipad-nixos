@@ -507,3 +507,20 @@ v3 cave: after `pre 0` it prints R0 and PAR_EL1 from `AT S1E1R` on R0 (no
 access to R0): PAR bit 0 = 0 means mapped, 1 = translation fault, attribute
 bits show device vs normal memory. Module `j81-ios-agx-3dkick-print3/k1-print3`.
 Host test: PASS (9 IOLog calls, 105 cave words). Harness unchanged.
+
+### Run 13 (2026-11-30 16:02): R0 is mapped device memory at the GPU core; the first read still hangs
+
+Phone photos of the console with `k1-print3`: `J81R pre 0`, `J81R r0 <ptr> par 201000b00`,
+`J81R pre 1`, then the freeze/reset. PAR_EL1 = 0x201000b00: F=0 (translation
+succeeded), PA[47:12] = 0x201000 so R0 maps physical 0x201000000 (the Rogue
+core, as in the DT `reg[0]`), ATTR = 0x00 (Device-nGnRnE), NS=1, SH outer. So
+R0 is the GPU core register page, correctly mapped, and the read of R0+0x0
+(CLK_CTRL low) at the first 3D doorbell does not complete (bus hang or an
+SError with no console text). With the GPU domain up that read works on
+Linux, so on iPadOS the domain may be off at that moment, or reads of +0x0
+are special. Not yet separated.
+v4 cave: reads in the order +0x20 (CORE_REVISION), +0x130, +0x3c8, +0x8, +0xc,
++0x4, +0x0, each as `J81R rd N +off` before and `J81R = value` after, so the
+console names the first offset that hangs and shows every value that returned.
+Module `j81-ios-agx-3dkick-print4/k1-print4`; host test PASS (16 IOLog calls,
+132 cave words).
