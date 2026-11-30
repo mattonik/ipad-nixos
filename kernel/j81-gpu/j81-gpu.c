@@ -3160,6 +3160,27 @@ static int f3_g3clk(void)
 	return 0;
 }
 
+/* g3clkw (batch CK2, Martin approved 2026-11-30): ONE store to CLK_CTRL hi (RGX 0x0004). Batch CK read hi = 0xa02aaa00: bits 54..59 (FB_TLCACHE, FBDC, FBC) and 32..39 are OFF. Variant A (blob flag bit 6 clear): set the three pairs to AUTO (hi |= 0x0a800000 -> 0xaaaaaa00). Variant B (flag bit 6 set): also bits 32..39 (hi |= 0xaa -> 0xaaaaaaaa). Only ever ORs AUTO into fields that read OFF; read-back included. m2 = offset, before, written, read-back, variant. m2sel 79, label mCW */
+static int f3_g3clkw(void)
+{
+	u32 before, want;
+	bool b = !!(f3_rd(F3_FLAGS) & 0x40);
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	before = readl(core_regs + 0x0004);
+	want = before | 0x0a800000u | (b ? 0xaau : 0);
+	writel(want, core_regs + 0x0004);
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[0] = 0x0004;
+	f3.m2[1] = before;
+	f3.m2[2] = want;
+	f3.m2[3] = readl(core_regs + 0x0004);
+	f3.m2[4] = b;
+	f3.m2sel = 79;
+	return 0;
+}
+
 /* g2ctx (read only, request 55): the 3D runner context, 8 words per call, 24 calls (0x2e8 bytes at heap 0x177c8, the base g2pc found in every run); m2sel 67, label mKy */
 static int f3_g2ctx(void)
 {
@@ -4042,6 +4063,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g1pf();
 	else if (sysfs_streq(buf, "g3clk"))
 		ret = f3_g3clk();
+	else if (sysfs_streq(buf, "g3clkw"))
+		ret = f3_g3clkw();
 	else if (sysfs_streq(buf, "g1ax"))
 		ret = f3_g1ax();
 	else if (sysfs_streq(buf, "g1rg"))
@@ -4244,8 +4267,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 78)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : "CK", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 79)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)

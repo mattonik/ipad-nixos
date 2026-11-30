@@ -27,20 +27,20 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
             if m: got += [int(x, 16) for x in m.group(1).split(",")]
     failed = [l for l in lines if l.startswith("stage=failed")]
     print(f"--- shot {n}: {blob} / {cn} / kind {kind}")
-    for k, blk in enumerate((got[:rw], got[rw:2 * rw]), 1) if kind in ("g", "h", "x", "v", "w", "y", "z", "u", "k") else [(1, got[:rw])]:
+    for k, blk in enumerate((got[:rw], got[rw:2 * rw]), 1) if kind in ("g", "h", "x", "v", "w", "y", "z", "u", "k", "l") else [(1, got[:rw])]:
         if len(blk) < rw: print(f"  compute read-back {k}: only {len(blk)} of {rw} words"); continue
         bad = [i for i in range(rw) if blk[i] != want[i]]
         print(f"  compute read-back {k}: {'PASS' if not bad else 'FAIL'}: {rw - len(bad)} of {rw} words right, {sum(1 for w in blk if w != 0xdead0001)} differ from the sentinel")
-    if kind in ("g", "h", "x", "v", "w", "y", "z", "u", "k"):
+    if kind in ("g", "h", "x", "v", "w", "y", "z", "u", "k", "l"):
         for key, title in (("mKo", "g2fr"), ("mKp", "g2p last"), ("mKq", "g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1)"), ("mKx", "g2ev2 (hits, then offset/next word pairs)")):
             v = []
             for l in lines:
                 if l.startswith("stage=after-write"):
                     m = re.search(r" %s=([0-9a-f,]+)" % key, l)
                     if m: v.append(m.group(1))
-            if v and key in ("mPD", "mRD", "mAX", "mRG", "mPF", "mCK"): print(f"  {title}: " + " | ".join(v))
+            if v and key in ("mPD", "mRD", "mAX", "mRG", "mPF", "mCK", "mCW"): print(f"  {title}: " + " | ".join(v))
             elif v: print(f"  {title}: {v[-1]}")
-    if kind in ("h", "x", "v", "w", "y", "z", "u", "k"):
+    if kind in ("h", "x", "v", "w", "y", "z", "u", "k", "l"):
         ctx = []
         for l in lines:
             if l.startswith("stage=after-write-g2ctx"):
@@ -50,12 +50,12 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
             a1 = [w for c in ctx[:24] for w in c][:186]; a2 = [w for c in ctx[24:] for w in c][:186]
             d = [(i, a1[i], a2[i]) for i in range(186) if a1[i] != a2[i]]
             print("  g2ctx: %d of 186 context words changed between 5 ms and the stall: %s" % (len(d), " ".join("%d:%08x->%08x" % x for x in d[:12])))
-        for key, title in (("mKz", "g2rgn (rgn diffs, tpc diffs, up to 3 x offset/new)"), (r"mK\{", "g2x4 (0x210 0x218 0x220 0x230 0x390 0x398 0x130 0x130)"), (r"mK\}", "g1mk (compute output words 1008..1015: vertex markers 0x600D7E50+index)"), ("mPF", "g1pf (primitive block pool+0x1f000.., 8 words/call)"), ("mCK", "g3clk (offset, value; calls: CLK_STATUS 0x8, CLK_CTRL 0x0, 0x4, SIDEKICK_IDLE 0x3c8)"), ("mAX", "g1ax (call 0: aux page nz counts 4/word; calls 1-2: PM +0x80..0xbc)"), ("mRG", "g1rg (region flag bytes, 32 per call, 4 per word)"), ("mPD", "g1pd (pool non-zero words: offset,value x4; last call)"), ("mRD", "g1rd (RGN words 4n..4n+3, TPC words 4n..4n+3; last call)"), ("mK~", "g1pb (PM+0x20, PM+0x24, PM+0x10, pool nz, tpc nz, rgn diff, tpc diff, rgn nz)")):
+        for key, title in (("mKz", "g2rgn (rgn diffs, tpc diffs, up to 3 x offset/new)"), (r"mK\{", "g2x4 (0x210 0x218 0x220 0x230 0x390 0x398 0x130 0x130)"), (r"mK\}", "g1mk (compute output words 1008..1015: vertex markers 0x600D7E50+index)"), ("mPF", "g1pf (primitive block pool+0x1f000.., 8 words/call)"), ("mCW", "g3clkw (offset, CLK_CTRL hi before, written, read-back, variant B)"), ("mCK", "g3clk (offset, value; calls: CLK_STATUS 0x8, CLK_CTRL 0x0, 0x4, SIDEKICK_IDLE 0x3c8)"), ("mAX", "g1ax (call 0: aux page nz counts 4/word; calls 1-2: PM +0x80..0xbc)"), ("mRG", "g1rg (region flag bytes, 32 per call, 4 per word)"), ("mPD", "g1pd (pool non-zero words: offset,value x4; last call)"), ("mRD", "g1rd (RGN words 4n..4n+3, TPC words 4n..4n+3; last call)"), ("mK~", "g1pb (PM+0x20, PM+0x24, PM+0x10, pool nz, tpc nz, rgn diff, tpc diff, rgn nz)")):
             v = []
             for l in lines:
                 if l.startswith("stage=after-write"):
                     m = re.search(r" %s=([0-9a-f,]+)" % key, l)
                     if m: v.append(m.group(1))
-            if v and key in ("mPD", "mRD", "mAX", "mRG", "mPF", "mCK"): print(f"  {title}: " + " | ".join(v))
+            if v and key in ("mPD", "mRD", "mAX", "mRG", "mPF", "mCK", "mCW"): print(f"  {title}: " + " | ".join(v))
             elif v: print(f"  {title}: {v[-1]}")
     if failed: print("  " + failed[0][:200])
