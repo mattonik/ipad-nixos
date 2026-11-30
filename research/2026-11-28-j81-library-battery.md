@@ -490,3 +490,20 @@ branch target. Rebuilt; harness unchanged (slide 0). New module
 `artifacts/live/private/j81-ios-agx-3dkick-print2/k1-print2`
 (SHA256SUMS next to it). Lesson: a PongoOS-phase exception shows on the iPad
 screen in `-V` boot; the host harness cannot catch slide-dependent code.
+
+### Run 12 (2026-11-30 15:55): printing cave reached; first RGX read hangs
+
+Phone photos of the verbose console with `k1-print2`: the kernel booted to
+userland (OSCAR `Heap size=19312`), then the last two console lines are
+`J81R pre 0` and `J81R pre 1`, then nothing (and the reset ~6 s later). So:
+the patched site IS reached at the first 3D doorbell, IOLog works from that
+context, and the CPU stops at the first read, R0+0x0 (CLK_CTRL low), which is
+the first instruction after `pre 1`. Either that read hangs the bus (GPU
+register block gated or unpowered at this point on iPadOS) or R0 is not what
+the static decode says (a data abort with no panic text on the production
+console would look the same). Stage 1 never got past this read, which
+explains runs 8-10 as well.
+v3 cave: after `pre 0` it prints R0 and PAR_EL1 from `AT S1E1R` on R0 (no
+access to R0): PAR bit 0 = 0 means mapped, 1 = translation fault, attribute
+bits show device vs normal memory. Module `j81-ios-agx-3dkick-print3/k1-print3`.
+Host test: PASS (9 IOLog calls, 105 cave words). Harness unchanged.

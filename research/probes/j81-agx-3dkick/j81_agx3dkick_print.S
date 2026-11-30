@@ -3,7 +3,8 @@
  * not panic, it prints the six RGX registers through the kernel's own IOLog and then carries on with the doorbell.
  *
  * Entered by a plain `b` that replaces `mov w9, #0x11` at unslid 0xfffffff006690ff8 (x8 = R0, the RGX register base).
- * It saves x0-x17, x29, x30 and NZCV on the stack, then for each register: prints "J81R pre N" (so that the last line
+ * (v3: after the entry marker it also prints R0 and the result of an AT S1E1R translation of it, PAR_EL1, which tells
+ * whether R0 is mapped without touching it.) It saves x0-x17, x29, x30 and NZCV on the stack, then for each register: prints "J81R pre N" (so that the last line
  * on the verbose console names a read that hung the bus), reads it with a plain 32-bit load into a stack slot. After
  * the six reads it prints them in one line, restores everything, executes the displaced `mov w9, #0x11` and branches
  * back to the instruction after the patch site. The branch to IOLog (_j81_print_iolog_b) and the branch back
@@ -34,6 +35,18 @@ _j81_agx3dkick_entry:
  mov x9, #0
  str x9, [sp]
  adr x0, Lfmt_pre
+ bl Lcall
+ ldr x8, [sp, #0x70]
+ str x8, [sp]
+#ifdef J81_AGX3DKICK_HOSTTEST
+ mov x9, #0xfeed
+#else
+ at s1e1r, x8
+ isb
+ mrs x9, par_el1
+#endif
+ str x9, [sp, #8]
+ adr x0, Lfmt_par
  bl Lcall
  mov x9, #1
  str x9, [sp]
@@ -114,6 +127,8 @@ _j81_print_iolog_b:
 #endif
 Lfmt_pre:
  .asciz "J81R pre %u\n"
+Lfmt_par:
+ .asciz "J81R r0 %lx par %lx\n"
 Lfmt_vals:
  .asciz "J81R vals %x %x %x %x %x %x\n"
 .p2align 2

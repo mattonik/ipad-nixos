@@ -27,15 +27,19 @@ int main(void)
 	w32(0x3c8, 0x55555555); w32(0x130, 0x66666666);
 	test_call(rgx);
 
-	check("iolog calls", iolog_n, 8);
-	for (unsigned i = 0; i < 7 && i < iolog_n; i++) {
-		check("pre format", strcmp(iolog_log[i].fmt, "J81R pre %u\n") == 0, 1);
-		check("pre index", iolog_log[i].a[0], i);
+	check("iolog calls", iolog_n, 9);
+	for (unsigned i = 0; i < 7; i++) {
+		unsigned k = i ? i + 1 : 0;		/* call 1 is the R0/PAR line */
+		check("pre format", strcmp(iolog_log[k].fmt, "J81R pre %u\n") == 0, 1);
+		check("pre index", iolog_log[k].a[0], i);
 	}
-	check("vals format", strcmp(iolog_log[7].fmt, "J81R vals %x %x %x %x %x %x\n") == 0, 1);
+	check("par format", strcmp(iolog_log[1].fmt, "J81R r0 %lx par %lx\n") == 0, 1);
+	check("par R0", iolog_log[1].a[0], (uint64_t)rgx);
+	check("par value", iolog_log[1].a[1], 0xfeed);
+	check("vals format", strcmp(iolog_log[8].fmt, "J81R vals %x %x %x %x %x %x\n") == 0, 1);
 	static const uint32_t want[6] = { 0x11111111, 0x22222222, 0x33333333, 0x44444444, 0x55555555, 0x66666666 };
 	for (int k = 0; k < 6; k++)
-		check("value", iolog_log[7].a[k], want[k]);
+		check("value", iolog_log[8].a[k], want[k]);
 
 	check("x0", test_regs[0], 0xa000);
 	check("x1", test_regs[1], 0xa001);
