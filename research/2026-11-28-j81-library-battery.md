@@ -366,3 +366,16 @@ Harness on the retained 19H394 kernel: `J81_AGX3DKICK_EMIT prepared=1`,
 SHA256SUMS there). Read the result from the boot log archive: the line
 `AGXk: Starting GPU driver. Available features: K1` shows the KPF ran
 (then check the probe patch separately: panic report or none).
+
+### K1 probe run 4 (2026-11-30 14:28): marker absent
+
+palera1n printed "Booting Kernel..." at 14:28:12 (after one PongoOS stall,
+rerun). Opened Maps with 3D buildings: no panic, no reboot. Log archive
+(`artifacts/live/private/j81-ios-agx-3dkick-04`): boot 14:28:49, AGXk startup
+line reads `Available features: release` (not `K1`), GPU firmware booted
+normally, PMU fault data panic count 1 / unexpected resets 1 / wdog (history
+of the earlier boot). So the combined module's patches did not take effect
+on the device although the host harness applied both. The earlier J1 module
+did work through the same palera1n flow. Next: bisect on the device with a
+K1-only module (same component, capture removed) to separate "module not run /
+component broke" from "capture component prevents the finish phase".
