@@ -597,3 +597,20 @@ IOLog and site+8. Modules in `artifacts/live/private/j81-ios-agx-3dkick-ram/`
 Run the control first: if the iPad still resets after the first doorbell
 with the control, the cave's store/skip is the problem and not IOLog.
 v6 cave and tests kept as `*_v6*.txt`.
+
+### Runs 18/19 (2026-11-30 16:42/16:47): the verbose boot itself restarts the iPad
+
+Control cave (`k1-ctl7`, never prints) with `-V`: the iPad restarts by itself
+about 30 s after "Booting Kernel...". The K1-only module (no probe patch at
+all) with `-V`: the same, about 30 s. Earlier K1-only boots WITHOUT `-V`
+(runs 5 and 7) stayed up. So the restarts in every `-V` run (8-19) are not
+caused by our cave; the `-V` palera1n boot dies around the first GPU
+doorbell (about the time `OSCAR: Heap size` appears) by itself. Consequence:
+the readings "the first register read hangs" (runs 12-15) are not proven:
+the system may simply have died at that moment for the unrelated reason,
+and the console froze with it. The doorbell args from run 17 (a=3, b=1, c=2)
+and the RAM-side plan stand. Next: run WITHOUT `-V` so the iPad survives,
+and read the IOLog lines from the log archive.
+Module `k1-cap7b` (gate stamps 2..4, header + block dump per doorbell, no
+register reads) added to `j81-ios-agx-3dkick-ram/` (SHA256SUMS lists k1-ctl7,
+k1-cap7, k1-cap7b); harness unchanged (applied=1).
