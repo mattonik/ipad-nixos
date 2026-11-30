@@ -794,3 +794,22 @@ offline routes to Apple's real frame job). Request 65's result is now in
 request 63 (compute CLK_STATUS bit 10 poll op), request 65's event-record
 experiments, the Linux fw-layout patch series (request 64). The 19H394 iPad5,3
 dyld shared cache download still needs Martin's permission.
+
+### Request 67 result (2026-11-30 18:26): Apple queues its job like ours, but through META's uncached window
+
+Copied to `research/2026-11-30-request67-ipados-result/`. Key points: ring entry word 1 =
+the kext translator `(u32)(va+0x40000000) | region` with region 0x40000000
+(META segment 2, the uncached window), so "bit 31 cleared" is the window, not a
+quirk; word 2 (x2) is the pointer-ring end in words (stamp 2 = first job of a
+channel, not a special job); channel head A = 0x40 bytes laid out like
+Orchard's `s8003_channel_init` (B control block, C pointer ring, D stamps),
+C's first pair = {command 0x432bc000, record 0x43234000}; the lane size
+table = per-engine record sizes rounded to 0x40 (TA 0x580, 3D 0x8c0, compute
+0x2c0, a fourth engine 0x600). One systematic difference from our job: Apple and
+Orchard use the uncached window for root objects, we use the cached window
+(0xc...) for everything: cache staleness of the S record (TA PM store -> 3D
+start load) is a candidate for the pixel-task blocker (inferred, not proven).
+Ranked experiments: 1a compute shot with the uncached window (flag), 1b TA+3D
+with it, 2 Apple's head words, 3 compute cut-off (request 63). iPadOS: the
+record address from C's pair is kernel VA(A) + 0x33f80 (run 26 numbers),
+command A + 0xbbf80, one more cave variant could print the real first record.
