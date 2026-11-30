@@ -544,3 +544,22 @@ returns to the instruction after the original store (doorbell rung once).
 Host test PASS (doorbell stored, 17 IOLog calls, 140 cave words); harness
 checks decode: IOLog branch and return branch (site+8 = 0xfffffff006691000).
 Module `j81-ios-agx-3dkick-print5/k1-print5`.
+
+### Run 15 (2026-11-30 16:26): the read hangs even after the doorbell store
+
+Phone photos with `k1-print5` (boot 16:25:5x): `J81R pre 0`, `J81R kicked`,
+`J81R r0 <ptr> par 201000b00`, `J81R rd 1 +20`, then nothing. So the doorbell
+store at +0xb00 completes (it printed `kicked`), and the core-ID read right
+after it still never completes. The core is not readable at the first 3D
+doorbell and the store does not make it readable (at least not immediately,
+or not before a read that needs the CPU to service something). Reading
+registers at this point is a dead end; the first doorbell is probably issued
+with the core gated and woken by something later (hardware auto-wake or the
+kext's power code), or the register bus is blocked until an interrupt is
+taken.
+v6 cave (no reads): does the doorbell store itself and prints one line per
+doorbell, `J81R k t=<cntpct> a=<x20> b=<x21> c=<x22>`, to learn how many
+doorbells there are, when they happen and which job stamps they carry; it
+then returns after the original store. Module
+`j81-ios-agx-3dkick-print6/k1-print6`; v5 cave with the reads is kept as
+`j81_agx3dkick_print_v5_reads.S.txt`. Host test PASS (47 cave words).

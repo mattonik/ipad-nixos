@@ -18,6 +18,9 @@ _test_call:
  adrp x1, _test_saved_sp@PAGE
  str x2, [x1, _test_saved_sp@PAGEOFF]
  mov x8, x0
+ movz x20, #0x2020
+ movz x21, #0x2121
+ movz x22, #0x2222
  movz x0, #0xa000
  movz x1, #0xa001
  movz x2, #0xa002
