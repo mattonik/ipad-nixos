@@ -439,3 +439,20 @@ K1 line is missing from that boot's archive because the boot's unified log
 was lost with the reset, not because the patch phase failed.
 Next: repeat with a phone video of the screen from 45 s after
 "Booting Kernel" until the restart, step through frames for any panic text.
+
+### Run 9/10 (2026-11-30 15:41, verbose boot with video attempt): same stop point
+
+Phone photos again (not stored): the console ends at the same line as run 8,
+`OSCAR: Heap size=19312` (OSCAR bootUpTime 52 s), then the iPad restarts. No
+panic text on screen: production iOS kernels do not draw panic output on the
+verbose console, so screen capture cannot deliver x0..x17. The stop point is
+the same in two runs, so the event is deterministic (first 3D doorbell, or a
+hang) rather than a timing artefact.
+Plan (stage 2 variant): replace the planned fault with a printing cave that
+saves registers, calls the kernel's own console printf (`kprintf`/`printf`,
+address located offline in the retained 19H394 kernel) with the register
+values and a format string held in the cave, restores everything and falls
+through to the displaced `mov w9,#0x11` so the kernel continues. The verbose
+console then shows CLK_CTRL/CLK_STATUS etc. on screen to photograph, and the
+iPad is not reset. Needs the same harness plus independent review before a
+device run.
