@@ -384,3 +384,16 @@ K1-only module built (capture component removed from `kpf_components[]`,
 no `J81_AGX3DKICK_DEVICE_BUILD`): `artifacts/live/private/j81-ios-agx-3dkick-k1only/k1-only`,
 SHA-256 745d3e98710af2926e2cf9688e56463a011aa05711f2e5ac2c4ddf5aef4f6ae4.
 Device run pending.
+
+### K1-only run 5 (2026-11-30 14:48): marker present
+
+Archive `artifacts/live/private/j81-ios-agx-3dkick-05`: boot 14:48:17, AGXk
+startup line `Available features: K1`. So the K1 component works on the device
+through palera1n; the failure in run 4 comes from the combined module (capture
+component first, K1 second). Mach-O layout of both modules is the same shape
+(no load problem visible). Built bisect step 2: combined module with K1 first,
+capture second: `artifacts/live/private/j81-ios-agx-3dkick-k1first/k1-first`,
+SHA-256 00a77e34d0400783978eec66661e6d29adcbce18c6ae6d71cbdda0f4fba1b551;
+harness on the retained kernel: EMIT prepared=1, K1 applied=1, AGX3DKICK
+PATCH applied=1. Device run pending: K1 in the log means K1 survives the
+capture component; Maps 3D then shows whether the capture fires.
