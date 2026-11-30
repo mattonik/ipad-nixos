@@ -7,9 +7,10 @@
  * after the original store, so the doorbell is rung exactly once. After the dump (gated path only) it prints "J81R done" and spins J81_HOLD_TICKS
  * counter ticks (default 5 s) so the console stays still for the camera BEFORE the doorbell is rung. Only when the stamp (w22) is in [J81_GATE_LO, J81_GATE_HI] it
  * prints, through IOLog, plain RAM: a header line (lane, channel, block kernel VA, the newest ring entry's three words, x20-x22)
- * and plain dumps of the three kernel buffers the channel object points to (run 23 decoded them: [x23+0x100], [x23+0x108], [x23+0x110]
- * are the kernel VAs of the buffers whose GPU VAs are at +0x120, +0x128, +0x130; the first is the job record the ring entry points at):
- * tag 4: [x23+0x100], 560 words (0x8c0 bytes); tag 5: [x23+0x108], 24 words; tag 6: [x23+0x110], 24 words. [x23+0x120] (a GPU VA) is never read. Outside the gate it does the store only. J81_GATE_LO=1 with J81_GATE_HI=0 gives a control that never prints.
+ * and plain dumps of kernel memory the channel object points to (run 23/24 decoded: [x23+0x100] is the kernel VA of the command the ring
+ * entry points at, [x23+0x108] the kernel VA of the buffer whose GPU VA is at +0x128): tag 4: the command, [x23+0x100], 16 words; tag 5: the
+ * 4 KiB page holding [x23+0x108], 1024 words; tag 6: the next page, 1024 words (the command's record pointer 0xe1c0209050 sits one page
+ * after that buffer's GPU VA 0xe1c0208570). All-zero lines are skipped. [x23+0x120] (a GPU VA) is never read. Outside the gate it does the store only. J81_GATE_LO=1 with J81_GATE_HI=0 gives a control that never prints.
  *
  * Frame (0x130): [sp+0x00..0x60) twelve variadic argument slots; [sp+0x60+8*i] saved xi (i=0..17); [sp+0xf0] x29, [sp+0xf8] x30,
  * [sp+0x100] NZCV, [sp+0x108] Ldump's return address, [sp+0x110] address, [sp+0x118] words left, [sp+0x120] tag, [sp+0x128] offset.
@@ -73,15 +74,18 @@ _j81_agx3dkick_entry:
  adr x0, Lfmt_hdr
  bl Lcall
  ldr x0, [x23, #0x100]
- mov x1, #560
+ mov x1, #16
  mov x2, #4
  bl Ldump
  ldr x0, [x23, #0x108]
- mov x1, #24
+ bic x0, x0, #0xfff
+ mov x1, #1024
  mov x2, #5
  bl Ldump
- ldr x0, [x23, #0x110]
- mov x1, #24
+ ldr x0, [x23, #0x108]
+ bic x0, x0, #0xfff
+ add x0, x0, #0x1000
+ mov x1, #1024
  mov x2, #6
  bl Ldump
  adr x0, Lfmt_done

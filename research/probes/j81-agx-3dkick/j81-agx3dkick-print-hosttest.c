@@ -7,7 +7,7 @@
 
 uint64_t test_regs[24], test_entry_sp, test_saved_sp;
 uint32_t iolog_n;
-struct logrec { const char *fmt; uint64_t a[12]; } iolog_log[128];
+struct logrec { const char *fmt; uint64_t a[12]; } iolog_log[512];
 extern void test_call(void *r0, void *lane, void *channel, uint64_t stamp);
 extern uint32_t j81_agx3dkick_start[], j81_agx3dkick_end[];
 static uint8_t rgx[0x1000] __attribute__((aligned(16)));
@@ -16,9 +16,8 @@ static uint8_t ring_ctl[0x20] __attribute__((aligned(16)));
 static uint8_t ring[256 * 20] __attribute__((aligned(16)));
 static uint8_t channel[0x200] __attribute__((aligned(16)));
 static uint8_t block[0x400] __attribute__((aligned(16)));
-static uint8_t bufA[0x900] __attribute__((aligned(16)));
-static uint8_t bufB[0x60] __attribute__((aligned(16)));
-static uint8_t bufC[0x60] __attribute__((aligned(16)));
+static uint8_t bufA[0x100] __attribute__((aligned(16)));
+static uint8_t pages[0x2000] __attribute__((aligned(4096)));
 static int fails;
 static void check(const char *what, uint64_t got, uint64_t want)
 {
@@ -39,12 +38,11 @@ static void setup(void)
 	for (unsigned i = 0x140; i < 0x1c0; i += 4) w32(lane, i, 0x20000000u + i);
 	for (unsigned i = 0; i < 0x118; i += 4) w32(channel, i, 0x10000000u + i);
 	w64(channel, 0x128, 0x5555);
-	w64(channel, 0x100, (uint64_t)bufA); w64(channel, 0x108, (uint64_t)bufB); w64(channel, 0x110, (uint64_t)bufC);
+	w64(channel, 0x100, (uint64_t)bufA); w64(channel, 0x108, (uint64_t)(pages + 0x570));
 	for (unsigned i = 0; i < sizeof(bufA); i += 4) w32(bufA, i, 0x40000000u + i);
-	for (unsigned i = 0; i < sizeof(bufB); i += 4) w32(bufB, i, 0x50000000u + i);
-	for (unsigned i = 0; i < sizeof(bufC); i += 4) w32(bufC, i, 0x60000000u + i);
-	memset(bufA + 80 * 4, 0, 80 * 4);	/* lines 10..19 of the first dump are all zero: skipped */
-	memset(bufC, 0, sizeof(bufC));		/* the whole third dump is zero */
+	memset(pages, 0, sizeof(pages));
+	for (unsigned i = 0x100; i < 0x180; i += 4) w32(pages, i, 0x50000000u + i);		/* page 1: lines 8..15 non-zero */
+	for (unsigned i = 0x1000 + 0x40; i < 0x1000 + 0x60; i += 4) w32(pages, i, 0x60000000u + i);	/* page 2: one line */
 	for (unsigned i = 0; i < sizeof(block) / 4; i++) w32(block, i * 4, 0x10000000u + i);
 }
 static void common(uint64_t stamp)
@@ -76,7 +74,7 @@ int main(void)
 #else
 	setup();
 	test_call(rgx, lane, channel, 2);
-	check("iolog calls", iolog_n, 1 + (70 - 10) + 3 + 0 + 1);
+	check("iolog calls", iolog_n, 1 + 2 + 4 + 1 + 1);
 	check("hdr format", strcmp(iolog_log[0].fmt, "J81R hdr lane=%lx chan=%lx blk=%lx e=%x,%x,%x a=%lx b=%lx c=%lx\n") == 0, 1);
 	check("hdr lane", iolog_log[0].a[0], (uint64_t)lane);
 	check("hdr chan", iolog_log[0].a[1], (uint64_t)channel);
@@ -87,7 +85,7 @@ int main(void)
 	check("hdr a", iolog_log[0].a[6], 3);
 	check("hdr b", iolog_log[0].a[7], 1);
 	check("hdr c", iolog_log[0].a[8], 2);
-	struct { uint8_t *base; unsigned lines, tag; } rg[3] = { { bufA, 70, 4 }, { bufB, 3, 5 }, { bufC, 3, 6 } };
+	struct { uint8_t *base; unsigned lines, tag; } rg[3] = { { bufA, 2, 4 }, { pages, 128, 5 }, { pages + 0x1000, 128, 6 } };
 	unsigned li = 1;
 	for (int g = 0; g < 3; g++)
 		for (unsigned l = 0; l < rg[g].lines; l++) {
@@ -112,7 +110,7 @@ int main(void)
 	setup();
 	w64(channel, 0x120, 0);			/* the +0x120 value is only printed, never dereferenced */
 	test_call(rgx, lane, channel, 2);
-	check("null [x23+0x120]: still dumps, never dereferenced", iolog_n, 1 + (70 - 10) + 3 + 0 + 1);
+	check("null [x23+0x120]: still dumps, never dereferenced", iolog_n, 1 + 2 + 4 + 1 + 1);
 	check("null block hdr blk", iolog_log[0].a[2], 0);
 	common(2);
 	if (fails) return 1;

@@ -716,3 +716,28 @@ The dump takes seconds to print (the console is slow), so a photo has to be take
 after `J81R done`. v9b (`k1-cap11`): all-zero lines are skipped (offset simply
 absent), so the printed text is shorter and quicker. Host test PASS (149
 cave words); harness: both patches applied.
+
+### Run 24 complete (cap10, 2026-11-30 17:41): the first stamp-2 job's buffers are almost empty; the iPad rebooted afterwards
+
+Photos of the whole sequence (not stored). The dump of the buffer at
+[x23+0x100] (tag 4, base kernel VA from this boot) is all zeros except the first
+sixteen words:
+```
+40000 c0209050 c0209090 c020000c 0 0 24 ffffffff 1
+40008 0 1 0 43335e80 0 0 1 0
+40010.. 40228 all zero
+```
+(the first three words are GPU VAs 0xe1c0209050, 0xe1c0209090, 0xe1c020000c:
+pointers to the record and its parts; 0x24 and 0x144 appear in the channel
+object too). Tag 5 ([x23+0x108], 0x60 bytes): `50010: 2 0 0 0 144 0 0 0`, all
+other words zero. Tag 6 ([x23+0x110]): `60000: 432bc000 43234000 0 0 0 0 0 0`,
+rest zero. After `J81R done` and the 8 s hold the doorbell was rung and the
+system ran on (bootUpTime 72 s, USB messages to 75 s); a later reboot came
+with the console showing a fresh verbose boot (palera1n `-V` keeps verbose
+boot-args in NVRAM, so ordinary iBoot boots are verbose too).
+Reading: the buffer at [x23+0x100] is just the 0x40-byte command (matches
+the lane's 0x40 sizes and the request-66 "command 0x40"); the 0x8c0-byte record
+is at the GPU VA in its first word, 0xe1c0209050. If the mapping around
+[x23+0x108] (GPU 0xe1c0208570) is contiguous the record is at kernel VA
+[x23+0x108] + 0xae0 (the next page). v10 cave `k1-cap12`: command (2 lines)
++ the 4 KiB page of [x23+0x108] + the next page (all-zero lines skipped).
