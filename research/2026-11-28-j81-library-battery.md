@@ -828,3 +828,5 @@ record and PM control addresses in `f3_g1ta`, `f3_g2fr` and the compute shot
 only with the flag (safety), 2 g2dbgU 3D clear, 3 g5iU 3D triangle, 4 g2dbg
 without the flag (control). A META fault stops the firmware if segment 2 does not
 cover our heap (shot 1 shows it first). Not yet run on the iPad.
+
+Module h98 built: `artifacts/live/gcroot-j81-gpu-h98` (builder log clean, j81-gpu.ko 112 KB).
