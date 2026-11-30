@@ -379,3 +379,8 @@ on the device although the host harness applied both. The earlier J1 module
 did work through the same palera1n flow. Next: bisect on the device with a
 K1-only module (same component, capture removed) to separate "module not run /
 component broke" from "capture component prevents the finish phase".
+
+K1-only module built (capture component removed from `kpf_components[]`,
+no `J81_AGX3DKICK_DEVICE_BUILD`): `artifacts/live/private/j81-ios-agx-3dkick-k1only/k1-only`,
+SHA-256 745d3e98710af2926e2cf9688e56463a011aa05711f2e5ac2c4ddf5aef4f6ae4.
+Device run pending.
