@@ -408,3 +408,18 @@ while K1 alone works (run 5). Next bisect: `j81-ios-agx-3dkick-k1emit/k1-emit`
 (shellcode emitted, kernel site not patched). K1 present there means the
 site patch write is what breaks the boot's patchset; K1 absent means the
 emit/shellcode area step.
+
+### K1+emit-only run 7 (2026-11-30 15:20): marker present
+
+Archive `artifacts/live/private/j81-ios-agx-3dkick-07`: `Available features: K1`
+with the capture component's shellcode emitted but its kernel-site patch not
+written; PMU panic count 0. So emit is harmless and the K1 loss in runs 4 and
+6 comes with the site patch written (runs 3/4/6 each show PMU panic count 1
+and boot app hash 0 or no palera1n boot in the log). The four
+`forceReset-full-2026-11-30-*` reports (14:16, 14:28, 14:48, 14:55) are all
+`btn_rst` at uptimes of 11109 s, 596 s, 1123 s and 339 s: they are the
+button resets used to re-enter DFU, not probe faults (no brk/far 0x3d00).
+Reading: with the probe site patched the patched boot dies before it logs
+and no panic report is stored. Next: boot the armed module with palera1n
+`-V` (verbose boot) and photograph the iPad screen: a kernel data abort
+prints far and x0..x28 on the console.
