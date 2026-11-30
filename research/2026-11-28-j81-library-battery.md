@@ -645,3 +645,56 @@ channel object x23 +0x000..+0x180 (tag 1, 96 words), the lane object x19
 +0x140..+0x1c0 (tag 2) and +0x2c0..+0x300 (tag 3), `J81R done`, 5 s hold,
 then the doorbell store. Host test PASS; harness: both patches applied.
 Next: follow the pointers found in those objects to the real kernel buffers.
+
+### Run 23 (2026-11-30 17:17): channel and lane objects decoded from the console
+
+`k1-cap9` with `-V`: the dump printed completely, `J81R done`, the 5 s hold, then
+the doorbell store, and the iPad kept running (console to bootUpTime 71 s,
+USB stack messages). Photos transcribed (hex words, low word first; a pair
+`lo hi` is one 64-bit value):
+
+hdr: `blk=e1c3200080 e=1,43200080,2 a=3 b=1 c=2` (lane, channel kernel VAs are
+redacted `<ptr>` by IOLog; blk is [x23+0x120]; e = newest ring entry words).
+
+Channel object x23 (tag 1, words from +0x000):
+```
+10000 19b2f070 fffffff0 1 0 034e0640 fffffff8 d0b10000 fffffff5
+10008 1 0 9 0 0 0 0 0
+10010 0 0 0 0 0 0 0 0
+10018 0 0 0 0 2 0 cfc87000 fffffff5
+10020 cfc87000 fffffff5 24 90 1440 0 cfc87000 fffffff5
+10028 cfc88440 fffffff5 0 0 0 0 0 0
+10030 0 0 0 0 0 0 0 0
+10038 0 0 0 0 1 1 24 144
+10040 ca260080 fffffff9 ca264570 fffffff9 ca2645d0 fffffff9 2 0
+10048 c3200080 e1 c0208570 e1 c02085d0 e1 c0200000 e1
+10050 0 0 d015e080 fffffff5 0 1 0 0
+10058 9dafc558 fffffff7 9d6f3b80 fffffff7 1 1 1 1
+```
+Decoded: +0x118 = 2 (the last stamp, as the request-66 decode said);
++0x100/+0x108/+0x110 = kernel VAs 0xfffffff9ca260080, 0xfffffff9ca264570,
+0xfffffff9ca2645d0; +0x120/+0x128/+0x130/+0x138 = GPU/firmware-side VAs
+0xe1c3200080, 0xe1c0208570, 0xe1c02085d0, 0xe1c0200000 (the low 12 bits match the kernel VAs: the same
+buffers seen from the GPU); +0x148 = 0xfffffff5d015e080; +0x160 =
+0xfffffff79dafc558; +0x168 = 0xfffffff79d6f3b80; +0x170/+0x174 = 1/1.
+Ring entry word 1 (0x43200080) = the first GPU VA with bit 31 cleared:
+so the record the ring entry points at lives in the buffer at kernel VA
+[x23+0x100] = 0xfffffff9ca260080.
+
+Lane object x19 (tag 2 from +0x140; tag 3 from +0x2c0):
+```
+20000 ffffffff 0 0 0 0 0 0 2
+20008 b6a4c190 fffffff6 580 0 8c0 0 600 0
+20010 2c0 0 40 0 0 0 40 0
+20018 40 0 d0b10000 fffffff5 9d004000 fffffff7 0 0
+30000 ca3beec0 fffffff9 c025adc0 e1 c025aec0 e1 ca3bee00 fffffff9
+30008 ca3c02c0 fffffff9 c025ae00 e1 c025c2c0 e1 ca3bee40 fffffff9
+```
+Decoded: +0x160 = 0xfffffff6b6a4c190 (the Fender object); sizes at +0x168
+.. : 0x580, 0x8c0 (the record size), 0x600, 0x2c0, 0x40, 0x40, 0x40, 0x40;
++0x1a8 = 0xfffffff5d0b10000 (the RGX object: the same value as channel
++0x18 word pair 10000: d0b10000 fffffff5, so the channel owner is the RGX object);
++0x2d8 = 0xfffffff9ca3bee00 (ring control), +0x2e0 = 0xfffffff9ca3c02c0 (ring entries).
+v9 cave (`k1-cap10`, 8 s hold): dumps the three kernel buffers, tag 4 =
+[x23+0x100] 0x8c0 bytes, tag 5 = [x23+0x108] 0x60 bytes, tag 6 =
+[x23+0x110] 0x60 bytes. Host test PASS; harness: both patches applied.

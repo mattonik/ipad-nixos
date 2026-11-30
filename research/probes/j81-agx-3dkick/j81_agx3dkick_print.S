@@ -7,8 +7,9 @@
  * after the original store, so the doorbell is rung exactly once. After the dump (gated path only) it prints "J81R done" and spins J81_HOLD_TICKS
  * counter ticks (default 5 s) so the console stays still for the camera BEFORE the doorbell is rung. Only when the stamp (w22) is in [J81_GATE_LO, J81_GATE_HI] it
  * prints, through IOLog, plain RAM: a header line (lane, channel, block kernel VA, the newest ring entry's three words, x20-x22)
- * and plain dumps of: the channel object x23 +0x000..+0x180 (tag 1, 96 words), the lane object x19 +0x140..+0x1c0 (tag 2, 32 words)
- * and x19 +0x2c0..+0x300 (tag 3, 16 words). Run 21 showed [x23+0x120] (0xe1c3200080) is not a kernel VA: reading it faulted. Outside the gate it does the store only. J81_GATE_LO=1 with J81_GATE_HI=0 gives a control that never prints.
+ * and plain dumps of the three kernel buffers the channel object points to (run 23 decoded them: [x23+0x100], [x23+0x108], [x23+0x110]
+ * are the kernel VAs of the buffers whose GPU VAs are at +0x120, +0x128, +0x130; the first is the job record the ring entry points at):
+ * tag 4: [x23+0x100], 560 words (0x8c0 bytes); tag 5: [x23+0x108], 24 words; tag 6: [x23+0x110], 24 words. [x23+0x120] (a GPU VA) is never read. Outside the gate it does the store only. J81_GATE_LO=1 with J81_GATE_HI=0 gives a control that never prints.
  *
  * Frame (0x130): [sp+0x00..0x60) twelve variadic argument slots; [sp+0x60+8*i] saved xi (i=0..17); [sp+0xf0] x29, [sp+0xf8] x30,
  * [sp+0x100] NZCV, [sp+0x108] Ldump's return address, [sp+0x110] address, [sp+0x118] words left, [sp+0x120] tag, [sp+0x128] offset.
@@ -71,17 +72,17 @@ _j81_agx3dkick_entry:
  str x22, [sp, #0x40]
  adr x0, Lfmt_hdr
  bl Lcall
- mov x0, x23
- mov x1, #96
- mov x2, #1
+ ldr x0, [x23, #0x100]
+ mov x1, #560
+ mov x2, #4
  bl Ldump
- add x0, x19, #0x140
- mov x1, #32
- mov x2, #2
+ ldr x0, [x23, #0x108]
+ mov x1, #24
+ mov x2, #5
  bl Ldump
- add x0, x19, #0x2c0
- mov x1, #16
- mov x2, #3
+ ldr x0, [x23, #0x110]
+ mov x1, #24
+ mov x2, #6
  bl Ldump
  adr x0, Lfmt_done
  bl Lcall
