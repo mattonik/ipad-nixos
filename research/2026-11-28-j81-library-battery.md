@@ -423,3 +423,19 @@ Reading: with the probe site patched the patched boot dies before it logs
 and no panic report is stored. Next: boot the armed module with palera1n
 `-V` (verbose boot) and photograph the iPad screen: a kernel data abort
 prints far and x0..x28 on the console.
+
+### Armed K1-first module, verbose boot (run 8, 2026-11-30 15:29): iPad reaches userland, then restarts
+
+Three phone photos of the iPad console (`-V`, not saved in the repo; they show
+only ordinary boot output): kernel 21.6 (kbase 0xfffffff013204000, kslide
+0xc200000), fakedyld/payload set-up, APFS mounts, keybag, HID, OSCAR sensor
+driver up (`bootUpTime=57`). No panic text on screen in any photo; the iPad
+then restarted by itself. So the armed probe does not kill the boot early:
+the patched kernel runs to userland (about 60 s) and a reset follows,
+consistent with the probe firing at the first 3D doorbell (SpringBoard/
+backboardd), with the panic text not on screen long enough to photograph and
+no paniclog saved (earlier reports: PANICLOG not written, wdog fault). The
+K1 line is missing from that boot's archive because the boot's unified log
+was lost with the reset, not because the patch phase failed.
+Next: repeat with a phone video of the screen from 45 s after
+"Booting Kernel" until the restart, step through frames for any panic text.
