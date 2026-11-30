@@ -3,7 +3,9 @@
  * not panic, it prints the six RGX registers through the kernel's own IOLog and then carries on with the doorbell.
  *
  * Entered by a plain `b` that replaces `mov w9, #0x11` at unslid 0xfffffff006690ff8 (x8 = R0, the RGX register base).
- * (v4: reads in the order +0x20, +0x130, +0x3c8, +0x8, +0xc, +0x4, +0x0, each as "J81R rd N +off" before and "J81R = value" after,
+ * (v5: the cave performs the displaced doorbell store itself (mov w9,#0x11; str w9,[x8,#0xb00]) FIRST, because run 14 showed even the
+ * core-ID read (+0x20) never completes before the store, then prints and reads, and branches back to the instruction AFTER the
+ * original store: the doorbell is rung exactly once. v4: reads in the order +0x20, +0x130, +0x3c8, +0x8, +0xc, +0x4, +0x0, each as "J81R rd N +off" before and "J81R = value" after,
  * because run 13 showed the first read (+0x0) never completes. v3: after the entry marker it also prints R0 and the result of an AT S1E1R translation of it, PAR_EL1, which tells
  * whether R0 is mapped without touching it.) It saves x0-x17, x29, x30 and NZCV on the stack, then for each register: prints "J81R pre N" (so that the last line
  * on the verbose console names a read that hung the bus), reads it with a plain 32-bit load into a stack slot. After
@@ -49,6 +51,11 @@ _j81_agx3dkick_entry:
  mov x9, #0
  str x9, [sp]
  adr x0, Lfmt_pre
+ bl Lcall
+ ldr x8, [sp, #0x70]
+ mov w9, #0x11
+ str w9, [x8, #0xb00]
+ adr x0, Lfmt_kick
  bl Lcall
  ldr x8, [sp, #0x70]
  str x8, [sp]
@@ -98,6 +105,8 @@ _j81_print_iolog_b:
 #endif
 Lfmt_pre:
  .asciz "J81R pre %u\n"
+Lfmt_kick:
+ .asciz "J81R kicked\n"
 Lfmt_par:
  .asciz "J81R r0 %lx par %lx\n"
 Lfmt_rd:

@@ -524,3 +524,23 @@ v4 cave: reads in the order +0x20 (CORE_REVISION), +0x130, +0x3c8, +0x8, +0xc,
 console names the first offset that hangs and shows every value that returned.
 Module `j81-ios-agx-3dkick-print4/k1-print4`; host test PASS (16 IOLog calls,
 132 cave words).
+
+### Run 14 (2026-11-30 16:18): even the core-ID read (+0x20) never completes
+
+Phone photos of the console with `k1-print4` (boot 16:18:53): `J81R pre 0`,
+`J81R r0 <ptr> par 201000b00`, `J81R rd 1 +20` and nothing after it. So the
+very first read, R0+0x20 (the core-ID register), does not complete at the
+first 3D doorbell, before the doorbell store. That is exactly the signature
+of the 2026-11-21 finding (GPU core-ID read hangs when the `dwi` PMGR domain
+0x20e020120 is off; see `research/2026-11-21-j81-dwi-gpu-core-id-summary.md`).
+Reading: at the first doorbell the core is not powered/clocked and not
+readable. The stock path only writes (the +0xb00 store), so it never notices.
+Not yet shown: whether the store itself wakes the core (a hardware auto-wake)
+or the kext powers it earlier and something else is different here.
+Also confirmed: `_IOLog` is a kernel symbol at 0xfffffff0076d66d4 (nm).
+v5 cave: performs the doorbell store itself first (the same store the stock
+kernel does), prints `J81R kicked`, then R0/PAR and the ordered reads, and
+returns to the instruction after the original store (doorbell rung once).
+Host test PASS (doorbell stored, 17 IOLog calls, 140 cave words); harness
+checks decode: IOLog branch and return branch (site+8 = 0xfffffff006691000).
+Module `j81-ios-agx-3dkick-print5/k1-print5`.

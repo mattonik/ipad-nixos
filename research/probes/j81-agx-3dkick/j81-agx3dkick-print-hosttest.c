@@ -27,16 +27,19 @@ int main(void)
 	w32(0x3c8, 0x55555555); w32(0x130, 0x66666666); w32(0x20, 0x20202020);
 	test_call(rgx);
 
-	check("iolog calls", iolog_n, 2 + 14);
+	check("iolog calls", iolog_n, 3 + 14);
+	check("kick format", strcmp(iolog_log[1].fmt, "J81R kicked\n") == 0, 1);
+	uint32_t kick; memcpy(&kick, rgx + 0xb00, 4);
+	check("doorbell stored", kick, 0x11);
 	check("pre0 format", strcmp(iolog_log[0].fmt, "J81R pre %u\n") == 0, 1);
 	check("pre0 index", iolog_log[0].a[0], 0);
-	check("par format", strcmp(iolog_log[1].fmt, "J81R r0 %lx par %lx\n") == 0, 1);
-	check("par R0", iolog_log[1].a[0], (uint64_t)rgx);
-	check("par value", iolog_log[1].a[1], 0xfeed);
+	check("par format", strcmp(iolog_log[2].fmt, "J81R r0 %lx par %lx\n") == 0, 1);
+	check("par R0", iolog_log[2].a[0], (uint64_t)rgx);
+	check("par value", iolog_log[2].a[1], 0xfeed);
 	static const unsigned offs[7] = { 0x20, 0x130, 0x3c8, 0x8, 0xc, 0x4, 0x0 };
 	static const uint32_t vals[7] = { 0x20202020, 0x66666666, 0x55555555, 0x33333333, 0x44444444, 0x22222222, 0x11111111 };
 	for (unsigned k = 0; k < 7; k++) {
-		struct logrec *rd = &iolog_log[2 + 2 * k], *v = &iolog_log[3 + 2 * k];
+		struct logrec *rd = &iolog_log[3 + 2 * k], *v = &iolog_log[4 + 2 * k];
 		check("rd format", strcmp(rd->fmt, "J81R rd %u +%x\n") == 0, 1);
 		check("rd index", rd->a[0], k + 1);
 		check("rd offset", rd->a[1], offs[k]);

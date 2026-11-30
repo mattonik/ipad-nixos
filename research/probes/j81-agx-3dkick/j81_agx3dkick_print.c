@@ -3,8 +3,8 @@
  *
  * One patch: the word `mov w9, #0x11` (0x52800229) at unslid 0xfffffff006690ff8 becomes `b cave`. The cave
  * (j81_agx3dkick_print.S) reads six RGX registers, printing a marker before each read and all values at the end
- * through the kernel's IOLog (unslid 0xfffffff0076d66d4, prologue checked), then executes the displaced instruction
- * and branches back after the patch site: the 3D doorbell is rung as in the stock kernel.
+ * through the kernel's IOLog (unslid 0xfffffff0076d66d4, prologue checked), then executes the doorbell store itself
+ * (first, see the .S) and branches back to the instruction after the original store: the doorbell is rung exactly once.
  *
  * Refuses (prints applied=0, leaves the kernel unpatched) unless: the XNU UUID is 19H394's, Darwin 21.6 / XNU
  * 8020.241.42~8, the 6-word signature occurs exactly once in com.apple.AGXG4G __TEXT_EXEC,__text, the matched words
@@ -120,7 +120,7 @@ static uint32_t emit(uint32_t *area)
 
 		if (!iolog || memcmp(iolog, iolog_prologue, sizeof(iolog_prologue)) ||
 		    !branch(xnu_ptr_to_va(area + ii), iolog_va, &bi) ||
-		    !branch(xnu_ptr_to_va(area + ri), xnu_ptr_to_va(site + SITE_WORD + 1), &br)) {
+		    !branch(xnu_ptr_to_va(area + ri), xnu_ptr_to_va(site + SITE_WORD + 2), &br)) {
 			printf("J81_PRINT_EMIT prepared=0 iolog=0\n");
 			return 0;
 		}
