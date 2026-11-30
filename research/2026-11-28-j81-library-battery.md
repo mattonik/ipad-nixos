@@ -779,3 +779,18 @@ Host test PASS; harness: both patches applied.
   object layout (run 23), the first stamp-2 job (command and buffers) on three
   boots (runs 23, 24, 26): a small initial job, not a frame render. No real
   3D frame job was captured, and none can be while the boot keeps dying.
+
+### Decision and request 67 (2026-11-30)
+
+Martin chose to stop the iPadOS capture here (the palera1n boot restarts by
+itself ~30 s after the kernel starts; no real frame job obtainable) and to go
+back to the Linux-side items. Filed request 67 for the researcher:
+`builder-mailbox/to-builder/2026-11-30-j81-research-f3a-ipados-1` (decode of the
+captured channel/lane/command words against the firmware and our blob, diff
+against our 3D job, ranked Linux experiments incl. the compute cut-off,
+offline routes to Apple's real frame job). Request 65's result is now in
+`research/2026-11-30-request65-pixelflag-result/`; the clean data tables are in
+`research/2026-11-30-j81-ipados-3d-capture-findings.md`. Open Linux items:
+request 63 (compute CLK_STATUS bit 10 poll op), request 65's event-record
+experiments, the Linux fw-layout patch series (request 64). The 19H394 iPad5,3
+dyld shared cache download still needs Martin's permission.
