@@ -761,3 +761,21 @@ not a frame render. Next: record which jobs follow. `k1-tl3` / `k1-tl6`: gate
 stamps 2..40, per doorbell the header and the command (2 lines), and at the
 hold stamp (3 or 6) also 560 words from [x23+0x108], then `J81R done` and an 8 s hold.
 Host test PASS; harness: both patches applied.
+
+### Runs 27-29 (2026-11-30 17:59-18:08): the palera1n boot restarts by itself about 30 s after "Booting Kernel", with or without our cave
+
+- Run 27/28 (`k1-tl3`, `-V`): the iPad restarted "very fast", before any `J81R`
+  line (a photo shows the console just before the OSCAR lines): the restart came
+  before the first doorbell, so our cave is not what kills it.
+- Run 29 (`k1-only`, NO `-V`, no probe patch): restarted by itself again
+  at about 30 s (user estimate, maybe less) after "Booting Kernel".
+- With the earlier `-V` K1-only runs (19: about 30 s), the control cave (18) and
+  the cap runs that survived to uptime 70-79 s, the palera1n boot of this iPad
+  dies at a random point between uptime ~30 s and ~80 s; the point is often
+  near the first GPU doorbell but also earlier (run 28). The Wi-Fi driver
+  (AppleBCMWLAN firmware load on BCM4350, which the Linux bring-up notes list as a
+  read hazard) is active at uptime 69-79 s; not shown to be the cause.
+- Data obtained so far, independent of the instability: the channel and lane
+  object layout (run 23), the first stamp-2 job (command and buffers) on three
+  boots (runs 23, 24, 26): a small initial job, not a frame render. No real
+  3D frame job was captured, and none can be while the boot keeps dying.
