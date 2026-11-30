@@ -1,0 +1,6 @@
+rank	route	gives	risk	evidence
+1	stage 1 (this probe)	Apple's clock modes, doorbell arguments, the channel-block model check	planned panic (accepted class), one boot	written and host-tested (research/probes/j81-agx-3dkick)
+2	stage 2 planned panic with a hex payload	the real record, microsequence, PM/S record	the same class; depends on stage 1's pointer check	t2
+3	stage 3 GPUCapture.app (J96 method)	Apple's streams, programs and target bytes; not the firmware record	low: no kernel patch beyond palera1n's own; needs AGXG4G user-client entitlements (J96 listed AGXCommandQueue, IOAccelCommandQueue2, AGXSharedUserClient for AGXG4P)	Orchard a8/M2-IOS-CAPTURE.md (iPadOS 15.8.3, palera1n beta3 rootless); 19H394 is 15.8.5, same family (inferred)
+-	a kext boot-arg that dumps commands	none exists	-	the 50 gpu_/agx_ boot-arg names in the 19H394 kernelcache: tuning, timeouts, panic-on-hang/recovery, synchronous mode, no command or record dump; AGXEventMachine::dumpAllStampDebugInfo dumps stamps only
+-	panic_on_gpu_hang / gpu_panic_on_recovery	a panic only when a GPU job hangs under iPadOS	-	does not fire on a working render

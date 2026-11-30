@@ -1,0 +1,20 @@
+panic register	content	source	how to read it	tag
+x0	CLK_CTRL low (R0 + 0x0000)	RGX	two bits per unit: 0 OFF, 1 ON, 2 AUTO (decode_panic.py)	code
+x1	CLK_CTRL high (R0 + 0x0004)	RGX	PBE 51:50, CDM 47:46, IPP 61:60	code
+x2	CLK_STATUS low (R0 + 0x0008)	RGX	1 = clocked; Linux idle 0x00600000	code, capture
+x3	CLK_STATUS high (R0 + 0x000c)	RGX	MCU_FBTC	code
+x4	SIDEKICK_IDLE (R0 + 0x03c8)	RGX	1 = idle (MMU bit 5)	code
+x5	EVENT_STATUS (R0 + 0x0130)	RGX	before the 3D job: usually 0	code
+x6	[x23 + 0x120]	kext channel object	kernel VA of the channel's firmware block	code (decode of 0xfffffff00668a6f8)
+x7	ring entry +4	[x19+0x2e0] + 20 * x9	the block's firmware VA, as the firmware sees it; x6 - x7 is the kernel-to-firmware offset if both lie in one mapping (stage 2 relies on it)	code
+x8	R0	[[x19+0x1a8]+0xd10]	the RGX base (kernel VA)	code
+x9	ring entry index	([[x19+0x2d8]+0x10] - 1) & 0xff	-	code
+x10	ring entry +0	-	expected 1 (our Linux lane entries use 1 for the 3D lane)	code, inferred
+x11	ring entry +8	-	expected = x22 (the stamp value)	code
+x12	block +0x140	channel block	Orchard's model: the host fill count of the job ring	orchard, inferred
+x13-x16	block +0x200, +0x204, +0x208, +0x20c	channel block	Orchard's model: the job pointer pair {command, record} as firmware VAs; values near x7 confirm the model and give stage 2 its record address	orchard, inferred
+x17	0x3d00	cave	the fault marker; far = 0x3d00 means a complete snapshot	code
+x19	lane object	kext	unchanged	code
+x20, x21, x22	doorbell x4, x3, x2	kext	x2 = the stamp value; x3/x4 are not used by the ring writer (meaning unknown)	code
+x23	doorbell x1 = channel object	kext	unchanged	code
+pc, far, esr	cave address, 0x3d00, data abort	-	pc - kernel slide = cave	code
