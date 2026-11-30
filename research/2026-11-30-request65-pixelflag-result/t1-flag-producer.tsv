@@ -1,0 +1,8 @@
+step	where (19H394)	what it does	tag
+event mask	seg0 0x10020938-0x10020944	engine block +0x2b8 = 0x83ec (bits 2, 3, 5-9, 15); the same routine programs the interrupt routing words RGX 0xad8 = 1, 0xad0 = 4, 0xb58 = 0xc0, 0xb70 = 0x12c, 0xb78 = 0x200	fwdis
+GPU interrupt	core 0x80009970	reads the event status through a helper (0x80009f64), pending (+0x2bc) |= status & mask, writes the pending word to RGX 0x138 (EVENT_CLEAR), posts event record 0x102/0x103 when debug bit 1 is set, then signals the dispatcher	fwdis
+dispatcher	seg0 0x100037b0 (table 0x100037e8)	source 0 clears pending 0x80, 0x40 (TA side); source 2 clears 0x8000; source 4 clears 0x200; source 3 runs the microsequence runner with [A1GbP+104] as its flag word	fwdis
+runner	core 0x80004738 (trampoline seg0 0x10027708)	op 1 (word 26 = 0x201): needs all mask bits in the flag word, clears them and continues; otherwise stores the mask at ctx+0xc and yields	fwdis, capture (ctx+0xc = 8)
+writers of the pending word	only the five above: one OR (IRQ) and four ANDs (dispatcher)	no firmware path ORs bit 3 into it	fwdis
+the only software source of bit 3	core 0x80009180, reached from the 3D start when [W+0x878] != 0	writes RGX 0x130 = 0x4008 (bits 14 and 3) instead of kicking the ISP, then sets [W+0x878] = 1; whether a 0x130 write raises the events is unknown	fwdis, inferred
+normal path (ours)	core 0x8000902c	RGX 0xf00 = 1 (the 3D kick), after RGX 0x388 = 0 (seg0 0x1001ca2c)	fwdis
