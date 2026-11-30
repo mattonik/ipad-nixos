@@ -43,6 +43,8 @@ static void setup(void)
 	for (unsigned i = 0; i < sizeof(bufA); i += 4) w32(bufA, i, 0x40000000u + i);
 	for (unsigned i = 0; i < sizeof(bufB); i += 4) w32(bufB, i, 0x50000000u + i);
 	for (unsigned i = 0; i < sizeof(bufC); i += 4) w32(bufC, i, 0x60000000u + i);
+	memset(bufA + 80 * 4, 0, 80 * 4);	/* lines 10..19 of the first dump are all zero: skipped */
+	memset(bufC, 0, sizeof(bufC));		/* the whole third dump is zero */
 	for (unsigned i = 0; i < sizeof(block) / 4; i++) w32(block, i * 4, 0x10000000u + i);
 }
 static void common(uint64_t stamp)
@@ -74,7 +76,7 @@ int main(void)
 #else
 	setup();
 	test_call(rgx, lane, channel, 2);
-	check("iolog calls", iolog_n, 1 + 70 + 3 + 3 + 1);
+	check("iolog calls", iolog_n, 1 + (70 - 10) + 3 + 0 + 1);
 	check("hdr format", strcmp(iolog_log[0].fmt, "J81R hdr lane=%lx chan=%lx blk=%lx e=%x,%x,%x a=%lx b=%lx c=%lx\n") == 0, 1);
 	check("hdr lane", iolog_log[0].a[0], (uint64_t)lane);
 	check("hdr chan", iolog_log[0].a[1], (uint64_t)channel);
@@ -88,14 +90,16 @@ int main(void)
 	struct { uint8_t *base; unsigned lines, tag; } rg[3] = { { bufA, 70, 4 }, { bufB, 3, 5 }, { bufC, 3, 6 } };
 	unsigned li = 1;
 	for (int g = 0; g < 3; g++)
-		for (unsigned l = 0; l < rg[g].lines; l++, li++) {
-			struct logrec *r = &iolog_log[li];
+		for (unsigned l = 0; l < rg[g].lines; l++) {
+			uint32_t w[8], any = 0;
+			for (unsigned k = 0; k < 8; k++) { memcpy(&w[k], rg[g].base + (l * 8 + k) * 4, 4); any |= w[k]; }
+			if (!any)
+				continue;			/* all-zero lines are skipped */
+			struct logrec *r = &iolog_log[li++];
 			check("dump format", strcmp(r->fmt, "J81R %05x %x %x %x %x %x %x %x %x\n") == 0, 1);
 			check("dump id", r->a[0], (rg[g].tag << 16) | (l * 8));
-			for (unsigned k = 0; k < 8; k++) {
-				uint32_t w; memcpy(&w, rg[g].base + (l * 8 + k) * 4, 4);
-				check("dump word", r->a[1 + k], w);
-			}
+			for (unsigned k = 0; k < 8; k++)
+				check("dump word", r->a[1 + k], w[k]);
 		}
 	check("done format", strcmp(iolog_log[li].fmt, "J81R done\n") == 0, 1);
 	common(2);
@@ -108,7 +112,7 @@ int main(void)
 	setup();
 	w64(channel, 0x120, 0);			/* the +0x120 value is only printed, never dereferenced */
 	test_call(rgx, lane, channel, 2);
-	check("null [x23+0x120]: still dumps, never dereferenced", iolog_n, 1 + 70 + 3 + 3 + 1);
+	check("null [x23+0x120]: still dumps, never dereferenced", iolog_n, 1 + (70 - 10) + 3 + 0 + 1);
 	check("null block hdr blk", iolog_log[0].a[2], 0);
 	common(2);
 	if (fails) return 1;

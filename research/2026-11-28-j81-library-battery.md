@@ -698,3 +698,21 @@ Decoded: +0x160 = 0xfffffff6b6a4c190 (the Fender object); sizes at +0x168
 v9 cave (`k1-cap10`, 8 s hold): dumps the three kernel buffers, tag 4 =
 [x23+0x100] 0x8c0 bytes, tag 5 = [x23+0x108] 0x60 bytes, tag 6 =
 [x23+0x110] 0x60 bytes. Host test PASS; harness: both patches applied.
+
+### Run 24 (2026-11-30 17:41): different job at stamp 2; photo taken mid-dump
+
+`k1-cap10` with `-V` (this boot was slower: doorbell at about 79 s). Header of
+this boot's stamp-2 doorbell: `blk=e1c3200180 e=1,43200180,2 a=0 b=3 c=2` — NOT
+the same job as run 23 (blk 0x...80, a=3, b=1). So the stamp gate matches
+different jobs from boot to boot (the record offset in the buffer was 0x80 then
+0x180; x4 = 0 or 3, x3 = 3 or 1). First lines of the tag-4 dump (buffer
+at [x23+0x100]), photographed while the dump was still printing:
+```
+40000 c0209050 c0209090 c020000c 0 0 24 ffffffff 1
+40008 0 1 0 43335e80 0 0 1 0
+40010 .. 40068: all zero
+```
+The dump takes seconds to print (the console is slow), so a photo has to be taken
+after `J81R done`. v9b (`k1-cap11`): all-zero lines are skipped (offset simply
+absent), so the printed text is shorter and quicker. Host test PASS (149
+cave words); harness: both patches applied.

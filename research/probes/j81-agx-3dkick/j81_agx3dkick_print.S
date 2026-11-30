@@ -118,7 +118,7 @@ _j81_print_ret_b:
 #else
  b _j81_print_ret_b
 #endif
-/* Ldump: x0 = address, x1 = word count (multiple of 8), x2 = tag. Prints "J81R <tag:offset> w0..w7" per eight words. */
+/* Ldump: x0 = address, x1 = word count (multiple of 8), x2 = tag. Prints "J81R <tag:offset> w0..w7" per eight words; an all-zero line is skipped (its offset is simply absent). */
 Ldump:
  str x30, [sp, #0x108]
  str x0, [sp, #0x110]
@@ -137,12 +137,21 @@ Ldump_loop:
  ldp w6, w7, [x0, #8]
  ldp w8, w9, [x0, #16]
  ldp w10, w11, [x0, #24]
+ orr w12, w4, w5
+ orr w12, w12, w6
+ orr w12, w12, w7
+ orr w12, w12, w8
+ orr w12, w12, w9
+ orr w12, w12, w10
+ orr w12, w12, w11
+ cbz w12, Ldump_next
  stp x4, x5, [sp, #8]
  stp x6, x7, [sp, #0x18]
  stp x8, x9, [sp, #0x28]
  stp x10, x11, [sp, #0x38]
  adr x0, Lfmt_d
  bl Lcall
+Ldump_next:
  ldr x0, [sp, #0x110]
  add x0, x0, #32
  str x0, [sp, #0x110]
