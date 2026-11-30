@@ -1,4 +1,4 @@
-/* Host glue for the printing cave (macOS arm64). test_call(r0) loads sentinels into x0-x7 and x9-x17, x29 and x30,
+/* Host glue for the capture cave (macOS arm64). test_call(r0, lane, channel, stamp) loads sentinels into x0-x7 and x9-x17, x29 and x30,
  * sets NZCV, x8 = r0 and enters the cave. _host_iolog stands in for IOLog: it logs the format pointer and the six
  * stack argument slots and returns. _test_ret stands in for the instruction after the patch site: it records the
  * registers, NZCV and sp as the cave left them, and returns to test_call's caller. */
@@ -12,15 +12,17 @@ _test_call:
  stp x23, x24, [sp, #-16]!
  stp x25, x26, [sp, #-16]!
  stp x27, x28, [sp, #-16]!
+ mov x8, x0
+ mov x19, x1
+ mov x23, x2
+ mov x22, x3
  adrp x1, _test_entry_sp@PAGE
  mov x2, sp
  str x2, [x1, _test_entry_sp@PAGEOFF]
  adrp x1, _test_saved_sp@PAGE
  str x2, [x1, _test_saved_sp@PAGEOFF]
- mov x8, x0
- movz x20, #0x2020
- movz x21, #0x2121
- movz x22, #0x2222
+ movz x20, #3
+ movz x21, #1
  movz x0, #0xa000
  movz x1, #0xa001
  movz x2, #0xa002
@@ -79,7 +81,7 @@ _host_iolog:
  str w11, [x9, _iolog_n@PAGEOFF]
  adrp x9, _iolog_log@PAGE
  add x9, x9, _iolog_log@PAGEOFF
- mov x11, #56
+ mov x11, #104
  madd x9, x10, x11, x9
  str x0, [x9]
  ldp x10, x11, [sp]
@@ -88,4 +90,10 @@ _host_iolog:
  stp x10, x11, [x9, #24]
  ldp x10, x11, [sp, #0x20]
  stp x10, x11, [x9, #40]
+ ldp x10, x11, [sp, #0x30]
+ stp x10, x11, [x9, #56]
+ ldp x10, x11, [sp, #0x40]
+ stp x10, x11, [x9, #72]
+ ldp x10, x11, [sp, #0x50]
+ stp x10, x11, [x9, #88]
  ret

@@ -1,33 +1,44 @@
-/* Host test of the v6 doorbell-print cave: mocked IOLog and RGX page. Checks the doorbell store, one print with the format and
- * the cntpct/x20/x21/x22 arguments, and that registers/NZCV/sp come back unchanged. */
+/* Host test of the v7 RAM-capture cave: mocked IOLog, RGX page, lane, ring, channel and block. Checks the doorbell store, the
+ * header line, the 80-word block dump (10 lines), that no RGX register is read (pages 0xee are never reported), the gate
+ * (stamp outside [GATE_LO, GATE_HI] or control build: no IOLog), and that registers/NZCV/sp come back unchanged. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
 uint64_t test_regs[24], test_entry_sp, test_saved_sp;
 uint32_t iolog_n;
-struct logrec { const char *fmt; uint64_t a[6]; } iolog_log[32];
-extern void test_call(void *r0);
+struct logrec { const char *fmt; uint64_t a[12]; } iolog_log[64];
+extern void test_call(void *r0, void *lane, void *channel, uint64_t stamp);
 extern uint32_t j81_agx3dkick_start[], j81_agx3dkick_end[];
 static uint8_t rgx[0x1000] __attribute__((aligned(16)));
+static uint8_t lane[0x300] __attribute__((aligned(16)));
+static uint8_t ring_ctl[0x20] __attribute__((aligned(16)));
+static uint8_t ring[256 * 20] __attribute__((aligned(16)));
+static uint8_t channel[0x200] __attribute__((aligned(16)));
+static uint8_t block[0x400] __attribute__((aligned(16)));
 static int fails;
 static void check(const char *what, uint64_t got, uint64_t want)
 {
 	if (got != want) { printf("FAIL %s: %#llx, want %#llx\n", what, (unsigned long long)got, (unsigned long long)want); fails++; }
 }
-int main(void)
+static void w32(uint8_t *b, unsigned off, uint32_t v) { memcpy(b + off, &v, 4); }
+static void w64(uint8_t *b, unsigned off, uint64_t v) { memcpy(b + off, &v, 8); }
+static void setup(void)
 {
 	memset(rgx, 0xee, sizeof(rgx));
-	test_call(rgx);
-	uint32_t kick; memcpy(&kick, rgx + 0xb00, 4);
-	check("doorbell stored", kick, 0x11);
-	check("iolog calls", iolog_n, 1);
-	check("format", strcmp(iolog_log[0].fmt, "J81R k t=%lx a=%lx b=%lx c=%lx\n") == 0, 1);
-	check("counter plausible", iolog_log[0].a[0] != 0, 1);
-	check("x20", iolog_log[0].a[1], 0x2020);
-	check("x21", iolog_log[0].a[2], 0x2121);
-	check("x22", iolog_log[0].a[3], 0x2222);
+	iolog_n = 0;
+	memset(ring, 0, sizeof(ring));
+	w32(ring_ctl, 0x10, 5);
+	w32(ring, 4 * 20 + 0, 1); w32(ring, 4 * 20 + 4, 0xc0144000); w32(ring, 4 * 20 + 8, 2);
+	w64(lane, 0x2d8, (uint64_t)ring_ctl); w64(lane, 0x2e0, (uint64_t)ring);
+	w64(channel, 0x120, (uint64_t)block);
+	for (unsigned i = 0; i < sizeof(block) / 4; i++) w32(block, i * 4, 0x10000000u + i);
+}
+static void common(uint64_t stamp)
+{
 	check("x0", test_regs[0], 0xa000);
+	check("x6", test_regs[6], 0xa006);
+	check("x7", test_regs[7], 0xa007);
 	check("x8 R0", test_regs[8], (uint64_t)rgx);
 	check("x9 displaced mov", test_regs[9], 0x11);
 	for (int r = 10; r <= 17; r++) check("xr", test_regs[r], 0xa000 + (r - 10) + 0x10);
@@ -35,7 +46,57 @@ int main(void)
 	check("x30", test_regs[19], 0xa030);
 	check("nzcv", test_regs[20], 0xa0000000);
 	check("sp restored", test_regs[21], test_entry_sp);
+	uint32_t kick; memcpy(&kick, rgx + 0xb00, 4);
+	check("doorbell stored", kick, 0x11);
+	(void)stamp;
+}
+int main(void)
+{
+#ifdef CONTROL
+	setup();
+	test_call(rgx, lane, channel, 2);
+	check("control: no IOLog", iolog_n, 0);
+	common(2);
 	if (fails) return 1;
-	printf("PASS: doorbell stored once, one print with counter and x20-x22, registers/NZCV/sp restored (%u cave words)\n", (unsigned)(j81_agx3dkick_end - j81_agx3dkick_start));
+	printf("PASS (control): doorbell stored, no IOLog, registers restored\n");
 	return 0;
+#else
+	setup();
+	test_call(rgx, lane, channel, 2);
+	check("iolog calls", iolog_n, 11);
+	check("hdr format", strcmp(iolog_log[0].fmt, "J81R hdr lane=%lx chan=%lx blk=%lx e=%x,%x,%x a=%lx b=%lx c=%lx\n") == 0, 1);
+	check("hdr lane", iolog_log[0].a[0], (uint64_t)lane);
+	check("hdr chan", iolog_log[0].a[1], (uint64_t)channel);
+	check("hdr blk", iolog_log[0].a[2], (uint64_t)block);
+	check("hdr e0", iolog_log[0].a[3], 1);
+	check("hdr e1", iolog_log[0].a[4], 0xc0144000);
+	check("hdr e2", iolog_log[0].a[5], 2);
+	check("hdr a", iolog_log[0].a[6], 3);
+	check("hdr b", iolog_log[0].a[7], 1);
+	check("hdr c", iolog_log[0].a[8], 2);
+	for (unsigned l = 0; l < 10; l++) {
+		struct logrec *r = &iolog_log[1 + l];
+		check("dump format", strcmp(r->fmt, "J81R %05x %x %x %x %x %x %x %x %x\n") == 0, 1);
+		check("dump id", r->a[0], (1u << 16) | (l * 8));
+		for (unsigned k = 0; k < 8; k++)
+			check("dump word", r->a[1 + k], 0x10000000u + 0x40 + l * 8 + k);
+	}
+	common(2);
+
+	setup();
+	test_call(rgx, lane, channel, 7);	/* outside the gate */
+	check("gated: no IOLog", iolog_n, 0);
+	common(7);
+
+	setup();
+	w64(channel, 0x120, 0);			/* no block: header only */
+	test_call(rgx, lane, channel, 2);
+	check("null block: header only", iolog_n, 1);
+	check("null block hdr blk", iolog_log[0].a[2], 0);
+	common(2);
+	if (fails) return 1;
+	printf("PASS: doorbell stored, header and 80-word block dump, gate, null block, registers restored (%u cave words)\n",
+	       (unsigned)(j81_agx3dkick_end - j81_agx3dkick_start));
+	return 0;
+#endif
 }

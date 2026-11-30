@@ -581,3 +581,19 @@ first 3D doorbell on iPadOS (reads hang, runs 12-15); (2) RAM-side job data
 (ring entry, channel block, records) are plain memory and safe to read.
 Plan: capture the 3D job from RAM at the first doorbells (stamps <= N only, no
 register reads), which is the original goal (Apple's working 3D task).
+
+### RAM capture cave built (v7, 2026-11-30)
+
+Register reads are gone. The cave performs the stock doorbell store itself and,
+only for job stamps in [J81_GATE_LO, J81_GATE_HI] (default 2..2, the first
+3D doorbell seen in run 17), prints through IOLog: a header line (lane,
+channel, block kernel VA, newest ring entry words, x20-x22) and 80 words of
+the channel block at +0x100..+0x240 (`J81R 1xxxx w0..w7` lines, tag 1; the
+words at +0x140 and +0x200..+0x20c should hold the record pointers). Outside
+the gate it stores only. Host tests: capture and control builds PASS (122
+cave words); harness: EMIT prepared=1, both patches applied, fixups decode to
+IOLog and site+8. Modules in `artifacts/live/private/j81-ios-agx-3dkick-ram/`
+(SHA256SUMS): `k1-ctl7` (control, never prints) and `k1-cap7` (capture).
+Run the control first: if the iPad still resets after the first doorbell
+with the control, the cave's store/skip is the problem and not IOLog.
+v6 cave and tests kept as `*_v6*.txt`.
