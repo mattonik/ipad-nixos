@@ -353,3 +353,16 @@ the patched kernel, so "patched word is b cave" is still checked only by
 test_cave_contract.py. Conclusion: cause of the restart unknown, probe not
 shown to fire. Next: add a visible marker to the probe (a log string like the
 earlier J1) so firing can be confirmed without a panic.
+
+### Stage 1 probe with K1 marker (built 2026-11-30)
+
+Same stage 1 module plus a second component (`j81_argument_k1.c`, the J1
+startup-log marker with string `K1`: replaces two instructions at the AGXG4G
+log-argument site, guarded by the same UUID/version/unique-match checks).
+Harness on the retained 19H394 kernel: `J81_AGX3DKICK_EMIT prepared=1`,
+`PATCH applied=1`, `J81_K1_CHECK uuid=1 count=1 approved=1`,
+`J81_K1_PATCH applied=1`; kernel hash unchanged. Private module
+`artifacts/live/private/j81-ios-agx-3dkick-k1/agx-3dkick-panic-k1` (see
+SHA256SUMS there). Read the result from the boot log archive: the line
+`AGXk: Starting GPU driver. Available features: K1` shows the KPF ran
+(then check the probe patch separately: panic report or none).
