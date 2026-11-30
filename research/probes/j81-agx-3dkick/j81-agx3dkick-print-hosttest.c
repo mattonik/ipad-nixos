@@ -32,6 +32,10 @@ static void setup(void)
 	w32(ring, 4 * 20 + 0, 1); w32(ring, 4 * 20 + 4, 0xc0144000); w32(ring, 4 * 20 + 8, 2);
 	w64(lane, 0x2d8, (uint64_t)ring_ctl); w64(lane, 0x2e0, (uint64_t)ring);
 	w64(channel, 0x120, (uint64_t)block);
+	for (unsigned i = 0x2c0; i < 0x2d8; i += 4) w32(lane, i, 0x30000000u + i);
+	for (unsigned i = 0x140; i < 0x1c0; i += 4) w32(lane, i, 0x20000000u + i);
+	for (unsigned i = 0; i < 0x118; i += 4) w32(channel, i, 0x10000000u + i);
+	w64(channel, 0x128, 0x5555);
 	for (unsigned i = 0; i < sizeof(block) / 4; i++) w32(block, i * 4, 0x10000000u + i);
 }
 static void common(uint64_t stamp)
@@ -63,8 +67,7 @@ int main(void)
 #else
 	setup();
 	test_call(rgx, lane, channel, 2);
-	check("iolog calls", iolog_n, 12);
-	check("done format", strcmp(iolog_log[11].fmt, "J81R done\n") == 0, 1);
+	check("iolog calls", iolog_n, 1 + 12 + 4 + 2 + 1);
 	check("hdr format", strcmp(iolog_log[0].fmt, "J81R hdr lane=%lx chan=%lx blk=%lx e=%x,%x,%x a=%lx b=%lx c=%lx\n") == 0, 1);
 	check("hdr lane", iolog_log[0].a[0], (uint64_t)lane);
 	check("hdr chan", iolog_log[0].a[1], (uint64_t)channel);
@@ -75,13 +78,19 @@ int main(void)
 	check("hdr a", iolog_log[0].a[6], 3);
 	check("hdr b", iolog_log[0].a[7], 1);
 	check("hdr c", iolog_log[0].a[8], 2);
-	for (unsigned l = 0; l < 10; l++) {
-		struct logrec *r = &iolog_log[1 + l];
-		check("dump format", strcmp(r->fmt, "J81R %05x %x %x %x %x %x %x %x %x\n") == 0, 1);
-		check("dump id", r->a[0], (1u << 16) | (l * 8));
-		for (unsigned k = 0; k < 8; k++)
-			check("dump word", r->a[1 + k], 0x10000000u + 0x40 + l * 8 + k);
-	}
+	struct { uint8_t *base; unsigned lines, tag; } rg[3] = { { channel, 12, 1 }, { lane + 0x140, 4, 2 }, { lane + 0x2c0, 2, 3 } };
+	unsigned li = 1;
+	for (int g = 0; g < 3; g++)
+		for (unsigned l = 0; l < rg[g].lines; l++, li++) {
+			struct logrec *r = &iolog_log[li];
+			check("dump format", strcmp(r->fmt, "J81R %05x %x %x %x %x %x %x %x %x\n") == 0, 1);
+			check("dump id", r->a[0], (rg[g].tag << 16) | (l * 8));
+			for (unsigned k = 0; k < 8; k++) {
+				uint32_t w; memcpy(&w, rg[g].base + (l * 8 + k) * 4, 4);
+				check("dump word", r->a[1 + k], w);
+			}
+		}
+	check("done format", strcmp(iolog_log[li].fmt, "J81R done\n") == 0, 1);
 	common(2);
 
 	setup();
@@ -90,9 +99,9 @@ int main(void)
 	common(7);
 
 	setup();
-	w64(channel, 0x120, 0);			/* no block: header only */
+	w64(channel, 0x120, 0);			/* the +0x120 value is only printed, never dereferenced */
 	test_call(rgx, lane, channel, 2);
-	check("null block: header only", iolog_n, 1);
+	check("null [x23+0x120]: still dumps, never dereferenced", iolog_n, 20);
 	check("null block hdr blk", iolog_log[0].a[2], 0);
 	common(2);
 	if (fails) return 1;

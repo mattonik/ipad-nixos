@@ -7,8 +7,8 @@
  * after the original store, so the doorbell is rung exactly once. After the dump (gated path only) it prints "J81R done" and spins J81_HOLD_TICKS
  * counter ticks (default 5 s) so the console stays still for the camera BEFORE the doorbell is rung. Only when the stamp (w22) is in [J81_GATE_LO, J81_GATE_HI] it
  * prints, through IOLog, plain RAM: a header line (lane, channel, block kernel VA, the newest ring entry's three words, x20-x22)
- * and 80 words of the channel's firmware block at +0x100..+0x240 (the words at +0x140 and +0x200..+0x20c carry the record
- * pointers). Outside the gate it does the store only. J81_GATE_LO=1 with J81_GATE_HI=0 gives a control that never prints.
+ * and plain dumps of: the channel object x23 +0x000..+0x180 (tag 1, 96 words), the lane object x19 +0x140..+0x1c0 (tag 2, 32 words)
+ * and x19 +0x2c0..+0x300 (tag 3, 16 words). Run 21 showed [x23+0x120] (0xe1c3200080) is not a kernel VA: reading it faulted. Outside the gate it does the store only. J81_GATE_LO=1 with J81_GATE_HI=0 gives a control that never prints.
  *
  * Frame (0x130): [sp+0x00..0x60) twelve variadic argument slots; [sp+0x60+8*i] saved xi (i=0..17); [sp+0xf0] x29, [sp+0xf8] x30,
  * [sp+0x100] NZCV, [sp+0x108] Ldump's return address, [sp+0x110] address, [sp+0x118] words left, [sp+0x120] tag, [sp+0x128] offset.
@@ -71,11 +71,17 @@ _j81_agx3dkick_entry:
  str x22, [sp, #0x40]
  adr x0, Lfmt_hdr
  bl Lcall
- ldr x6, [x23, #0x120]
- cbz x6, Ldone
- add x0, x6, #0x100
- mov x1, #80
+ mov x0, x23
+ mov x1, #96
  mov x2, #1
+ bl Ldump
+ add x0, x19, #0x140
+ mov x1, #32
+ mov x2, #2
+ bl Ldump
+ add x0, x19, #0x2c0
+ mov x1, #16
+ mov x2, #3
  bl Ldump
  adr x0, Lfmt_done
  bl Lcall

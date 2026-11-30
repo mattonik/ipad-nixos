@@ -623,3 +623,25 @@ block dump, `J81R done`, then spins 5 s (cntpct) BEFORE it performs the
 doorbell store, so the screen stays still, and the system is not yet kicked
 while the user photographs. Host tests PASS (control and capture); harness:
 both patches applied, fixups decode to IOLog and site+8.
+
+### Run 22 (2026-11-30 17:07): kernel panic on screen; [x23+0x120] is not a kernel pointer
+
+Phone photos (not stored) with `k1-cap8` and `-V`: the console prints
+`J81R hdr lane=<ptr> chan=<ptr> blk=e1c3200080 e=1,43200000,2 a=3 b=1 c=2`
+(IOLog redacts kernel-looking %lx values as `<ptr>`; the others print), then a
+full kernel panic text on the console: `Kernel data abort at pc 0xfffffff014b2dcd8`
+(our Ldump, kernel slide 0xda00000, cave unslid 0xfffffff00712db88), far
+0x000000e1c3200180 = blk + 0x100, panicked process mediaserverd, x1 = 0x50
+(80 words left) so it faulted on the first dump line. Findings:
+1. A production kernel DOES draw its panic text with registers on the `-V`
+   console, so earlier runs that froze without panic text (runs 12-15) did
+   hang rather than panic, and a planned fault would show its registers.
+2. Channel +0x120 holds 0x000000e1c3200080: not a CPU-mappable kernel VA (a
+   GPU/firmware-side address). So the stage 1/2 "block kernel VA" model was
+   wrong; the ring entry word 1 is 0x43200000.
+3. The job stamp of the first doorbell is 2, a=3, b=1.
+v8 cave (`k1-cap9`): no dereference of +0x120; dumps plain kernel objects: the
+channel object x23 +0x000..+0x180 (tag 1, 96 words), the lane object x19
++0x140..+0x1c0 (tag 2) and +0x2c0..+0x300 (tag 3), `J81R done`, 5 s hold,
+then the doorbell store. Host test PASS; harness: both patches applied.
+Next: follow the pointers found in those objects to the real kernel buffers.
