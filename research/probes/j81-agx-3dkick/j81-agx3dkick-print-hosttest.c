@@ -1,0 +1,61 @@
+/* Host test of the printing cave (j81_agx3dkick_print.S built with -DJ81_AGX3DKICK_HOSTTEST). Mocked IOLog and RGX
+ * page: checks the print order and arguments, the six values, that x0-x17/x29/x30/NZCV/sp come back unchanged, and that
+ * the displaced `mov w9, #0x11` ran before the branch back. Mocked memory only: it says nothing about the real IOLog,
+ * the kernel context the cave runs in, or what a read of a gated RGX register does. */
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+uint64_t test_regs[24], test_entry_sp, test_saved_sp;
+uint32_t iolog_n;
+struct logrec { const char *fmt; uint64_t a[6]; } iolog_log[32];
+extern void test_call(void *r0);
+extern uint32_t j81_agx3dkick_start[], j81_agx3dkick_end[];
+
+static uint8_t rgx[0x1000] __attribute__((aligned(16)));
+static int fails;
+static void check(const char *what, uint64_t got, uint64_t want)
+{
+	if (got != want) { printf("FAIL %s: %#llx, want %#llx\n", what, (unsigned long long)got, (unsigned long long)want); fails++; }
+}
+static void w32(unsigned off, uint32_t v) { memcpy(rgx + off, &v, 4); }
+
+int main(void)
+{
+	memset(rgx, 0xee, sizeof(rgx));
+	w32(0x000, 0x11111111); w32(0x004, 0x22222222); w32(0x008, 0x33333333); w32(0x00c, 0x44444444);
+	w32(0x3c8, 0x55555555); w32(0x130, 0x66666666);
+	test_call(rgx);
+
+	check("iolog calls", iolog_n, 8);
+	for (unsigned i = 0; i < 7 && i < iolog_n; i++) {
+		check("pre format", strcmp(iolog_log[i].fmt, "J81R pre %u\n") == 0, 1);
+		check("pre index", iolog_log[i].a[0], i);
+	}
+	check("vals format", strcmp(iolog_log[7].fmt, "J81R vals %x %x %x %x %x %x\n") == 0, 1);
+	static const uint32_t want[6] = { 0x11111111, 0x22222222, 0x33333333, 0x44444444, 0x55555555, 0x66666666 };
+	for (int k = 0; k < 6; k++)
+		check("value", iolog_log[7].a[k], want[k]);
+
+	check("x0", test_regs[0], 0xa000);
+	check("x1", test_regs[1], 0xa001);
+	check("x2", test_regs[2], 0xa002);
+	check("x3", test_regs[3], 0xa003);
+	check("x4", test_regs[4], 0xa004);
+	check("x5", test_regs[5], 0xa005);
+	check("x6", test_regs[6], 0xa006);
+	check("x7", test_regs[7], 0xa007);
+	check("x8 R0", test_regs[8], (uint64_t)rgx);
+	check("x9 displaced mov", test_regs[9], 0x11);
+	for (int r = 10; r <= 17; r++)
+		check("xr", test_regs[r], 0xa000 + ((r >= 10) ? (r - 10) + 0x10 : r));
+	check("x29", test_regs[18], 0xa029);
+	check("x30", test_regs[19], 0xa030);
+	check("nzcv", test_regs[20], 0xa0000000);
+	check("sp restored", test_regs[21], test_entry_sp);
+	if (fails)
+		return 1;
+	printf("PASS: print order, six values, registers/NZCV/sp restored, displaced mov executed (%u cave words)\n",
+	       (unsigned)(j81_agx3dkick_end - j81_agx3dkick_start));
+	return 0;
+}

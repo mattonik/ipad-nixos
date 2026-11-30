@@ -468,3 +468,10 @@ SIDEKICK_IDLE +0x3c8, EVENT_STATUS +0x130); the planned fault is never
 reached. Not yet shown which read, or that it is a read at all.
 Plan: printing cave that prints a marker after each read via the kernel
 console printf, so the last line on the verbose console names the read that hung.
+
+### Printing cave built (stage 1b), 2026-11-30
+
+See `research/probes/j81-agx-3dkick/README.md` (Stage 1b). Module (K1 marker first,
+then the printing cave): `artifacts/live/private/j81-ios-agx-3dkick-print/k1-print`,
+SHA-256 in the SHA256SUMS next to it. Not yet run on the iPad. An independent
+review of the cave is outstanding (earlier probes required one).
