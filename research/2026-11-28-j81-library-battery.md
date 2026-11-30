@@ -321,3 +321,17 @@ Negative, and informative. The CLK_CTRL hi store **did not take**: in all five w
 ### Request 66 result (iPadOS probes), received 2026-11-30
 
 `research/2026-11-30-request66-iosprobe-result/`, probe copied to `research/probes/j81-agx-3dkick/`. Stage 1 = one-word patch at unslid `0xfffffff006690ff8` (`mov w9,#0x11` → `b cave`, signature unique in the 19H394 kernelcache), a 30-word read-only cave (R0+0x0/4/8/c/0x3c8/0x130, the ring entry, channel block words) ending in a planned fault; the doorbell is never rung. Stage 2 = a second planned panic carrying the 3D record (0x8c0), microsequence (0x180), command (0x40), PM control + S record (0x200) as hex (~5.8 KiB; panicString truncation unknown; depends on stage 1's pointer check). Stage 3 (GPUCapture.app) feasible but never sees the firmware record. No kext boot-arg dumps commands (50 `gpu_`/`agx_` args checked). Verified here: native arm64 host test PASS (30 cave words), `test_cave_contract.py` PASS, `decode_panic.py --self-test` PASS. **Not done before a run:** Pongo-environment build, native KPF harness (accept 19H394; refuse wrong UUID/missing/duplicate site/19H422), independent review of cave and component. Run needs Martin's go and a DFU boot (palera1n `--rootless --override-kpf`, then `idevicecrashreport`).
+
+## iPadOS stage 1 probe: first run, inconclusive (2026-11-30)
+
+Two `idevicecrashreport` pulls and a full `log collect --device` archive
+(private, `artifacts/live/private/j81-ios-agx-3dkick-01/logarchive.logarchive`)
+show no panic report, no `J81_AGX3DKICK` line and no panic string for the
+probe run. The archive holds one boot since 08:01 (system boot 11:08:39,
+GPU firmware booted, AGXk reports `release`, the device still logging at
+14:05, PMU fault data: panic count 0, unexpected reset count 4, wdog).
+So either the patch was never applied (no `EMIT/PATCH` line was captured
+from palera1n either), or it applied and no 3D job reached the patched
+site before the boot ended. Not a negative result for the method.
+Next: rerun with palera1n output captured to a file, check the KPF
+receipt first, and force GPU work (a Metal app) after unlock.
