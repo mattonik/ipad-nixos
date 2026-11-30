@@ -335,3 +335,21 @@ from palera1n either), or it applied and no 3D job reached the patched
 site before the boot ended. Not a negative result for the method.
 Next: rerun with palera1n output captured to a file, check the KPF
 receipt first, and force GPU work (a Metal app) after unlock.
+
+### Stage 1 probe run 3 (2026-11-30 14:15) and offline checks
+
+palera1n (output kept in `artifacts/live/private/j81-ios-agx-3dkick-run3.log`)
+stalled at "Booting PongoOS" once, then on rerun uploaded 128248 bytes as the
+KPF (equal to the probe module size, SHA-256 verified ba908e25...) and printed
+"Booting Kernel...". No `J81_AGX3DKICK` line in the output (PongoOS output is
+not shown by palera1n, so this is not evidence either way). The iPad restarted
+by itself about a minute after boot, before Maps was opened: a
+`forceReset-full` report 14:16:34 with panic string `btn_rst`, kernel UUID
+CC26BE6A, no `brk 0x3d00`, no far 0x3d00, patch site (slide 0xb400000 ->
+0xfffffff012090ff8) not in the backtrace. Same report type as 11-20 and 11-25.
+A later boot with Maps 3D buildings open produced no panic. Offline: the
+module bytes uploaded match the harness-tested module; the harness cannot dump
+the patched kernel, so "patched word is b cave" is still checked only by
+test_cave_contract.py. Conclusion: cause of the restart unknown, probe not
+shown to fire. Next: add a visible marker to the probe (a log string like the
+earlier J1) so firing can be confirmed without a panic.
