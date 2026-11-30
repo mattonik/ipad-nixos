@@ -1,0 +1,7 @@
+group (bisect order)	words	relocation	per-boot values to replace	tag
+G1 the W+0x3a0 block (loader struct 1)	ISP/background/end-of-tile/ISP_CTL/0x4070/0xfd8	PDS/USC code offsets are heap-relative (keep)	-	code (request 61 t3)
+G2 the W+0x58 block (loader struct 2)	positions, scissor/dbias/oclqry bases, ZLS, BGRND, 0xe020/0xe080 arrays, 0x1510/0x1550 pairs	GPU VAs of tables and targets: map to ours (VA 0x231C00.., 0x240000)	-	code
+G3 the start-op words and branch words	W+0x6d8, W+0x7f0, W+0x7f4, W+0x878 and the 20 start arguments	firmware VAs (0xc0xxxxxx) -> our META addresses	slot, pm_id, seq, stamps, the channel object	fwdis (request 65)
+G4 the rest of the 3D record	tails 0x5b8.., 0x680.., 0x868.., per-cluster words	as G2	timestamps, stamp addresses	code
+G5 PM control and S record	free-list descriptor, aux pointers, S record	firmware VAs and GPU VAs -> ours	page numbers (physical) -> our pool	inferred
+G6 boot-time GPU state	CLK_CTRL and anything stage 1 shows differs	-	-	stage 1
