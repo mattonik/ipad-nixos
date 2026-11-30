@@ -16,6 +16,9 @@
  * [sp+0x100] NZCV, [sp+0x108] Ldump's return address, [sp+0x110] address, [sp+0x118] words left, [sp+0x120] tag, [sp+0x128] offset.
  * The branch to IOLog (_j81_print_iolog_b) and the branch back (_j81_print_ret_b) are fixed up by the KPF component.
  */
+#ifndef J81_HOLD_STAMP
+#define J81_HOLD_STAMP 2
+#endif
 #ifndef J81_GATE_LO
 #define J81_GATE_LO 2
 #endif
@@ -77,19 +80,17 @@ _j81_agx3dkick_entry:
  mov x1, #16
  mov x2, #4
  bl Ldump
+ cmp w22, #J81_HOLD_STAMP
+ b.ne Lnodump
  ldr x0, [x23, #0x108]
- bic x0, x0, #0xfff
- mov x1, #1024
+ mov x1, #560
  mov x2, #5
  bl Ldump
- ldr x0, [x23, #0x108]
- bic x0, x0, #0xfff
- add x0, x0, #0x1000
- mov x1, #1024
- mov x2, #6
- bl Ldump
+Lnodump:
  adr x0, Lfmt_done
  bl Lcall
+ cmp w22, #J81_HOLD_STAMP
+ b.ne Ldone
  mrs x0, cntpct_el0
  movz x1, #(J81_HOLD_TICKS & 0xffff)
  movk x1, #(J81_HOLD_TICKS >> 16), lsl #16

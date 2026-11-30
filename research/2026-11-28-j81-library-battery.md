@@ -741,3 +741,23 @@ is at the GPU VA in its first word, 0xe1c0209050. If the mapping around
 [x23+0x108] (GPU 0xe1c0208570) is contiguous the record is at kernel VA
 [x23+0x108] + 0xae0 (the next page). v10 cave `k1-cap12`: command (2 lines)
 + the 4 KiB page of [x23+0x108] + the next page (all-zero lines skipped).
+
+### Run 26 (2026-11-30 17:49): cap12, another small job; pages around the record are empty
+
+`k1-cap12` with `-V` (photos; last lines read from an enlarged crop, some digits
+uncertain). Header: `blk=e1c3200000 e=1,43200000,2 a=3 b=1 c=2` (a third
+offset, 0x00 this time). Tag 4 (command at [x23+0x100]):
+```
+40000 c0208570 c02085d0 c0200000 3 0 24 ffffffff 1
+40008 0 1 0 43333e00(?) 0 0 1 0
+```
+The first three words are exactly channel +0x128, +0x130, +0x138: the command
+holds the GPU VAs of the three buffers B, C, D, in this job (in run 24: c0209050 c0209090
+c020000c). Tag 5 (the 4 KiB page holding [x23+0x108]): only
+`50010: 0 0 0 0 144 0 0 0`, `50160: 2 0 0 0 2 0 0 0`, `50170: 144 0 0 0 432bc000 43234000 0 0`;
+tag 6 (the next page): all zero, so it is mapped and empty. The stamp-2
+doorbell on every boot so far is a trivial/initial job (a=3,b=1 or a=0,b=3),
+not a frame render. Next: record which jobs follow. `k1-tl3` / `k1-tl6`: gate
+stamps 2..40, per doorbell the header and the command (2 lines), and at the
+hold stamp (3 or 6) also 560 words from [x23+0x108], then `J81R done` and an 8 s hold.
+Host test PASS; harness: both patches applied.
