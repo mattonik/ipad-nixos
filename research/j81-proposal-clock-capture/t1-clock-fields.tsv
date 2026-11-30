@@ -1,0 +1,22 @@
+register	field	bits	values	reading at the 3D stall	source
+CLK_CTRL 0x0000 (64-bit, read as 0x0000 lo and 0x0004 hi)	ISP	1:0	0 OFF, 1 ON, 2 AUTO	OFF = the depth/tile unit has no clock: no tile is ever processed	upstream pvr_rogue_cr_defs.h
+CLK_CTRL	TSP	3:2	as above	OFF = no pixel setup/iteration	upstream
+CLK_CTRL	TE	5:4	as above	TE works (the TA bins), so expect AUTO or ON	upstream
+CLK_CTRL	GPP	7:6	as above	-	upstream
+CLK_CTRL	PM	9:8	as above	PM works: AUTO or ON	upstream
+CLK_CTRL	VDM	11:10	as above	VDM works: AUTO or ON	upstream
+CLK_CTRL	PDS	13:12	as above	PDS works for compute and vertex: AUTO or ON	upstream
+CLK_CTRL	UVS	15:14	as above	-	upstream
+CLK_CTRL	SLC	17:16	as above	-	upstream
+CLK_CTRL	TLA	19:18	as above	-	upstream
+CLK_CTRL	USC	21:20	as above	USC works: AUTO or ON	upstream
+CLK_CTRL	TPU	25:24	as above	texture unit; a clear does not need it	upstream
+CLK_CTRL	MCU_L0 / TPU_MCU_DEMUX	27:26 / 29:28	as above	-	upstream
+CLK_CTRL	BIF / BIF_SIDEKICK / SIDEKICK	41:40 / 43:42 / 45:44	as above	running at idle (CLK_STATUS 0x00600000)	upstream, capture (request 27)
+CLK_CTRL	CDM	47:46	as above	compute works: AUTO or ON	upstream
+CLK_CTRL	MCU_L1	49:48	as above	-	upstream
+CLK_CTRL	PBE	51:50	as above	OFF = the pixel back end can never end a render: exactly our symptom	upstream
+CLK_CTRL	USCS / FB_TLCACHE / FBDC / FBC / IPP / BIF_TEXAS	53:52 ... 63:62	as above	IPP OFF would also block pixels	upstream
+CLK_STATUS 0x0008 (+0x000c hi)	ISP_RUNNING	0	1 = clocked	1 at the stall = ISP still busy (stuck mid-render on a fetch); 0 = ISP finished or never started	upstream
+CLK_STATUS	TSP 1, TE 2, GPP 3, PM 4, VDM 5, PDS 6, UVS 7, SLC 8, TLA 9, USC 10, TPU 12, MCU_L0 13, TPU_MCU_DEMUX 14, BIF 20, BIF_SIDEKICK 21, SIDEKICK 22, CDM 23, MCU_L1 24, PBE 25, USCS 26, FB_TLCACHE 27, FBDC 28, FBC 29, IPP 30, BIF_TEXAS 31, MCU_FBTC 32	-	1 = clocked	idle value 0x00600000 (requests 26, 27); PBE 1 at the stall = PBE busy and never ending	upstream, capture
+SIDEKICK_IDLE 0x03c8	SOCIF 0, HOSTIF 1, GARTEN 2, TLA 3, MMU 5, FB_CDC 6	-	1 = idle	MMU not idle at the stall = a translation still in flight (a fetch the ISP waits on)	upstream

@@ -1,0 +1,7 @@
+#	shot	steps	reads (peek, one register per write, in this order)	what it tells	risk
+CK1	g2-clear32	g1pm, g1ta, g1p; peek set A; g2fr, g2p; peek set A; g2ctx	A = 0x0008, 0x0000, 0x0004, 0x03c8	before the kick: the clock modes the firmware set; at the stall: which units are clocked (ISP / PBE / PDS / USC) and whether the MMU is idle	low for 0x0008 (read at idle in requests 26-27); unknown for 0x0000/0x0004/0x03c8 at a stall: never read there, on the module's allow-list, one per write so a hang names the register
+CK2	g5i	as CK1	as CK1	the same with a binned triangle	as CK1
+CK3	g2-clear32 + skip-kick (module h96, blob flag bit 5: W+0x878 = 1)	as CK1, then g2pc, g2s	set A at the end	request 65 experiment 1: stamp 1 = everything after the kick works; the clocks with no ISP kick at all are the control for CK1	low
+CK4	g2-clear32	as CK1	set A	repeatability of CK1	as CK1
+CK5	g2dbg control	as before	set A at the end only	baseline	low
+CK6	g5i, then g2x4 as the last step	as before	-	unchanged from batch Y	as before
