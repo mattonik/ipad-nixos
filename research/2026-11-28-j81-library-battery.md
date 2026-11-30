@@ -456,3 +456,15 @@ through to the displaced `mov w9,#0x11` so the kernel continues. The verbose
 console then shows CLK_CTRL/CLK_STATUS etc. on screen to photograph, and the
 iPad is not reset. Needs the same harness plus independent review before a
 device run.
+
+### Run 10 video (IMG_5121, 88 s, user's Downloads; not stored in repo)
+
+Last 8 s: the console is frozen on the same text (`OSCAR: Heap size=19312`
+is the last line) for about 6 s, then the screen goes black. No panic text.
+Frozen console then reset = a CPU hang followed by a watchdog reset, not a
+panic. New reading: the stage 1 probe fires at the first 3D doorbell and hangs
+on one of its six RGX reads (CLK_CTRL +0x0/+0x4, CLK_STATUS +0x8/+0xc,
+SIDEKICK_IDLE +0x3c8, EVENT_STATUS +0x130); the planned fault is never
+reached. Not yet shown which read, or that it is a read at all.
+Plan: printing cave that prints a marker after each read via the kernel
+console printf, so the last line on the verbose console names the read that hung.
