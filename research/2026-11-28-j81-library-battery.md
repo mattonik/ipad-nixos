@@ -397,3 +397,14 @@ SHA-256 00a77e34d0400783978eec66661e6d29adcbce18c6ae6d71cbdda0f4fba1b551;
 harness on the retained kernel: EMIT prepared=1, K1 applied=1, AGX3DKICK
 PATCH applied=1. Device run pending: K1 in the log means K1 survives the
 capture component; Maps 3D then shows whether the capture fires.
+
+### K1-first run 6 (2026-11-30 14:55): marker absent again
+
+Archive `artifacts/live/private/j81-ios-agx-3dkick-06`: boot after palera1n,
+`Available features: release`, PMU unexpected reset count 3, boot app hash 0.
+So K1 is lost with the capture component present in either component order,
+while K1 alone works (run 5). Next bisect: `j81-ios-agx-3dkick-k1emit/k1-emit`
+= K1 first + capture component built WITHOUT `J81_AGX3DKICK_DEVICE_BUILD`
+(shellcode emitted, kernel site not patched). K1 present there means the
+site patch write is what breaks the boot's patchset; K1 absent means the
+emit/shellcode area step.
