@@ -27,6 +27,7 @@
 static struct {
 	void __iomem *base;
 	u32 width, height, stride;
+	unsigned int last;	/* highest mark drawn since the last clear: also reported in sysfs so userspace can redraw it on the /dev/fb0 layer (boot/gpu_show.py --marks) */
 	bool ok;
 } fb_crumb_dev;
 
@@ -69,6 +70,8 @@ static void fb_crumb_mark(unsigned int n)
 {
 	u32 x0, y0, x, y;
 
+	if (n >= 1 && n <= CRUMB_MAX && n > fb_crumb_dev.last)
+		fb_crumb_dev.last = n;
 	if (!fb_crumb_dev.ok || n < 1 || n > CRUMB_MAX)
 		return;
 	x0 = CRUMB_GAP + (n - 1) * (CRUMB_SQ + CRUMB_GAP);

@@ -451,6 +451,7 @@ static void fb_crumb_clear(void)
 {
 	u32 x, y, x1 = CRUMB_GAP + CRUMB_MAX * (CRUMB_SQ + CRUMB_GAP), y0;
 
+	fb_crumb_dev.last = 0;
 	if (!fb_crumb_dev.ok)
 		return;
 	y0 = fb_crumb_dev.height - CRUMB_SQ - CRUMB_GAP;
@@ -4166,7 +4167,7 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 	bool compact = hs.next || autopm_done || z3_done || fr[0].done || fr[1].done || fr[2].done;
 
 	mutex_lock(&lock);
-	n = sysfs_emit(buf, "state=%s reason=%s skip_pll1=%d skip_pll4=%d crumb=%s", st_name[state], reason, skip_pll1, skip_pll4, fb_crumb_state());
+	n = sysfs_emit(buf, "state=%s reason=%s skip_pll1=%d skip_pll4=%d crumb=%s crumb_last=%u", st_name[state], reason, skip_pll1, skip_pll4, fb_crumb_state(), fb_crumb_dev.last);
 	if (state >= ST_ACTIVE)
 		n += sysfs_emit_at(buf, n, " gfx_ps=0x%08x gfx_vid=0x%08x", res.gfx_ps, res.vid);
 	if (res.batch_done && !compact)
