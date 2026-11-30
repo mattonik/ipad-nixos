@@ -124,3 +124,24 @@ python3 -I research/probes/j81-agx-3dkick/decode_panic.py artifacts/live/private
 ```
 
 **Keep the report private.** It is Apple and device data. Only the decoded register values and field names go into a research note.
+
+## Build, harness and review results (2026-11-30, Claude; not independent)
+
+**Build.** Work copy of the reference checkout (`PongoOS-e98323f`, rsync to `artifacts/live/private/j81-ios-agx-3dkick-build/`), component sources copied into `checkra1n/kpf/`, `extern kpf_component_t j81_agx3dkick_capture;` added to `kpf.h` and `&j81_agx3dkick_capture,` as the first entry of `kpf_components[]` in `main.c` (additive: the stock components stay). `make KPF_CFLAGS=-DJ81_AGX3DKICK_DEVICE_BUILD build/checkra1n-kpf-pongo`. Private module `artifacts/live/private/j81-ios-agx-3dkick/agx-3dkick-panic`, SHA-256 `ba908e2551ed998ce3fdeb717b3e0e790c9a9bd263a5bb05d0a8f73ba0facd2f` (Mach-O kext bundle arm64, 128 KB, `# checkra1n kpf beta 0.12.4`; the earlier postpower probe was the same format and size). The device cave is 31 words (README's 30 is the host-test variant, which has one `b` instead of `ldr wzr` + `brk`).
+
+**Native KPF harness** (`checkra1n/kpf-test`, `kpf-test.macos`, retained kernel `artifacts/live/private/gpu-offline/ios1585-19H394-kernel`, input hash unchanged afterwards):
+- retained 19H394 kernel: `J81_AGX3DKICK_EMIT prepared=1 words=31`, `J81_AGX3DKICK_PATCH applied=1`, `KPF: Applied patchset`.
+- altered UUID: `prepared=0`, `applied=0`.
+- missing site (immediate changed) and first signature word replaced by `nop`: `prepared=0 matches=0`, `applied=0`.
+- duplicate signature inside the AGXG4G text (two placements): `prepared=0 matches=2`, `applied=0`. (A first duplicate placed outside the AGXG4G section was not counted by the component, so that test was invalid, not a failure.)
+- 19H422: no such kernel in hand; the UUID, Darwin and XNU version gates cover it (untested).
+- Not checked: that the patched word is exactly `b cave` (the harness patches a private in-memory copy and does not dump it; `test_cave_contract.py` covers the encoding).
+
+**Review of the cave (mine, not independent):**
+1. Only loads, no stores, calls or system-register writes; the six RGX reads come first, so a fault later (`[x19+0x2d8]`, ring, channel block) still leaves x0-x5 valid. Correct.
+2. Never returns, so the displaced `mov w9,#0x11` needs no relocation, and the doorbell store is never reached: no job is submitted.
+3. Clobbering x0-x17 is harmless: the code never returns into the kext.
+4. Risks that remain are all real-kernel unknowns the mocks cannot cover: the ring layout (`[x19+0x2d8]` control, `+0x10` producer, `[x19+0x2e0]` entries, 20 bytes each) comes from a static decode; a wrong guess faults in the ring read and the panic report then has x0-x5 but no ring words (far shows the bad address). RGX reads at `0x3c8` and `0x130` happen with the GPU live at its first 3D job; Orchard's A8 froze polling EVENT_STATUS under load on Linux, but this is one read on iPadOS, not a loop.
+5. `ldr wzr, [x17]` with x17 = 0x3d00 faults (kernel data abort, `far` = 0x3d00); `brk` is the fallback.
+6. One gap: there is no check that the doorbell function is really the 3D lane at run time (the vtable slot was decoded statically); the patch site signature is unique and the TA/compute doorbells differ in the mov immediate, so a patch of the wrong lane is excluded.
+No blocking issue found. An independent review is still outstanding.
