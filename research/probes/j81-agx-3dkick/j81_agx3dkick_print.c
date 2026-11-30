@@ -113,12 +113,13 @@ static uint32_t emit(uint32_t *area)
 	}
 	memcpy(area, j81_agx3dkick_start, (size_t)size() * 4);	/* position independent except the two branches fixed here */
 	{
-		uint32_t *iolog = xnu_va_to_ptr(IOLOG_VA);
+		uint64_t iolog_va = IOLOG_VA + xnu_slide_value(kernel);	/* live kernel VAs are slid; xnu_va_to_ptr wants the slid VA */
+		uint32_t *iolog = xnu_va_to_ptr(iolog_va);
 		uint32_t bi, br;
 		uint32_t ii = (uint32_t)(j81_print_iolog_b - j81_agx3dkick_start), ri = (uint32_t)(j81_print_ret_b - j81_agx3dkick_start);
 
 		if (!iolog || memcmp(iolog, iolog_prologue, sizeof(iolog_prologue)) ||
-		    !branch(xnu_ptr_to_va(area + ii), IOLOG_VA, &bi) ||
+		    !branch(xnu_ptr_to_va(area + ii), iolog_va, &bi) ||
 		    !branch(xnu_ptr_to_va(area + ri), xnu_ptr_to_va(site + SITE_WORD + 1), &br)) {
 			printf("J81_PRINT_EMIT prepared=0 iolog=0\n");
 			return 0;

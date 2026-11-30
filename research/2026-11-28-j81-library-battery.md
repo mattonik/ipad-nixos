@@ -475,3 +475,18 @@ See `research/probes/j81-agx-3dkick/README.md` (Stage 1b). Module (K1 marker fir
 then the printing cave): `artifacts/live/private/j81-ios-agx-3dkick-print/k1-print`,
 SHA-256 in the SHA256SUMS next to it. Not yet run on the iPad. An independent
 review of the cave is outstanding (earlier probes required one).
+
+### Run 11 (2026-11-30 15:52): printing cave crashed PongoOS, slide bug found and fixed
+
+A phone photo of the iPad (not stored) shows PongoOS' own panic screen after
+the KPF "Found ..." lines: `panic: caught sync exception with interrupts held`,
+FAR 0x00000003ee6d66d4, x21 = 0xfffffff0076d66d4 (the unslid IOLog VA from my
+component), ELR in PongoOS (0x10001a218). Cause: `xnu_va_to_ptr()` takes the
+live (slid) VA; the kernel slide here is 0xc200000 (kbase 0xfffffff013204000),
+so the unslid constant gave an unmapped pointer that the prologue check then
+dereferenced. The host harness has slide 0, which is why it passed. Fix:
+`iolog_va = IOLOG_VA + xnu_slide_value(kernel)` for both the pointer and the
+branch target. Rebuilt; harness unchanged (slide 0). New module
+`artifacts/live/private/j81-ios-agx-3dkick-print2/k1-print2`
+(SHA256SUMS next to it). Lesson: a PongoOS-phase exception shows on the iPad
+screen in `-V` boot; the host harness cannot catch slide-dependent code.
