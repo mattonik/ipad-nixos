@@ -813,3 +813,18 @@ Ranked experiments: 1a compute shot with the uncached window (flag), 1b TA+3D
 with it, 2 Apple's head words, 3 compute cut-off (request 63). iPadOS: the
 record address from C's pair is kernel VA(A) + 0x33f80 (run 26 numbers),
 command A + 0xbbf80, one more cave variant could print the real first record.
+
+### Module h98 and batch UW prepared (2026-11-30, request 67 rank 1)
+
+`kernel/j81-gpu/j81-gpu.c`: `F3_METAU(off)` = `0x40000000 | off` (META segment 2,
+the uncached window) and `f3_root(off)` which returns it when blob flag bit 7
+(0x80) is set (the researcher proposed bit 6, but h97's g3clkw already uses
+bit 6 as its variant switch, so bit 7 here); used for the channel, pointer-ring,
+record and PM control addresses in `f3_g1ta`, `f3_g2fr` and the compute shot
+`f3_job`; the PM list pointers (`f3_g1pm`) stay cached as in Orchard's split;
+`g2pc` accepts either window (`f3_cwin`). Blobs `g2dbgU_spin256prog` and
+`g5iU_spin256prog` = g2dbg/g5i with flags 0x80. Batch script
+`boot/j81_batch_uw.sh` (MOD default `artifacts/live/gcroot-j81-gpu-h98`): 1 compute
+only with the flag (safety), 2 g2dbgU 3D clear, 3 g5iU 3D triangle, 4 g2dbg
+without the flag (control). A META fault stops the firmware if segment 2 does not
+cover our heap (shot 1 shows it first). Not yet run on the iPad.

@@ -2140,10 +2140,11 @@ static int f3_j0p(void)
 /* f3j1 (request 31/32 J1, the empty compute job): builds the A9/J81 channel page (request 30 t2), the 0x290-byte record (request 31 t1), the 39-word microsequence (t2) and ring[0], copies the payload (CDM control stream, PDS
  * fence-terminate program) from the blob header into its pages, then queues the CL entry {2, channel fwaddr, end = 1}, channel +0x140 = 1 before the producer, Fender +0x14 <- 7, 0xb00 <- 0x12. seq = 1, slot = 1.
  * Needs blob header word +56 = 1 and a 'J1PL' payload. f3j1p polls: m2 = CL consumer, producer, stamp +0x940, +0x944, watermark +0x100, +0x140, EVENT_STATUS 0x130, BANK0 0x12b0. */
+static u32 f3_root(u32 off);	/* h98: defined with F3_META below */
 /* f3_job(k): job k of one run. k = 1 builds the channel (f3j1); k = 2..4 (f3jn, request 40) keep the channel page (it holds the firmware's watermark +0x100 and the stamps +0x940/+0x944), copy payload k from its blob header page, rewrite the microsequence/W with seq = k, ring slot (k - 1) % 16, host watermark k % 16 and CL end k % 16. Refuses unless the previous job is done (consumer == producer, stamp == k - 1). */
 static int f3_job(u32 k)
 {
-	u32 fw = 0xc0000000u | F3_CHAN, w = fw + 0x400, g = 0xc002a000u + 0x720, slot = 1, seq = k;
+	u32 fw = f3_root(F3_CHAN), w = fw + 0x400, g = 0xc002a000u + 0x720, slot = 1, seq = k;
 	u32 slen, plen, i, prod, cons, e[5], hdr = k == 1 ? F3_HDR : F3_BLOB + (k - 2) * 0x2000u;
 	u64 stream_va = 0x200000, hdesc;
 	u32 w244;
@@ -2371,6 +2372,17 @@ static int f3_g0(void)
 
 /* ---- Graphics G1 (request 43/45): the PM set, the TA channel and one empty TA job. Reference: Orchard s8003_pm_build / s8003_channel_init / s8003_fill_ta / s8003_job_write / s8003_publish (A9 form, 19H394 decoded in request 43 t8 and request 45 t4). Host memory only, except the Fender +0x14 = 7 and MTS 0xb00 = 0x10 doorbell in g1ta. ---- */
 #define F3_META(off)	(0xc0000000u | (u32)(off))	/* heap offset -> META (firmware) address */
+#define F3_METAU(off)	(0x40000000u | (u32)(off))	/* h98 (request 67): the uncached window, META segment 2 (base 0x40000000) over the same buffer; the kext's translator (va + 0x40000000) | 0x40000000, Apple's form for root objects */
+/* blob flag bit 7 (0x80) selects the uncached window for the channel, pointer-ring, record and PM control addresses (g1ta, g2fr and the compute shot); the PM list pointers (f3_g1pm) stay cached as in Orchard's split. Request 67's rank 1 experiment: Apple and Orchard reach root objects uncached, we use the cached window. */
+static u32 f3_root(u32 off)
+{
+	return (f3_rd(F3_FLAGS) & 0x80) ? F3_METAU(off) : F3_META(off);
+}
+/* a META address from either window, normalised to the cached one for range tests */
+static u32 f3_cwin(u32 v)
+{
+	return (v & 0x3fffffffu) | 0xc0000000u;
+}
 #define F3_PMAUXVA	0x101000000ULL
 
 /* g1pm: build the PM set (2 blocks, 64 free-list pages): control, block list, free list, scene record. m2 = control +0x14, +0x18, +0x20, +0x24, record +0xb8, list entry 0 page 0, free list word 0, 0. Label mKl (m2sel 54). */
@@ -2435,8 +2447,8 @@ static u32 g1pd_at, g1rd_at, g1ax_at, g1rg_at, g1pf_at, g3clk_at;
 
 static int f3_g1ta(void)
 {
-	const u32 ch = F3_TACH, fw = F3_META(ch), slot = 1, pm_id = 1, seq = 1;
-	const u32 pm = F3_META(F3_PMSET), record = pm + 0x80, w = fw + 0x400, stamp = fw + 0x1840, times = fw + 0x2800;
+	const u32 ch = F3_TACH, fw = f3_root(ch), slot = 1, pm_id = 1, seq = 1;
+	const u32 pm = f3_root(F3_PMSET), record = pm + 0x80, w = fw + 0x400, stamp = fw + 0x1840, times = fw + 0x2800;
 	u32 global = f3_rd(F3_ROOT + 0x64), ctl = f3_rd(F3_ROOT + 0x00), buf = f3_rd(F3_ROOT + 0x04), cons, prod, i, o;
 	u32 result = w + 0x550, time = w + 0x558;
 	u32 start[17], finish[14], useq[43];
@@ -2615,8 +2627,8 @@ static const u32 f3_3dwait[34] = {
 static u32 rgn_snap[320], tpc_snap[512];	/* g2rgn (request 55): the region headers and tail pointer cache before the 3D kick */	/* call counters of g2s and g2x (file scope so that f3rearm can reset them) */
 static int f3_g2fr(void)
 {
-	const u32 ch = F3_TDCH, fw = F3_META(ch), tafw = F3_META(F3_TACH), slot = 1, pm_id = 1, seq = 1;
-	const u32 pm = F3_META(F3_PMSET), record = pm + 0x80, w = fw + 0x400, stamp = fw + 0x1840, times = fw + 0x2800;
+	const u32 ch = F3_TDCH, fw = f3_root(ch), tafw = f3_root(F3_TACH), slot = 1, pm_id = 1, seq = 1;
+	const u32 pm = f3_root(F3_PMSET), record = pm + 0x80, w = fw + 0x400, stamp = fw + 0x1840, times = fw + 0x2800;
 	const u32 result = w + 0x8ac, time = w + 0x8b4, wk = ch + 0x400;
 	u32 global = f3_rd(F3_ROOT + 0x68), ctl = f3_rd(F3_ROOT + 0x08), buf = f3_rd(F3_ROOT + 0x0c), cons, prod, i, o, n;
 	u32 useq[84], u = 0;
@@ -2925,7 +2937,7 @@ static int f3_g2pc(void)
 	for (off = 0; off + 4 <= f3.heap_used; off += 4) {
 		if ((off >= F3_TACH && off < F3_TACH + 0x3000) || (off >= F3_TDCH && off < F3_TDCH + 0x3000))
 			continue;
-		v = f3_rd(off);
+		v = f3_cwin(f3_rd(off));	/* either window */
 		if (v >= lo3 && v < hi3) {
 			if (!n++) {
 				first = off;
