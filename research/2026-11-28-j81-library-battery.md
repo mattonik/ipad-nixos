@@ -915,3 +915,24 @@ including cwp (pad 300), which passed in earlier batches. Two causes found offli
    `g3clkr` right after the job steps and before `f3j2z`/`f3sum`.
 New blobs on the spin256prog lib base: `cw0s` (0x10), `cwps` (0x11, pad 300),
 `cwws` (0x18); batch CW script updated. Needs another DFU boot.
+
+### CORRECTION (2026-12-01): every blob flag set since batch CK was patched at the wrong offset
+
+Batch CW attempt 2 (`j81-gpu-run-20261129-multi-cw2`, check `2026-12-01-j81-batchCW2-check.txt`) again gave
+`0 of 520` in all three shots and an all-zero `g3clkr`. Comparing with the working pad blob
+`spin256prog_pad300` showed that the module's flags word F3_FLAGS = F3_HDR + 0x3f0 with
+F3_HDR = 0x100000, i.e. the **blob file offset 0x1003f0** (count at 0x1003f4), and that the pad blobs
+also set a word at 0x24000 (STATE+0 = 1). My flag blobs (g2dbgsk, g5isk, g2dbgB, g5iB, g2dbgBsk, then
+g2dbgU, g5iU, g2dbgU1, g2dbgH, g5iH, g2dbgHU, cw0, cwp, cww, cw0s, cwps, cwws) were all patched at file offset
+0x3f0, so **no flag ever reached the module**. Consequences:
+- Invalid (the flag was absent, the shot is a control): batch CK's skip-kick shots (0x20), CK2's variant B
+  (bit 6; variant A needs no flag and is valid: the CLK_CTRL hi write is ignored), batch UW (window, 0x80),
+  batch UW2 (head words 0x100, window 0x80/0x81), batch CW attempts 1-2 (and their compute
+  baselines: the 0/520 results came from the wrong base and the missing STATE+0 = 1 word).
+- Still valid: all g3clk register samples (batch CK), the CK2 variant A write result, everything that
+  uses no blob flag (batches Z/ZK/Y/W...).
+- So request 67's experiments 1 (uncached window) and 2 (Apple's head words), and request 65's skip-kick
+  word, are STILL UNTESTED on hardware.
+All flag blobs were rebuilt with the flags at 0x1003f0 (and STATE+0 = 1 for the cw blobs). New batch
+`boot/j81_batch_f3d.sh` (module h100): g2dbgU, g5iU, g2dbgH, g5iH, g2dbgHU, g5isk; the CW batch is
+unchanged (blobs fixed). Two DFU boots: F3D, then CW.
