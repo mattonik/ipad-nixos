@@ -1,0 +1,19 @@
+6 shot(s) seen in the log, 6 asked for
+--- shot 1: s4n / spin4096 / kind m
+  compute read-back 1: FAIL: 8 of 264 words right, 0 differ from the sentinel
+  g3clkr (OR of CLK_STATUS, n bit10, last bit10, n bit23, last bit23, TIMER t0, t1, first): 00600100,00000000,00000000,00000000,00000000,000290a1,00029e07,00600000
+--- shot 2: s4p300 / spin4096 / kind m
+  compute read-back 1: PASS: 264 of 264 words right, 256 differ from the sentinel
+  g3clkr (OR of CLK_STATUS, n bit10, last bit10, n bit23, last bit23, TIMER t0, t1, first): 00600100,00000000,00000000,00000000,00000000,00034dc3,00035cc0,00600100
+--- shot 3: s4w / spin4096 / kind m
+  compute read-back 1: PASS: 264 of 264 words right, 256 differ from the sentinel
+  g3clkr (OR of CLK_STATUS, n bit10, last bit10, n bit23, last bit23, TIMER t0, t1, first): 00600100,00000000,00000000,00000000,00000000,0003089b,0003179b,00600100
+--- shot 4: s4ww50 / spin4096 / kind m
+  compute read-back 1: PASS: 264 of 264 words right, 256 differ from the sentinel
+  g3clkr (OR of CLK_STATUS, n bit10, last bit10, n bit23, last bit23, TIMER t0, t1, first): 00600100,00000000,00000000,00000000,00000000,0002d54c,0002e3ef,00600000
+--- shot 5: s4ww100 / spin4096 / kind m
+  compute read-back 1: PASS: 264 of 264 words right, 256 differ from the sentinel
+  g3clkr (OR of CLK_STATUS, n bit10, last bit10, n bit23, last bit23, TIMER t0, t1, first): 00600100,00000000,00000000,00000000,00000000,00032be7,00033b0b,00600100
+--- shot 6: s4ww300 / spin4096 / kind m
+  compute read-back 1: PASS: 264 of 264 words right, 256 differ from the sentinel
+  g3clkr (OR of CLK_STATUS, n bit10, last bit10, n bit23, last bit23, TIMER t0, t1, first): c7f077ff,00000001,0000031a,00000001,0000031a,000319ec,0003280b,00600000

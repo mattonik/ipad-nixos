@@ -1049,3 +1049,22 @@ Batch CW3 prepared (2026-12-01): the 4095-round kernel `spin4096` (read_words 26
 recipe `J81_FWDEBUG=1 J81_FLAGS=0 boot/j81_f3a_build.py $LDR $O 0x8000b3c820000000 1 1 1 0 1 0 0 1 1 1 - lib36/payloads/spin4096.payload`
 (LDR `a9tools-j81-19h394/AGXFirmwareKextG4G.__TEXT.__const.bin`), then flags/pad/STATE+0 patched at 0x1003f0..0x1003f8 / 0x24000:
 `s4n` (0x10), `s4p300` (0x11 pad 300), `s4w` (0x18), `s4ww50`, `s4ww100`, `s4ww300` (0x19). `boot/j81_batch_cw3.sh`.
+
+### Batch CW3 result (2026-12-01, module h101, log `j81-gpu-run-20261129-multi-cw6`): spin4096
+
+Check output `research/2026-12-01-j81-batchCW6-check.txt`; six shots, no hang, kernel `spin4096` (264 read words), unpadded unless stated:
+| shot | variant | result |
+|---|---|---|
+| 1 | s4n: sampler only | FAIL 8 of 264 (0 words differ from the sentinel: the job wrote nothing) |
+| 2 | s4p300: pad 300 | PASS 264 of 264 |
+| 3 | s4w: useqwait 0x400, no padding | **PASS 264 of 264** |
+| 4 | s4ww50: wait + pad 50 | PASS |
+| 5 | s4ww100: wait + pad 100 | PASS |
+| 6 | s4ww300: wait + pad 300 | PASS |
+So for this kernel the wait op alone lifts the unpadded cut-off to a pass, and padding alone (300) also passes (the
+earlier prediction that padding fails for spin4096 did not hold: this kernel is not longer than spin256prog in the sense that matters).
+For spin256prog (CW2): wait alone 424 of 520, wait + pad 50 = 520, pad alone needs 300. Working compute recipe for bring-up:
+useqwait (mask 0x400, 3 words) + a pad of 50 start-timestamp ops; it passes both kernels with ~250 fewer words than pad 300.
+Still open: a kernel that actually runs for thousands of ticks beyond these (the CLK_STATUS sampler shows no USC-busy bit,
+so the wait op is a delay, not a gate): a longer-kernel test is needed before this is called the production fix.
+Compute side status: cut-off worked around (pad 300 PASS, wait + pad 50 PASS); 3D flag-0x8 stall unchanged; request 69 pending.
