@@ -1146,3 +1146,15 @@ h104: blob flag bit 12 (0x1000) maps the aux PT5 entries with `wfl` (no bit 62);
 `g2evd` (event ring words, 8 x 5, mED), `g2rgd` (region words 0..23, 8 x 3, mRH); kind p = n + those at the stall. Blobs `g5iP`, `g2dbgP` (0x1000).
 Batch PF (`boot/j81_batch_pf.sh`): g5iP, g2dbgP, g5i, g2dbg (all kind p). Expected if the hypothesis holds: EVENT_STATUS bit 4 latches, the 3D job passes 0x201, 3D stamp 1, the triangle target words change from 0xdead0001.
 Module h104 built: artifacts/live/gcroot-j81-gpu-h104.
+
+## Batch PF (2026-12-01, module h104, flag 0x1000: PM aux pages mapped without protect bit 62)
+
+Shots g5iP, g2dbgP, g5i, g2dbg (kind p), all four ran to the end. Check output:
+`research/2026-12-01-j81-batchPF-check.txt`.
+
+Result: NEGATIVE. In all four shots, including both P (flag 0x1000) shots, the
+target stays at the sentinel (g2r: good 0, sentinel 0x400, other 0), the event
+ring is identical to the controls (consumer 2, producer 3), and CLK_STATUS reads
+are unchanged. The P shots are indistinguishable from their controls. The
+protect bit on the PM aux pages is therefore not what keeps PIXELBE_END_RENDER
+(event flag 0x8) from being raised. Hypothesis from request 70 eliminated.
