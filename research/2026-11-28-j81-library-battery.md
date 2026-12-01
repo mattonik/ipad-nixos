@@ -1118,3 +1118,16 @@ Filed request 70 (2026-12-01): builder-mailbox/to-builder/2026-12-01-j81-researc
   whole-channel window, broke the TA; request 69's reading: the firmware converts some of those addresses with the cached-window rule).
 Blobs `g5iR`, `g2dbgR` (0x400), `g5iW`, `g2dbgW` (0x800), `g5iRW` (0xc00). `boot/j81_batch_rr.sh` (MOD gcroot-j81-gpu-h103): g5iR, g2dbgR, g5i (control), then the window shots g5iW, g2dbgW, g5iRW (last: a TA that does not complete ends the run).
 Module h103 built: artifacts/live/gcroot-j81-gpu-h103.
+
+### Batch RR result (2026-12-01, module h103, log `j81-gpu-run-20261129-multi-rr1`)
+
+Check output `research/2026-12-01-j81-batchRR-check.txt`; all six shots completed (rc 0, no hang), the TA completed in every shot.
+- Shots 1-2 (mirrored region ring, flag 0x400: g5iR triangle, g2dbgR clear), shot 3 (g5i control), shots 4-5 (the uncached window in
+  Apple's scope only, flag 0x800: g5iW, g2dbgW), shot 6 (ring + window, g5iRW): **identical 3D evidence in all six**:
+  `g2fr ...,00000001,...`, `g2p last 00000001,00000001,...,00000100,...`, target untouched (0xdead0001), `g2ev2` no hits.
+- New: the window limited to the lane entry's channel address and the pointer pair's command and record does NOT break the TA (flag 0x80 on
+  the whole channel did), so request 69's reading (the firmware converts the other addresses with the cached-window rule) holds. It also changes nothing for the 3D.
+So the mirrored region ring and the Apple-scope window are ruled out as the cause of the parked 3D job (request 69 ranks 4 and 5 done).
+Eliminated so far for the flag-0x8 stall: Apple's pixel words, table bases, skip-kick, S[1], the whole-channel window (breaks TA), Apple-scope window,
+Apple's head words (break the TA), the mirrored region ring, clock gating (CK, CK2), fault banks (zero; handler may clear), the macrotile array
+(well-formed, unchanged). Open: request 70 (macrotile array decode / completion state / event ring), C-derived values from AGXMetalA8X.
