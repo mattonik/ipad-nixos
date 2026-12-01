@@ -1,0 +1,93 @@
+field	offset (ours; A8 offset in the A8 column where it moves)	ours (f3_g2fr / g1pm / g5isd payload)	Orchard A8 (t7000_*, iPod touch 6, renders)	A9 (s8003_*, renders)	A10 (RENDER.md, renders)	differs?	matters for A8X?	tag
+CHANNEL HEAD: ring control pointer	ch+0x00	fw+0x100	addr+0x2000 (Apple's A8 ring control)	addr+0x100	n/a (RTKit ring triples per priority)	vs A8 only	no: the 19H394 firmware takes the A9 form (TA completes, 3D entry consumed)	code, capture
+CHANNEL HEAD: pointer-ring pointer	ch+0x04	fw+0x200 (16 entries)	addr+0x2060 (0x144 entries)	addr+0x200 (16 entries)	n/a	vs A8 only	no (same reason)	code
+CHANNEL HEAD: +0x08	ch+0x08	fw+0x1800 (TQ)	CONTROL+0xc ("control knob")	addr+0x1800	n/a	vs A8; Apple 19H394 capture: live queue state	low: firmware scheduled the 3D job	code, capture
+CHANNEL HEAD: +0x0c	ch+0x0c	4	2	4	n/a	yes vs A8 (2) and Apple capture (3)	untested on the 3D channel alone: the both-channel flag 0x100 stopped the TA (batch F3D2)	code, capture
+CHANNEL HEAD: +0x10	ch+0x10	0	0xff000000	0	n/a	vs A8	low	code
+CHANNEL HEAD: +0x14 / +0x1c / +0x24 / +0x38	ch+0x14..0x38	0	0	0	n/a	vs Apple capture (0x24, 1, 1, 1)	same as +0x0c row	capture
+CHANNEL HEAD: +0x18	ch+0x18	0xffffffff	0xffffffff	0xffffffff	n/a	no	-	code
+CHANNEL HEAD: object pointers	ch+0x2c / +0x34	0	CHANNEL object, object+8	0	n/a	vs A8	low	code
+CHANNEL HEAD: +0x4c / +0x54	ch+0x4c / +0x54	0 / 0	0x21 / 0x640	0 / 0	n/a	vs A8	low	code
+ring control: entry count	ch+0x150	16	0x2050 = 0x144	16	n/a	vs A8	no	code
+ring control: host watermark	ch+0x140	2	ch+0x2040 = end	ch+0x140 = end	n/a	no (form)	-	code
+TQ self / dependency object	ch+0x1804 / +0x1930/+0x1948/+0x1950/+0x1978..	self; 1; ~0; ~0; 0xf x32	same (channel_init first)	same	n/a	no	-	code
+pointer-ring pair	ch+0x200 / +0x204	cmd (fw+0x300), W (fw+0x400)	ring[2(seq-1)], [+1] at +0x2060	same as ours	n/a	no (form)	-	code
+CMD_WAIT barrier	ch+0x300	{4, TA ch+0x1844, 1, 1}	{4, TA stamp+4, ta_seq, frag seq}	{4, wait_stamp, wait_seq, wait_seq & 0x7fffffff}	none (powervr fences order the pair)	no for seq 1	no: barrier passed (code 0xe stamp record)	code, capture
+LANE ENTRY (3D work ring)	buf + prod*20	{1, ch, 2, 0, 0}	{1, ch, end, 1, 0} (word 3 = 1 on render channels, Apple P5b)	{1, ch, end, 0, 0}	ring 1 entry, +0xc = engine	word 3 vs A8; Apple 19H394 word 3 unknown (capture shows 3 words)	low: entry consumed (lane 1/1)	code, capture
+doorbell	Fender +0x14, MTS 0xb00	7, 0x11	7, 0x11 (DM1)	7, 0x11	RTKit	no	-	code
+RECORD: type	W+0x000	1	1	1	1	no	-	code
+RECORD: slot	W+0x004	1	VM slot (users from 1)	VM slot (users from 7)	+0x12 scheduling slot	no (A8X has 8 slots, users from 1)	-	code
+RECORD: microsequence address / size	W+0x00c / +0x010	fw+0xd00 / 0x180	useq / 0x140	useq / 0x180	+0x14 / +0x18	no (A8 size is its own firmware's)	-	code
+RECORD: dependency object	W+0x014	own 3D channel +0x1900	the TA channel's +0x1900	own channel +0x1900	-	yes vs A8	low: affects dependency/retire, not the path to word 26	code
+RECORD: PM control / S record	W+0x018 / +0x01c	PM control / PM+0x80 (S[0]; S[1] with flag 0x200)	PM control / S[1]	PM control / PM+0x80	+0x20/+0x24 read at retire	S index vs A8	no: S[1] tested (batch F3D3)	code, capture
+RECORD: region headers	W+0x020	0x210000	rgn slice (W+0x20)	rgn (W+0x20)	-	no	-	code
+RECORD: positions / state / padded / region	W+0x028 / 0x030 / 0x034 / 0x038	0x88 / 0 / 0x00040004 / 80	same offsets, same values	same	-	no	-	code
+RECORD: scale words	W+0x03c..0x053, +0x3d0..0x3e7	s8003_rt_derive values	zero ("zero in Apple's records")	computed	-	yes vs A8	low: the 3D loader does not read them	code
+REG64 0xfa8 sample positions	W+0x58 (A8 W+0x60)	0x88	positions	positions	0x88	no	-	code, fwdis
+REG64 0xfb0 ISP scissor table base	W+0x60 (A8 W+0x68)	0 (g2) / 0x231c00 (g5i)	isp_scissor_base & ~3	same	0	no	tested (table bases)	code, capture
+REG64 0xfb8 ISP depth-bias table base	W+0x68 (A8 W+0x70)	0 / 0x231c40	isp_dbias_base & ~3	same	0	no	tested	code
+REG64 0xfc0 occlusion base, 0x8388 = 0 / 1	W+0x70 / +0x78	0 / 0	one slot (W+0x78)	two slots, same value	two (pipes 0/1) = 0	no	-	code, fwdis
+REG64 0xf48..0xf68 ZLS control / images	W+0x80..0xa0	0	g->zls[0..4] (Mesa, 0 without depth)	g->zls[0..5]	0	no	-	code
+REG64 0xf28 ISP_RGN	W+0xa8	0x14	region >> 2	region >> 2	0x14	no	-	code
+REG64 0x6a0 PDS_BGRND0	W+0xb0	0x0000104000001000 (PDS 0x1000, texunicode 0x1040)	Mesa background[0..1]	Mesa background[0..1]	0x26c0/0x2740 (its own programs)	values program-specific	see programs row	code, capture
+REG64 0x6a8 PDS_BGRND1	W+0xb8	0	background_texture	background_texture	0	no	-	code
+REG64 0x6b0 PDS_BGRND2	W+0xc0	0x1060 (uniform DMA of the clear colour)	background[4..5]	background[4..5]	0x3c030	values program-specific	see programs row	code
+REG64 0x6b8 PDS_BGRND3 size info	W+0xc8	0x0080000000800000	background[6..7]	background[6..7]	0x0080000000800000	no (equals A10)	-	code
+REG64 0xf30 ISP_AA	W+0xd0	0	0 (not written)	rt->state with 4x, else 0	0	no	-	code
+REG64 0xe020 USC_INST_BASE_FRAG x8 (0x8000 = 0..7)	W+0xd8..0x110	0	4 entries, 0 (inferred)	6 entries, 0	0x11020 x6 = 0	no (Apple: 0 without instance memory)	-	code, fwdis, inferred
+REG64 0xe080 USC_PARTITION_CONFIG x8	W+0x118..0x150	0x3c3 x8	not written (PBE words sit there on the A8)	0x3c3 x6 (W+0x108..0x130)	0x11080 x6 = 0x1d3	yes; Apple A8X kext leaves it untouched	no: zeroed with Apple's pixel words (batches Z/ZK)	code, capture
+REG64 0x1510/0x1550 PBE reg words MRT0	W+0x158 / +0x160	0x0200000168800000 / 0x5000001f5000001f	pbe_word[0][0..1] at W+0x118/+0x120 (Mesa)	none in the record	none in the block	values from our packer, form = A8	unknown: no A8X reference value; matched Apple A8 captures in request 45	code, inferred
+REG64 0x1518..0x1548 / 0x1558..0x1588 PBE reg words MRT1..7	W+0x168..0x1d0	word0 = 0x40, word1 = 0x0000400000000000 for all 7	pbe_word[1..7] (Mesa: zero for unused targets, inferred)	none	none	YES (non-zero words for targets we never emit)	unknown, cheap to test (t3 rank 3)	code, inferred
+REG64 0xfd0	W+0x1d8	0	-	zls[5] (W+0x138, other layout)	0xfd0 = 0	no	-	fwdis
+REG32 0xf18 ISP_MTILE_SIZE	W+0x3a0 (A8 W+0x3a8)	0x00040004	rt->padded	rt->padded	0x00040004	no	-	code, capture
+REG32 0xf80 ISP_BGOBJDEPTH	W+0x3a4 (A8 +0x3ac)	0x3f800000	isp_bgobjdepth	same	1.0f	no	-	code
+REG32 0xf88 ISP_BGOBJVALS	W+0x3a8 (A8 +0x3b0)	0x300	isp_bgobjvals	same	0x300	no	-	code
+(not loaded)	W+0x3ac (A8 +0x3b4)	0	0	0	-	no	-	fwdis
+REG32 0x6d0	W+0x3b0 (A8 +0x3b8)	0x1f	0x1f	0x1f	0x1f	no	-	code
+REG32 0x618 EVENT_PIXEL_PDS_CODE	W+0x3b4 (A8 +0x3bc)	0x10e0 (eot[1], swapped upload)	eot[1]	eot[1]	0x2a40	program-specific	see programs row	code
+REG32 0x620 EVENT_PIXEL_PDS_DATA	W+0x3b8 (A8 +0x3c0)	0x10c0 (eot[0])	eot[0]	eot[0]	0x3c040	program-specific	see programs row	code
+REG32 0x628 EVENT_PIXEL_PDS_INFO	W+0x3bc (A8 +0x3c4)	0x202	eot[2] (Apple A8 capture 0x202)	eot[2] (Mesa)	0x402	vs A10 only; = A8 and the A7 fix	low: EOT-skip variant g2d (INFO 0) hung the same way	code, capture, orchard
+REG32 0xf38 ISP_CTL	W+0x3c0 (A8 +0x3c8)	0x0023000f (reads back 0x0003000f)	0x0003700f (PIPE_ENABLE 7, PROCESS_EMPTY_TILES)	0x0023000f	0x21000f	vs A8/A10/Apple	no: Apple's 0x0003700f flown (ZK); still worth with a poll (t3 rank 2)	code, capture
+REG32 0x4070	W+0x3c4 (A8 +0x3cc)	0x408	0x1fc	0x408	0xf9 (A10 puts 0x408 in 0x3e00)	vs A8/Apple (0x1fc)	no: Apple set flown (batch Z)	code, capture
+REG32 0xfd8	W+0x3c8 (A8 +0x3d0)	8	0 (not written)	8	4	vs A8/A10/Apple (4)	no: flown (batch Z)	code, capture
+(not loaded on A8X) width word	W+0x3cc (A8 +0x3d4)	0xf8	0x1200	0xf8	A10 has 0x3e00, 0x11d0..0x11f8 extra	vs A8	no: the 19H394 loader reads 11 words only	fwdis, code
+copies: depth-bias / scissor bases	W+0x490 / +0x4a0	0	W+0x498 / +0x4a8	regs (W+0x490/0x4a0)	-	vs A8/A9 (and the A8X kext puts 36 u64 of PBE/pixel state at W+0x490..0x5b0)	low: not read by the start path	code
+copy: background 8 words	W+0x5b8..0x5d4	bg0, bg1, 0, 0, bg4..bg7	W+0x5c0.. all 8	all 8	-	bg2/bg3 slots	low (resume copy)	code
+copy: background texture	W+0x5f0	0	W+0x5e0	W+0x5f0	-	no (value 0)	-	code
+restore words	W+0x600..0x614	0 (flag 2: 0x01800000, 0x00800000)	W+0x608/0x60c	W+0x600..0x614	-	no for a fresh render	low	code
+ZLS copies	W+0x618..0x650, 0x6d0	0	0x618..0x650	same + 0x6d0	-	no	-	code
+EOT copy / EOT resume	W+0x680..0x688 / 0x694..0x69c	eot / 0 (flag 2: eot)	W+0x670 / 0x684	same as ours	-	no	low	code
+bgobj copies, pixel width	W+0x6a8 / 0x6ac / 0x6b0	1.0f / 0x300 / 2	W+0x698 / 0x69c / 0x6a0	same	-	no	-	code
+start a15 target (resume)	W+0x6d8 (kext W+0x6c8; A8 W+0x6c0)	0	0	0	-	offset only	no: zero in all	code
+start a4/a5 targets	W+0x7f0 / 0x7f4 (kext 0x7e0/0x7e4; A8 0x7d8/0x7dc)	0	0	0	-	offset only	no	code
+start a13 / a17 / a18 sources	W+0x800 / 0x87c / 0x884	0	-	read from the record (0 for a fresh job)	-	no	-	code
+fixed word	W+0x868	0x08002358	W+0x858 = 1	0x08002358	-	vs A8X kext: W+0x868 is the kext's a6 skip word (0)	low: our a6 points at W+0x878	code
+start a6 skip word	W+0x878 (kext W+0x868; A8 W+0x860)	0 (flag 0x20 = 1, flown)	0	0	-	offset only	no	code, capture
+stamp words	W+0x888 / 0x88c / 0x890 / 0x894 / 0x898 / 0x8a0	stamp, stamp+4, 1, 1, 1, 1	W+0x870 mirror, 0x874 finish, 0x878 k+1, 0x888 seq, 0x88c k	same as ours	+0x89c stamp, +0x8a4 token, +0x8b4 seq	vs A8X kext (stamp/value words at 0x880..0x88c, seq at 0x890)	low: retirement only, after the stall	code
+result / time words	W+0x8ac..0x8b8	0, 0, times, times+8	W+0x8a0..0x8ac	same as ours	-	no	-	code
+USEQ: start op	ch+0xd00, 21 words	{0x25, W+0x3a0, W+0x58, S, obj+0x724, W+0x7f0, W+0x7f4, W+0x878, ch, W, 1, 0, 1, 0, 0, 1, W+0x6d8, 0, 0, 0, 1}	0x25 with 23 args (A8 firmware)	same as ours	op 7, 29 words	vs A8/A10 (other firmware); vs A8X kext only a4/a5/a6/a15 offsets and C-derived a10..a18	no: start ran, loader wrote our blocks, kick happened	code, fwdis
+USEQ: timestamp start	5 words	{0x80000018, W+0x8ac, W+0x8b4, W+0x8b4, 1}	{.., W+0x8a0, W+0x8a8, W+0x8a8, seq}	same as ours	trace ops optional	no	-	code
+USEQ: wait op 1 (the stall)	word 26	0x201 (flag 0x8 PIXELBE_END_RENDER)	0x201	0x201	op 0 on PIXELBE_END_RENDER	no	this is where we park	code, capture
+USEQ: wait list after word 26	words 27..59	{0x138204,0x10}; {0x8388204,n; 0x104000a,0x1f,0x1f} n=0,1; 0xf48008; {0x10000015,4,0}; 0x14; 0x109f; {0x13000a,0x4000,0x4000}; {0x138204,0x4000}; {0x8388204,n; 0x104000a,8,8} n=0,1	{0x138204,0x10}; {0xf, obj+0x724}; 0x14; 0x109f; {0x104000a,0x1f,0x1f}; 0xf48008; {0x10000015,4,0}; 0x14; 0x109f; {0x13000a,0x4000,0x4000}; {0x138204,0x4000}; {0x104000a,8,8}	= ours (0x8388 selects)	-	yes: Apple 19H394 selects with 0x8238 and adds {0xf, obj+0x724}, 0x14	not for the stall (after word 26); fix before it becomes the next stall	code, fwdis
+USEQ: timestamp end, finish 0x26, end	5 + 18 + 1 words	{0x26, 1, stamp+4, 1, S, PM, 1, obj+0x724, W+0x878, W+0x7f0, ch, W, 1, W+0x6d8, 0, 0, 0, -0x104}; 0x40000017	0x26 with -0xe8 (A8 firmware)	same as ours	op 8, 19 words	vs A8/A10 only	no	code
+USEQ: poll probe	before word 26 (flag 0x2000)	{0x8238204, unit}; {reg<<12|0xa, mask, value}	-	-	-	ours only (diagnostic)	-	code
+PM CONTROL: +0x0c	PM+0x0c	0	0x7f	0	-	vs A8	no (A9 PM model on J81)	code
+PM CONTROL: newest list entry	PM+0x10 (A8 +0x14)	META of block 1	last slice	META of last block	-	offset only	no	code
+PM CONTROL: free list / page stack VA	PM+0x14 u64 (A8 +0x18 u64)	GPU VA of the free list	stack VA 0x1f0400000	free-list VA	free-list descriptor +0x18	offset only	no: J81 loader reads +0x14 as one u64 into 0x210	code, fwdis
+PM CONTROL: sizes	PM+0x1c / +0x20 / +0x24 (A8 +0x20/+0x24/+0x28)	256 / 64 / 63	0x18000 / pages / pages-1	blocks*128 / pages / pages-1	-	no (A9 form)	no: TA allocated pages (0x230 = 64 pages, top 42)	code, capture
+PM CONTROL: page size	PM+0x34 (A8 +0x38)	0x4000 (the A9's 16 KiB GPU page)	0x1000	0x4000	-	YES: the A8X GPU MMU uses 4 KiB pages like the A8	low-medium: J81 loader reads +0x38/+0x3c (0 here, unknown meaning); TA works; cheap to try 0x1000 (t3 rank 6)	code, fwdis, inferred
+PM CONTROL: list address	PM+0x40 (A8 +0x44)	META of the list	list META	list META	-	offset only	no	code
+PM CONTROL: +0x54 / +0x58	PM+0x54 / +0x58	64 / 64	+0x58 = 1, +0x5c = 0x6000, +0x60 = 0x2000	pages / pages	-	vs A8	no	code
+PM list: feedback taken	list+0x60	1	1	1	-	no	-	code
+PM list: block format	list+0x80, 0x24 stride	link + 8 page numbers (16 KiB chunks, 4 PM pages each)	0x84 slices, link + 32 pages	0x24, link + 8	stack of page numbers	vs A8	no (firmware rebuilt the free list; 0x218 = our list)	code, capture
+S RECORD: MList	S+0xa0	aux+0x80 (0x1_01000080 -> 0x2e0)	mlist(i)	aux+0x80	slot +0xa0	no (form)	-	code, capture
+S RECORD: macrotile array	S+0xa8	aux 0x1_01000000 (-> 0xf20, read back)	aux + i*0x80	aux	slot +0xa8 -> 0xf20	no	-	code, capture
+S RECORD: VHEAP	S+0xb0	aux+0x10080	mlist(36)	aux+0x10080	shared +0xb0	no	-	code
+S RECORD: list feedback pointer	S+0xb8	list+0x40 META	list+0x40	list+0x40	-	no	-	code
+PM aux page flags	PT5	valid | SLC bypass | protect bit 62 (flag 0x1000: no bit 62, flown)	SLC bypass only	pm aux object	-	vs A8	no: flown (batch PF)	code, capture
+CMD_PM ahead of the TA	TA ch+0x300	{6, 1, 1, PM}	none (A8 firmware)	{6, slot, pm_id, PM}	-	vs A8	no	code
+TA side: TE word 0xc28	TA W+0x3c0 (A8 W+0x3c8)	0x20000	0x22000	0x20000	0x20000 (A7 0x20000 too)	vs A8 only	low: TA completes and writes headers; Apple G4G value unknown	code, orchard
+HW objects at 0x8_00000000	PT3	4 zeroed objects in the one shared catalogue	mapped in every VM; BorderColorTable = Apple's 0x800 bytes	none named	-	border table content	no for a clear (texture sampling only, inferred)	code
+zero page at GPU VA 0	PT0	yes	yes	sink in context 0	needed for the EOT zero-address write	no	-	code, orchard
+PROGRAMS: background	prog page +0x000..0x05f, USC +0x200	PDS 0x1000 = DOUTU USC 0x1200 (4 groups + end); texunicode 0x1040 = HALT; uniform 0x1060 = DOUTD 4 dwords from 0x3_00001080 (1.0, 0, 0, 1.0)	Mesa (Orchard fork, G4P)	Mesa (G5P)	Apple's captured programs	YES: ours are hand-packed G4G code with no renderer's reference	possibly: the stall is before any pixel output and survives the EOT-skip variant (t3 rank 1)	code, capture, inferred
+PROGRAMS: end of tile	prog page +0x0c0 data, +0x0e0 code, USC +0x280	DOUTD 4 dwords from 0x3_00001100 = {0x240000, 0, 2, 0} (target, packmode), DOUTU USC 0x1280	Mesa	Mesa	Apple's	same	low: g2d (INFO 0) hung too	code, capture, inferred

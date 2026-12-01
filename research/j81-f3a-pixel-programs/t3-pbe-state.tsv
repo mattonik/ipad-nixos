@@ -1,0 +1,24 @@
+item	where (ours)	RGX register	our value	field decode (pbestate.xml / Orchard MEMORY.md)	legal for 32x32 RGBA8 twiddled?	Orchard A8 (t7000_fill_3d)	Orchard A9 (s8003_fill_3d)	we lack?	tag
+PBE REG_WORD0 target 0	W+0x158 (W+0x58 block entry 32)	0x1510	0x0200000168800000	tilerelative 1 (bit 57); memlayout 1 TWIDDLE_2D (32-33); linestride 0 (twiddled: unused); swizzle 0,1,2,3 (RGBA identity); minclip_x 0; gamma 0; y_flip 0; rotation 0; size_z 0	yes: equals Apple's A8 capture word 0 for a twiddled target (64x64) field for field	set A W+0x118	(none: A9 sends PBE state by EOT DMA)	no	code / orchard
+PBE REG_WORD1 target 0	W+0x160	0x1550	0x5000001f5000001f	maxclip_y 31; size_y 5 (32 px); maxclip_x 31; size_x 5 (32 px); minclip_y 0; zslice 0	yes (Apple 64x64: 0x6000003f6000003f, same form with 6/63)	set A W+0x120	-	no	code / orchard
+PBE targets 1-7	W+0x168+16k / W+0x170+16k	0x1518+8k / 0x1558+8k	0x40 / 0x0000400000000000	minclip_x 1 / minclip_y 1: empty rectangle (not zero)	yes (Orchard KC rule: unused = empty rectangle)	same	-	no	code / orchard
+PBE REG_WORD2	-	-	-	Rogue's third word (surface_y_size, sw_bytemask)	A8 has none (Orchard MEMORY.md: two qwords per target)	not written	-	no	orchard
+PBE_INDIRECT select	-	0x83e0	not written	firmware loader writes 0x1510.. with no 0x83e0 select	same as Apple's firmware (it is Apple's loader)	-	-	no	fwdis
+EOT block (common store 0-3)	programs page +0x100	-	00240000 00000000 00000002 00000000	target VA 0x240000; format = packmode U8U8U8U8 (0) << 16 | conversion 2 (UNORM); 0	yes: Mesa A8 path and Apple's A8 capture form	EOT data from Mesa	A9: 7-dword PBE block	no	code / orchard
+render target	F3_TGT region 0x452000, VA 0x240000, 4 pages	-	16 KiB mapped, 4 KiB used	twiddled 32x32 x 4 B = 4096 B, one 32x32 tile; no stride (twiddled)	yes; tile count 1x1 is a power of two (Orchard tile rounding rule satisfied)	-	-	no	code
+expected result	-	-	1024 x 0xff0000ff	f32 (1,0,0,1) -> UNORM8 RGBA, constant so twiddle order does not matter	-	-	-	-	code
+pixel output width	W+0x6b0	(not loader-read)	2	2 output registers (one RGBA8 target)	yes	A8 W+0x6a0 = 2	W+0x6b0 = width	no	orchard
+pixel output partitions	W+0x118..0x150	0xe080 x8 (select 0x8000)	0x3c3 x8	code 0 | (count 8 - 1) << 7 | 0x43 (Orchard s8003_fill_output); not Rogue USC_PIXEL_OUTPUT_CTRL layout	tested variants (count 4, zeroed group 2, Apple zero) no change	A8 none (+0x3cc 0x1fc)	0x3c3 x6	no	orchard / capture
+partition count	W+0x3c8	0xfd8	8	count & 0x1f	tested 3, 4, 0: no change	A8 +0x3d0	8	no	capture
+W+0x3c4	W+0x3c4	0x4070	0x408	A9 0x408; A8/A8X kext 0x1fc	0x1fc tested (g2a, g2k): no change	A8 +0x3cc 0x1fc	0x408	no	capture
+W+0x3cc	W+0x3cc	(not loader-read; reader unknown)	0xf8	A9: 0xf8 | width code	unknown who reads it on J81	A8 +0x3d4 = 0x1200	0xf8	A8's 0x1200 never written (inferred harmless: not loaded)	orchard / inferred
+PBE set A copy	-	-	not written	A8: W+0x4c0 = resolve / empty / main pair	A8X offset unknown (record tail layout unknown)	W+0x4c0.. (8 pairs)	-	YES (offset unknown)	orchard
+PBE set B copy	-	-	not written	A8: W+0x540 = main pair, probably partial renders [Orchard INF]	A8X offset unknown	W+0x540.. (8 pairs)	-	YES (offset unknown)	orchard
+background copy	W+0x5b8/0x5bc, 0x5c8-0x5d4	-	copy of W+0xb0.. (0x5c0/0x5c4 not written, value 0 anyway)	bg[0..7]	ok	W+0x5c0..0x5df	W+0x5b8..0x5d4	no	code
+background texture copy	-	-	not written (0)	BGRND1 copy	value 0 either way	W+0x5e0	W+0x5f0	no (same value)	code
+eot copy	W+0x680/0x684/0x688	-	data, code, info	eot[0..2]	ok	W+0x670..	W+0x680..	no	code
+eot_resume	W+0x694..0x69c (flag bit 1 only)	-	0 by default	partial-render resume EOT	needed only for partial renders (inferred)	W+0x684..	W+0x694..	default no; tested with flag (batch P): no change	capture
+restore words	W+0x600/0x604 (flag bit 1 only)	-	0 by default	partial-render background restore: Mesa 0x01800000, 0x800000*n	tested with flag: no change	W+0x608/0x60c	W+0x600/0x604/0x610/0x614	W+0x610/0x614 never written (inferred: partial render only)	code / capture
+scissor/dbias full copies	-	-	not written	Orchard writes the full base at W+0x4a0 / W+0x490 (A9) and W+0x4a8 / W+0x498 (A8)	our bases are 0 (W+0x60/0x68); the bases alone were tested in ZK: no change	W+0x498/0x4a8	W+0x490/0x4a0	YES (copies), low weight	code / capture
+0x3cc output word	W+0x3cc	-	0xf8	-	-	-	0xf8 | width code	no	code
+tail word	W+0x868	-	0x08002358	A9 constant	A8X tail position unknown	A8 W+0x858 = 1	W+0x868	unknown	orchard

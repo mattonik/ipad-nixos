@@ -1,0 +1,21 @@
+order	ISP / 3D step	depends on primitive data?	empty scene (g2dbg)	triangle (g5i)	evidence	tag
+1	PM scene load: catalogue 0x1268/0x1270/0x1280, 0xf20 = S+0xa8	no (the values differ but the step does not)	VCE1 only, TE1 = ALIST1 = 0	all three trees	batch LD regs; firmware steps verified up to the kick	capture, fwdis
+2	IPF reads the macrotile array at 0xf20 (aux page 0, words 0..31)	no	same 32 words	same 32 words	g1mt identical in both scenes	capture
+3	IPF reads one region array per macrotile (ISP_RGN 0xf28 = 0x14 dwords at 0x210000 + 0x50 i)	no	-	-	request 70 decode	capture
+4	region header decode: empty / last / off-screen flags	YES (bit 5)	tile 0 = b0 (empty): no control stream fetch	tile 0 = 90: non-empty, fetch TE VA 0	g1rg	capture, inferred
+5	tile init: background object (0xf80 depth 1.0, 0xf88 tag + mask), ZLOAD	no	ZLSCTL 0xf48 = 0: no load	same	3D loader map (request 64)	code
+6	control-stream fetch through TE1 (0x1270) -> pool+0xc000	YES	never happens (TE1 = 0)	PRIM, BASE 9, TERMINATE	pool dump	capture
+7	primitive-block fetch through VCE1 (0x1268) at VCE VA 0x24 (ISP part)	YES	never happens	3 state words, 2 format words, index, 4 vertex words	g1pf (t1 w9..w19)	capture
+8	ISP state: ISPCTL valid_id vs ISP_CTL valid_id, upass, bpres; ISPA depth mode; ISPB stencil	YES	none	validid 0 = 0, upass 15 = upass_start 15, ALWAYS/ALWAYS, depth writes off	ppp.xml, cr.xml field docs	orchard, code
+9	scissor / depth-bias table lookup via ISPDBSC index 0 at 0xfb0 / 0xfb8 = 0	only if scenable/dbenable (both 0 here)	none	not expected (inferred). With VA 0 unmapped, a read would fault, and no fault was seen	cr.xml ISP_SCISSOR_BASE/DBIAS_BASE; fault banks 0; Orchard A8 always gives zeroed tables	orchard, inferred
+10	vertex decompression and triangle setup (24-bit XY with bias 4096, edge flags)	YES	none	(8,8) (24,8) (8,24), z 0.5, front	t1 w12..w19	capture, inferred
+11	rasterise at the sample positions (0xfa8 = 0x88), depth/stencil test, tag write into the tile buffer	YES	background tag only	background + triangle tags (about 128 px)	-	inferred
+12	TPF: the TSP fetches the visible primitive's TSP vertex data (RHW, varyings) through VCE1	YES	none	needed for the triangle tag (block w20..: unclear, t1)	upstream ISP_TPF_CHECKSUM 0x5040 exists; Orchard names an IPF / ISP / TPF block table	orchard, inferred
+13	PDS per-primitive state: SHADERBASE 0x1000, TEXUNICODEBASE 0x1040 + UNIFORMDATABASE 0x1440, VARYINGBASE 0x1490 (HALT), SIZEINFO1/2	YES (words come from the primitive block, w2..w8)	none: the background uses PDS_BGRND0..3 (0x6a0..0x6b8), the same kick/DMA programs	a second pixel task in tile 0, plus a coefficient (HALT) task	3D loader map; t1	code, capture
+14	end-of-tile pixel event (0x618/0x620/0x628 = 0x10e0/0x10c0/0x202)	no	same	same	-	code
+15	ZSTORE (region-header ZSTORE bit and ZLSCTL zstoreen)	no	ZLSCTL 0: nothing stored	same	cr.xml ISP_ZLSCTL	orchard
+16	last tile through the ISP -> ZLS -> ZLS_FINISHED (EVENT_STATUS bit 14)	no, but it needs every tile to leave the ISP	LATCHED in 4 of 4 shots	never	batches MT/PF/LD. A10's working render also ends with ZLS_FINISHED (0x4110); Apple polls bit 14 after END_RENDER (19H394 wait list)	capture, orchard, fwdis
+17	ISP_END_MACROTILE (bit 4, outside the firmware IRQ mask 0x83ec)	no	never	never	request 70; A10 has it set	capture, orchard
+18	PM_3D_MEM_FREE (bit 8, handled by the firmware): free the TE/ALIST pages	YES (only the triangle has TE/ALIST pages)	-	-	not visible: the firmware clears it	inferred
+19	PIXELBE_END_RENDER (bit 3) -> firmware flag 0x8 -> past the 0x201 wait	no	never	never	g2ctx parked at word 26 in both	capture
+-	raster unit 0 status, RGX 0x1040 bit 0 (0x8238 = 0)	unknown	NOT TESTED	never sets (batch PP)	request 73	capture

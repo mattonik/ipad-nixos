@@ -1,0 +1,30 @@
+#	item the Orchard notes say had to be done before the first triangle	source	our status	evidence / note	tag
+1	Power the PMGR graphics domain, then wake the Fender before any R0 access	A9 FIRST-TRIANGLE step 1	done	firmware alive, compute and TA jobs run	capture
+2	Replay Apple's whole reset FIFO through the Fender; no R0 read while reset is held; load the firmware through mapped RAM, not the slave port	A9 step 2-3	done	ConfigRAM list with the SOFT_RESET release; LDR image in the heap	code
+3	Build the init objects as the kext packs them; wire the rings and the doorbell (Fender +0x14 = 7, MTS)	A9 step 3-4	done	root/state/config blocks; MTS 0x10/0x11/0x12	code, capture
+4	First control command with the power-policy gate bypassed (meta+0x6c8 = 0), later GPC up before ALIVE	A9 step 5	not applicable	J81 config has no +0x6c0/+0x6c8 pair; DC commands are consumed	code, capture
+5	Map a zero VA 0 sink page in context 0	A9 step 6	done	zero page at GPU VA 0 (X2) in the one shared catalogue	code
+6	Put user work in catalogue slot 7 or above (slots 1-6 belong to the PM)	A9 step 6	not applicable	the 19H394 firmware has 8 slots, users from 1 (A8 form); we use slot 1 and the PM loads its catalogue (0x1268/0x1270/0x1280 read back)	code, capture
+7	Get a compute job to retire first	A9 step 7	done (with a caveat)	compute retires; long kernels are cut off unless padded or given a firmware wait	capture
+8	Check every byte copied from a capture or fixture for truncation and zero-fill (both A9 long stalls were this)	A9 steps 7-8, PORTING rules	differs: not done for the 3D payload	the programs page and VDM page are copied blob -> F3_PROG/F3_VDM at f3load, never dumped back from host RAM at the stall; the blob-flag offset bug (batch CK..CW) was this class. t3 rank 4	code, inferred
+9	TA W+0x88 (-> R0+0x470) is a PDS code-heap offset to a small program whose bytes are present	A9 step 8	done	W+0x88 = 0x1140 in the programs page; the TA completes and bins	code, capture
+10	Map the TPC page	A9 step 8 (r95)	done	TPC at 0x230000 (PT0B 0x30)	code
+11	W+0x464 (saved-context restore enable) must be 0	A9 step 8 table	done	nothing written at TA W+0x464	code
+12	A non-zero vertex stride (zero-area triangles otherwise)	A9 step 8 table	done	the triangle bins (region headers, control stream page)	capture
+13	INDEX_LIST start_present / INDEX_LIST5 start_index = 0 on warm boots	A9 step 8 table	not applicable	cold DFU boots only	inferred
+14	Capture Apple's records at kick and classify every differing word	A9 step 9	differs: partly done	kext record fill, start op and wait list decoded (requests 62, 68); no live 19H394 3D record captured (the iPadOS probe got only the first stamp-2 job); the C-derived user words are unknown	code, capture
+15	Publish the 3D RAM-only, dependency on the TA stamp	A9 step 10	done (later form)	CMD_WAIT on the TA stamp; we also ring MTS 0x11, as HARD-PROBLEMS F4 says to do for every publication	code
+16	The 3D work record matched Apple's for every word the firmware consumes	A9 step 10	differs: matched the A9 record, not a captured A8X record	our 3D record is s8003_fill_3d + s8003_job_write at the 19H394 loader's offsets; every loaded word is mapped (t1); Apple's A8X values for C-derived words unknown	code, fwdis
+17	Never touch GPU registers after a job retires	A9 step 8/10, HARD-PROBLEMS P5	done	our stall reads happen while the job is still parked	code
+18	Ring the doorbell for every publication	HARD-PROBLEMS F4	done	MTS 0x11 after the 3D lane entry	code
+19	PROCESS_EMPTY_TILES (ISP_CTL bit 17) set for a clear	HARD-PROBLEMS J5	done	0x0023000f reads back 0x0003000f (bit 17 set)	capture
+20	ISP pass type: translucent/punch-through where the draw needs it (opaque replaces the background tag)	HARD-PROBLEMS Z7	not applicable for the clear; unknown for g5i	our triangle ISPA word 0x03c40000 is our own packing	inferred
+21	PBE word layout: twiddle bit in word 0, no row pitch in word 1 (A9 layout)	HARD-PROBLEMS Z1	differs	the A8X has PBE register words 0x1510/0x1550 (A8 form) plus the EOT state words; A9 layout does not apply; our MRT0 words come from our packer and MRT1..7 are non-zero (t1, t3 rank 3)	fwdis, code, inferred
+22	Vertex unified-store size from the program	HARD-PROBLEMS Z6	done enough	vertex tasks ran (markers 0x600D7E50..52)	capture
+23	(A10) a page at GPU VA 0 for the EOT store's zero-address write, else no PIXELBE_END_RENDER	A10 RENDER.md, first triangle	done	zero page mapped; and the A10 failure latched ISP_END_MACROTILE + MMU fault, ours latches neither	code, orchard
+24	(A7) EVENT_PIXEL_PDS_INFO with usc_sr_size >= 1 unit (0x202)	Mesa PR 23	done	0x628 = 0x202	code, orchard
+25	(A7) TA end-of-stream program ends with uvsw.endtask, not nop.end	Mesa PR 23	done (equivalent)	our TA completes with its end program	capture
+26	(A7) phantom count from the real cluster count	Mesa PR 23, Linux PR 24	not applicable	our programs are hand-packed, not compiled by Mesa; the A8X has 2 raster units (0x8238 = 0/1)	code, orchard
+27	(A8) PM free-list page stack exists and is filled by the host	A8 BRINGUP section 7	not applicable	19H394 uses the A9 PM model; the TA allocated pages	capture
+28	(A8) every address the firmware hands to hardware translates in the running job's context (fence buffer)	A8 BRINGUP section 7	done	one page catalogue for context 0 and slot 1; hardware objects mapped; fault banks zero, lockup record says watchdog, not MMU fault	code, capture
+29	(A8) hardware objects with plain flags; BorderColorTable filled with Apple's table	A8 BRINGUP / t7000_init_build	differs (content)	objects mapped with valid | SLC bypass; border table left zero (matters only for texture sampling, inferred)	code

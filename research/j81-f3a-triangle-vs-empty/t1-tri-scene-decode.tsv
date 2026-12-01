@@ -1,0 +1,44 @@
+place	word / field	value (g5i)	expected (layout source)	verdict	decode / note	tag
+RGN VA 0x210000 tile 0 (5 bytes)	flag byte	90 (empty scene b0)	non-empty marker for the one tile the triangle covers	right	only bit 5 (0x20) differs from the empty scene: bit 5 = tile empty (inferred). Bit 7 is set on tile 0 in both scenes and on A10's last on-screen tile (tile 5 = 0x90 in Orchard's A10 triangle dump): bit 7 = last tile of the render (inferred). Bit 4: unknown	capture, orchard, inferred
+RGN VA 0x210001..0x210004	control-stream pointer	00 00 00 00	PM-virtual address of tile 0's stream in the TE space	right	TE VA 0; tree TE1 (0x1270) maps it to pool page 0x0c. A10's triangle tile 0 header is also pointer 0	capture, orchard, inferred
+RGN tiles 1..255	flag bytes	60 / 70	off-screen tiles skipped	right	bits 6:5 set on every tile outside the 32x32 target; A10's off-screen tiles 2/3 are 0x60 too. Bit 6 = outside the render region (inferred). Bit 4 pattern (local tiles 0,3,12,15 of mt0; 12,15 of mt1..3; 3,15 of mt4..15): unknown	capture, orchard
+aux0[0..31] (VA 0x1_01000000)	macrotile array	16 pairs, last 8f000058/00002104	16 entries, last bit, RGN(i) = 0x210000 + 0x50 i	right	request 70 t1; same in both scenes	capture
+aux0[32..40]	MList	0080111b .. 0080113f (9 PFNs)	every PM page-table page of the scene	right	empty scene: 3 (VCE tree only); S+0x08 = 9 / 3 is this count (inferred)	capture, inferred
+S+0x00 (PM+0x80)	count	2 (empty 0)	-	right (inferred)	matches the two 64-bit entries at pool+0x5000; A10 shows three such entries: ALIST entry count (inferred)	capture, orchard, inferred
+S+0x10 / +0x30 / +0x90 (PM+0x90/+0xb0/+0x110)	tree roots VCE / TE / ALIST	0x8_0111b001 / 0x8_01108001 / 0x8_01101001	PM catalogue for the 3D	right	loaded into 0x1268 VCE1 / 0x1270 TE1 / 0x1280 ALIST1 (upstream names); empty scene only VCE	capture, code
+S+0x50 (PM+0xd0)	-	0000c000 (both scenes)	-	unknown	same in both scenes, so not a triangle difference	capture
+S+0xa0 / +0xa8 / +0xb0	MList / macrotile array / VHEAP	0x1_01000080 / 0x1_01000000 / 0x1_01010080	Orchard A8/A9 layout	right	VHEAP page stays zero in both scenes (request 61): meaning on the 3D side unknown	capture, orchard
+RGX 0x230 (3D side)	free stack	0a800040 (empty 0f000040)	pages or top << 22	right	64 pages, top 42 (empty 60): 18 more pages taken by the triangle	capture, orchard
+RGX 0x398	-	0000000c (empty 0)	-	unknown	12 with one triangle; a 3D-side page or list count (inferred)	capture
+pool+0x1b000 / 0x1a000 / 0x19000..0x1907c	tree V (VCE)	080111a1 / 01119001 / 16 leaf PTEs	MMU-format PC/PD/PT written by the PM	right	the PC entry is (PA >> 12) << 4 | 1 as our own MMU PC entries; VCE VA page 0 = pool page 0x1f	capture, inferred
+pool+0x8000 / 0x7000 / 0x6000..0x601c	tree C (TE)	08011071 / 01106001 / 4 leaf PTEs (0x10c,0x10b,0x10a,0x109)	same format	right	TE VA page 0 = pool page 0x0c	capture, inferred
+pool+0x1000 / 0x0000	tree A (ALIST) PC / PD	08011001 / 0113f001	same format	right	its leaf page 0x13f (pool+0x3f000) was never dumped	capture
+pool+0x3f000	ALIST leaf	not dumped	PTEs naming the ALIST data page(s), probably pool+0x5000	missing (dump)	t3 rank 6	inferred
+pool+0x5000	ALIST data (inferred)	{00000001 80000000} {00000001 84000000}	A10 triangle: {1,80000000} {1,84000008} {1,84000000}	right (shape)	field meaning unknown; A10 has one more entry (its scene has more pages)	capture, orchard
+pool+0xc000	PRIMITIVE_FORMAT	2c070000	one PRIM entry for tile 0	right	cs_type PRIM, isp_state_read 1, isp_state_size 3, prim_total 0 (1 primitive), mask FULL, prim_base_pres 1, offset 0. Identical to A10's working triangle	capture, orchard (ipf.xml)
+pool+0xc004	PRIMITIVE_BASE	00000009	pointer to the primitive block	right	cs_prim_base 9 << 2 = VCE VA 0x24 = pool+0x1f024 (the ISP state). Identical to A10	capture, orchard (ipf.xml)
+pool+0xc008	TERMINATE	c0000000	end-of-stream marker	right	cs_type 3. Identical to A10	capture, orchard (ipf.xml)
+pool+0x1f000 (w0)	block preamble	7f000000	-	right (unknown meaning)	A10 starts with the same word. 0x7f = 7 bits = the 7 PDS state words that follow (inferred)	capture, orchard, inferred
+pool+0x1f004 (w1)	-	00000000	-	unknown	A10 also 0	capture, orchard
+pool+0x1f008 (w2)	PDS SHADERBASE	00001000	fragment PDS kick	right	our clear kick (PG+0x000 data); A10 0x1c0	capture, code
+pool+0x1f00c (w3)	PDS TEXUNICODEBASE	00001040	uniform/texture loader code	right	our clear DMA code; A10 0xc0	capture, code
+pool+0x1f010 (w4)	PDS SIZEINFO1	00800000	sizes	right	pds_uniformsize 1, texturestate 0, pds_varyingsize 0, usc_varyingsize 0, pds_tempsize 0; A10 same word	capture, orchard
+pool+0x1f014 (w5)	PDS VARYINGBASE	00001490	coefficient program	right per Orchard A8	device HALT code, as Orchard's A8 pvr_arch_g5p_gfx.c without varyings (dp->halt.code_offset); A10 0x140 (a real coefficient program)	capture, orchard
+pool+0x1f018 (w6)	PDS TEXTUREDATABASE	00000000	-	right	no texture state	capture, code
+pool+0x1f01c (w7)	PDS UNIFORMDATABASE	00001440	colour block	right	our green colour DMA data	capture, code
+pool+0x1f020 (w8)	PDS SIZEINFO2	00800000	sizes	right	usc_sharedsize 1, tri_merge 0, batchnum 0 (same pair as our PDS_BGRND3 0x0080000000800000)	capture, code
+pool+0x1f024 (w9) = prim base	ISPCTL	03c40000	PPP ISPCTL copied	right	validid 0 (ISP_CTL valid_id 0: match), upass 15, bpres 1, scenable 0, dbenable 0, two_sided 0	capture, orchard (ppp.xml)
+pool+0x1f028 (w10)	ISPA (front)	003e0f00	PPP ISPA front copied	right	TRIANGLE, OPAQUE, dwritedisable 1, dfbztestenable 1, dcmpmode ALWAYS, line width 15	capture, orchard (ppp.xml)
+pool+0x1f02c (w11)	ISPB (front)	0e000000	PPP ISPB front copied	right	scmpmode ALWAYS, ops KEEP, masks 0. isp_state_size 3 = ISPCTL+ISPA+ISPB: the back words are not stored (front face)	capture, orchard (ppp.xml)
+pool+0x1f030 (w12)	COMPRESSION_SIZE_WORD	00200800	-	right (TSP part unverified)	isp_comp_table_size 0, tsp_comp_format_size 1 dword, tsp_comp_table_size 4 bytes, tsp_comp_vertex_size 0	capture, orchard (ipf.xml)
+pool+0x1f034 (w13)	ISP_COMPRESSION_WORD_0	00090090	per byte lane of X/Y/Z	right	x0 UNIQUE_1, x1 UNIQUE_2, x2 UNIQUE_1, y0 UNIQUE_1, y1 UNIQUE_2, y2 UNIQUE_1, z0/z1 UNIQUE_1	capture, orchard (ipf.xml)
+pool+0x1f038 (w14)	ISP_COMPRESSION_WORD_1	00000200	vertex count	right	vertex_total 2 = 3 vertices, z2/z3 UNIQUE_1, no MSAA, no prim id, not clipped	capture, orchard (ipf.xml)
+pool+0x1f03c (w15)	INDEX_DATA	00424140	triangle 0 indices	right	indices 0,1,2; edge flags ab/bc/ca all 1; bf_flag 0 (front facing)	capture, orchard (ipf.xml)
+pool+0x1f040 (w16)	X lane values	10180800	x0 {00}, x1 {08,18}, x2 {10}	right	X = 0x1008xx / 0x1018xx: 8 and 24 px after the 4096 bias	capture, inferred
+pool+0x1f044 (w17)	Y lane values	10180800	same for Y	right	Y = 8 and 24 px	capture, inferred
+pool+0x1f048 (w18)	Z lane values	3f000000	z = 0.5	right	g5i's z = 0.5	capture, inferred
+pool+0x1f04c (w19)	UNIQUE_2 selects	00000024	one bit per vertex and axis	right	bits (v0x,v0y,v1x,v1y,v2x,v2y) = 0,0,1,0,0,1 -> (8,8) (24,8) (8,24) = g5i's (-0.5,-0.5) (0.5,-0.5) (-0.5,0.5) on 32x32: the whole ISP part decodes to the input triangle	capture, code, inferred
+pool+0x1f050.. (w20..w63)	TSP data	all 0	1 TSP format dword + a 4-byte table (w12); RHW = 1.0f (3f800000) for w = 1	unknown / possibly missing	no 3f800000 anywhere in the block. Either the TSP part is elsewhere or RHW reads 0.0. It only matters for perspective-correct varyings, and our fragment has none (inferred)	capture, inferred
+pool+0x1f100..0x1ffff and pool+0x20000..0x3ffff	rest of the pool	not dumped (the g1pd scan stops at 64 pairs, at 0x1f024)	-	missing (dump)	t3 rank 6	capture
+TPC VA 0x230000	tail pointer cache	all 0 (both scenes)	TE invalidates TPC entries on terminate (cr.xml TE_PSG text); the 3D does not read the TPC (inferred)	right (inferred)	Orchard A9: the TE does write the TPC (it faulted when unmapped), so the page must stay mapped	orchard, inferred
+RGX 0xfb0 / 0xfb8	scissor / depth-bias table bases	0 / 0	Orchard A8 always passes a zeroed scissor pool and dbias pool (pvr_arch_g5p.c G5P_SCISSOR_POOL_BYTES)	differs from Orchard A8	scenable = dbenable = 0 in the ISPCTL above, so no lookup is expected (inferred). Untested on this core: t3 rank 7	code, orchard, inferred

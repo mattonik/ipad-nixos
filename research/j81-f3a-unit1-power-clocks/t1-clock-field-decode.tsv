@@ -1,0 +1,71 @@
+register	bits	upstream field	unit it covers	our value (field)	state	present on this core	SOFT_RESET bit	tag
+CLK_CTRL 0x0000	1:0	ISP	ISP (rasterisation; ZLS has no field of its own) - one field for both raster units	2	AUTO	yes	11 ISP	code; capture
+CLK_CTRL 0x0000	3:2	TSP	TSP (iterators) - one field for both units	2	AUTO	yes	10 TSP	code; capture
+CLK_CTRL 0x0000	5:4	TE	tiling engine	2	AUTO	yes	24 TE	code; capture
+CLK_CTRL 0x0000	7:6	GPP	geometry pre-processor	2	AUTO	yes	23 GPP	code; capture
+CLK_CTRL 0x0000	9:8	PM	parameter manager	2	AUTO	yes	20 PM	code; capture
+CLK_CTRL 0x0000	11:10	VDM	vertex data master	2	AUTO	yes	14 VDM	code; capture
+CLK_CTRL 0x0000	13:12	PDS	PDS	2	AUTO	yes	12 PDS	code; capture
+CLK_CTRL 0x0000	15:14	UVS	UVS	2	AUTO	yes	25 UVS	code; capture
+CLK_CTRL 0x0000	17:16	SLC	system level cache	2	AUTO	yes	27 SLC	code; capture
+CLK_CTRL 0x0000	19:18	TLA	TLA	2	AUTO	yes	26 TLA	code; capture
+CLK_CTRL 0x0000	21:20	USC	USC, all clusters (no per-cluster field)	2	AUTO	yes	0 USC	code; capture
+CLK_CTRL 0x0000	23:22	(none)	-	0	-	not in upstream MASKFULL 0x3F3FFFFF (lo)	-	code
+CLK_CTRL 0x0000	25:24	TPU	texture unit (per-cluster instances share the field)	2	AUTO	yes	2 TPU	code; capture
+CLK_CTRL 0x0000	27:26	MCU_L0	MCU L0	2	AUTO	yes	3 MCU_L0	code; capture
+CLK_CTRL 0x0000	29:28	TPU_MCU_DEMUX	TPU/MCU demux	2	AUTO	yes	4 TPU_MCU_DEMUX	code; capture
+CLK_CTRL 0x0000	31:30	(none)	-	0	-	not in upstream mask	-	code
+CLK_CTRL 0x0004	39:32 (hi 7:0)	(none)	- (not MCU_FBTC: upstream has MCU_FBTC in CLK_CTRL2 bits 11:10 and CLK_STATUS bit 32; the research log's 'MCU_FBTC and neighbours' label is wrong)	0	-	not in upstream MASKFULL 0xFFFFFF00 (hi)	-	code
+CLK_CTRL 0x0004	41:40	BIF	BIF (memory interface)	2	AUTO	yes	16 BIF	code; capture
+CLK_CTRL 0x0004	43:42	BIF_SIDEKICK	BIF sidekick	2	AUTO	yes	-	code; capture
+CLK_CTRL 0x0004	45:44	SIDEKICK	sidekick (host i/f, garten/META side)	2	AUTO	yes	-	code; capture
+CLK_CTRL 0x0004	47:46	CDM	compute data master	2	AUTO	yes	15 CDM	code; capture
+CLK_CTRL 0x0004	49:48	MCU_L1	MCU L1	2	AUTO	yes	17 MCU_L1	code; capture
+CLK_CTRL 0x0004	51:50	PBE	pixel back end (both groups share the field; per-group registers are banked by BLACKPEARL 0x8388)	2	AUTO	yes	19 PBE	code; capture; inferred (banking)
+CLK_CTRL 0x0004	53:52	USCS	USC shared	2	AUTO	yes	18 USC_SHARED	code; capture
+CLK_CTRL 0x0004	55:54	FB_TLCACHE	frame-buffer TL cache	0	OFF	absent: an OR of AUTO did not read back (batch CK2); CLK_STATUS bit 27 never seen set, even in the 0xc7f077ff burst	28 FB_TLCACHE	code; capture; inferred (absent)
+CLK_CTRL 0x0004	57:56	FBDC	frame-buffer decompression	0	OFF	absent (as above; status bit 28 never set)	22 FBDC	code; capture; inferred
+CLK_CTRL 0x0004	59:58	FBC	frame-buffer compression	0	OFF	absent (as above; status bit 29 never set)	21 FBC	code; capture; inferred
+CLK_CTRL 0x0004	61:60	IPP	IPP	2	AUTO	yes	43 IPP	code; capture
+CLK_CTRL 0x0004	63:62	BIF_TEXAS	BIF Texas	2	AUTO	yes	42 BIF_TEXAS	code; capture
+CLK_CTRL summary	-	-	lo 0x2a2aaaaa, hi 0xa02aaa00	every upstream field AUTO except FB_TLCACHE/FBDC/FBC (OFF = not implemented); no field is ON or OFF by choice	-	value AND NOT MASKFULL = 0 in both words	-	code; capture
+CLK_CTRL writers	-	-	none found: not in the ConfigRAM list, not among the kext's register-write helper calls (vtable +0x1e0/+0x1e8 offsets 0x100, 0xbf8, 0x3800 only), and the firmware only reads offset 0 (as a read-back fence, e.g. 0x1001f2ac, 0x1001f55c)	so both boots run the hardware default (inferred; iPadOS value never read)	-	-	-	code; fwdis; inferred
+CLK_STATUS 0x0008	0	ISP	ISP (one bit; not per raster unit upstream; whether 0x8238 banks it is unknown)	0x00600000: 0, 0x00600100: 0, 0x00600001: 1, 0x00600101: 1	GATED / RUNNING	yes	-	code; capture
+CLK_STATUS 0x0008	1	TSP	TSP	0 in all four values	GATED	yes (seen set in the compute burst 0xc7f077ff)	-	code; capture
+CLK_STATUS 0x0008	2	TE	TE	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	3	GPP	GPP	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	4	PM	PM	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	5	VDM	VDM	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	6	PDS	PDS	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	7	UVS	UVS	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	8	SLC	SLC	0x00600100 and 0x00600101: 1, else 0	RUNNING / GATED	yes	-	code; capture
+CLK_STATUS 0x0008	9	TLA	TLA	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	10	USC	USC	0	GATED	yes (seen once in the compute burst)	-	code; capture
+CLK_STATUS 0x0008	11	(none)	-	0	-	not in upstream mask	-	code
+CLK_STATUS 0x0008	12	TPU	TPU	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	13	MCU_L0	MCU L0	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	14	TPU_MCU_DEMUX	TPU/MCU demux	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	19:15	(none)	-	0	-	not in upstream mask	-	code
+CLK_STATUS 0x0008	20	BIF	BIF	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	21	BIF_SIDEKICK	BIF sidekick	1 in all four	RUNNING	yes	-	code; capture
+CLK_STATUS 0x0008	22	SIDEKICK	sidekick	1 in all four	RUNNING	yes	-	code; capture
+CLK_STATUS 0x0008	23	CDM	CDM	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	24	MCU_L1	MCU L1	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	25	PBE	PBE	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	26	USCS	USC shared	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	29:27	FB_TLCACHE, FBDC, FBC	frame-buffer units	0	GATED	absent (never set, even in the 0xc7f077ff burst)	-	code; capture; inferred
+CLK_STATUS 0x0008	30	IPP	IPP	0	GATED	yes	-	code; capture
+CLK_STATUS 0x0008	31	BIF_TEXAS	BIF Texas	0	GATED	yes	-	code; capture
+CLK_STATUS 0x000c	32	MCU_FBTC	MCU FBTC	never read (on our peek list as CLK_STATUS_hi)	unknown	unknown	48 MCU_FBTC	code
+CLK_STATUS summary	-	-	0x00600000 = only BIF_SIDEKICK + SIDEKICK running (idle GPU, host/META side awake); 0x00600100 = + SLC; 0x00600001 = + ISP; 0x00600101 = + ISP + SLC	before the kick 0x00600000 (0x00600100 after a TA); at the stall ISP running in the last sample of most shots, never TSP, PDS, USC or PBE	-	-	-	code; capture
+SIDEKICK_IDLE 0x03c8	0	SOCIF	host register interface	0 in 0x6a and 0x7a	busy	yes	-	code; capture (busy because the host is reading: inferred)
+SIDEKICK_IDLE 0x03c8	1	HOSTIF	host interface	1	idle	yes	-	code; capture
+SIDEKICK_IDLE 0x03c8	2	GARTEN	META / garten	0	busy	yes	32 GARTEN	code; capture (META running: inferred)
+SIDEKICK_IDLE 0x03c8	3	TLA	TLA	1	idle	yes	26 TLA	code; capture
+SIDEKICK_IDLE 0x03c8	4	BIF128	128-bit memory interface	0x6a: 0 (busy), 0x7a: 1 (idle)	varies	yes	-	code; capture (intermittent memory traffic: inferred)
+SIDEKICK_IDLE 0x03c8	5	MMU	MMU	1	idle	yes	34 MMU	code; capture
+SIDEKICK_IDLE 0x03c8	6	FB_CDC	frame-buffer CDC	1	idle	unknown (idle is also what an absent unit reads)	51 FB_CDC (XE mask only)	code; capture
+CLK_CTRL2 0xd200	11:10, 9:8, 5:4, 1:0	MCU_FBTC, VRDM, SH, FBA	newer-core units; nothing per cluster or phantom	never read	unknown	unknown (no writer found in kext, ConfigRAM or firmware; probably absent on this S6-class core: inferred)	48, 49, 50, 53	code; fwdis; inferred
+CLK_STATUS2 0xd208	4, 2, 0	VRDM, SH, FBA	as above	never read	unknown	unknown	-	code
+CLK_XTPLUS_CTRL 0x0080 / STATUS 0x0088	37:16 / 10:0	TDM, ASTC, IPF, COMPUTE, PIXEL, VERTEX, USCPS, PDS_SHARED, BIF_BLACKPEARL, USC_SHARED, GEOMETRY	XT+ cores only	never read	unknown	unknown (no writer found)	SOFT_RESET2 0x108 bits	code
+per-cluster / per-phantom clock control	-	-	upstream has none in CLK_CTRL, CLK_STATUS, CLK_CTRL2 or XTPLUS: one field covers every instance of a unit	-	-	-	the only per-instance controls are SOFT_RESET PHANTOM0/1 (46/47), DUST_A..H (29, 30, 35..40), BERNADO0/1 (44/45)	code
