@@ -955,3 +955,16 @@ h101: blob flag bit 9 (0x200) = scene record S[1] (record = PM control + 0x140: 
 and the record constants of g1ta/g2fr). Batch F3D (flags now at 0x1003f0): g2dbgU, g5iU, g5iH, g5isk,
 g2dbgS1, g5iS1.
 Module h101 built: artifacts/live/gcroot-j81-gpu-h101.
+
+### Batch F3D attempt (2026-12-01, module h101, log `j81-gpu-run-20261129-multi-f3d1`): the uncached window breaks the TA
+
+Shot 1 (g2dbgU, flag 0x80 now really delivered): the run ended at `g2fr` with
+`g2fr-ta-not-done` (`stage=failed-write-g2fr ... mKn=00000001,00000001,...`): with the TA channel,
+ring entry, pointer-ring pair, record, stamp and PM control addresses in the uncached window
+(0x40000000 | off) our TA job never reached stamp 1 (`F3_TACH + 0x1844 != 1`), so the 3D shot was not
+attempted. First real hardware result for request 67 rank 1: **the firmware does not run our TA with the
+uncached-window addresses** (either META segment 2 does not cover our heap as decoded, or those addresses
+need an other treatment, e.g. only the ring entry word uses them and the rest stays cached). The window
+experiment is closed for now. The run ended rc=1 and the iPad reset to iPadOS (the runner's normal
+end of a failed step).
+Next: `boot/j81_batch_f3d2.sh` = head words, skip-kick, S[1] clear/triangle and two controls, no window flag.
