@@ -12,7 +12,7 @@ LIBP=artifacts/live/private/lib36/payloads
 [ "$#" -ge 1 ] && [ "$#" -le 6 ] || { echo "1..6 shots"; exit 2; }
 c_steps() {  # compute-only shot body after f3load: taken from j81_lib_run.sh so the two runners cannot drift
   local q=$1 body i
-  body=$(sed -n 's/^steps="\(.*\)"$//p' boot/j81_lib_run.sh | head -1)
+  body=$(sed -n 's/^steps="\(.*\)"$/\1/p' boot/j81_lib_run.sh | head -1)
   body=${body#f3alloc f3upload f3load }
   for i in $(seq 1 $q); do body="$body f3j2q"; done
   echo "$body f3j2z f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"

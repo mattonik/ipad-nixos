@@ -997,3 +997,17 @@ the 3D still parks on event flag 0x8 with nothing issued on the pixel side. New 
 Compute cut-off (request 63): batch CW (h100 flags fixed) still to run.
 
 Filed request 69 (2026-12-01): builder-mailbox/to-builder/2026-12-01-j81-research-f3a-nulls-1 (observe a handled MMU fault, which head word breaks the TA, pixel-side prerequisites, mirrored region ring test, one more hypothesis).
+
+### SECOND CORRECTION (2026-12-01): compute-only shots ran no compute job since module h97's commit
+
+Batch CW attempt 3 (`j81-gpu-run-20261129-multi-cw3`, h101, blobs with the flags at 0x1003f0 and
+STATE+0 = 1): all three shots `0 of 520`, `g3clkr` zeros. The stage list of the run shows
+`f3load` followed directly by 65 `f3j2q`: no `f3j1` / `f3j1p` / ... job steps at all. Cause: `c_steps()`
+in `boot/j81_multishot_run.sh` extracts the step list from `j81_lib_run.sh` with
+`sed -n 's/^steps="\(.*\)"$/\1/p'`, and the h97 commit (aaece7f, 2026-11-30 08:49) lost the `\1`
+(`//p`), so every compute-only kind (c, d and the new m) ran with an EMPTY body: only 65 read-backs
+of an untouched buffer. The `0 of 520, 520 differ` of those shots is the unwritten output page, not a compute result.
+Affected (invalid): batch UW shot 1, UW2 shots 1-2, CW attempts 1-3. Not affected: every kind g/h/x/...
+(3D) shot, including batches CK, CK2 (kinds k/l), Z, ZK, UW, UW2, F3D*, whose compute is built by `g_steps`.
+Fixed (`\1` restored, verified: the extracted list starts `f3alloc f3upload f3load w1 w2a ...`). The CW batch
+needs one more DFU boot.
