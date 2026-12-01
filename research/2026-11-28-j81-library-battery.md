@@ -1145,3 +1145,4 @@ valid + SLC bypass only (T7000_VM_FLAGS) and its bring-up note says protect flag
 h104: blob flag bit 12 (0x1000) maps the aux PT5 entries with `wfl` (no bit 62); new read-only steps `g2mr` (0xf20 0xf24 0xf28 0xf18 0xc38 0xc40 0x130 0x138, m2sel 83, mMR),
 `g2evd` (event ring words, 8 x 5, mED), `g2rgd` (region words 0..23, 8 x 3, mRH); kind p = n + those at the stall. Blobs `g5iP`, `g2dbgP` (0x1000).
 Batch PF (`boot/j81_batch_pf.sh`): g5iP, g2dbgP, g5i, g2dbg (all kind p). Expected if the hypothesis holds: EVENT_STATUS bit 4 latches, the 3D job passes 0x201, 3D stamp 1, the triangle target words change from 0xdead0001.
+Module h104 built: artifacts/live/gcroot-j81-gpu-h104.
