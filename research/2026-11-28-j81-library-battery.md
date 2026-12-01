@@ -968,3 +968,13 @@ need an other treatment, e.g. only the ring entry word uses them and the rest st
 experiment is closed for now. The run ended rc=1 and the iPad reset to iPadOS (the runner's normal
 end of a failed step).
 Next: `boot/j81_batch_f3d2.sh` = head words, skip-kick, S[1] clear/triangle and two controls, no window flag.
+
+### Batch F3D2 attempt (2026-12-01, module h101, log `j81-gpu-run-20261129-multi-f3d2`): Apple's head words stop the TA too
+
+Shot 1 (g5iH, flag 0x100: `+0x0c` = 3, `+0x14` = 0x24, `+0x1c` = `+0x24` = `+0x38` = 1 in the TA and 3D channel heads)
+ended the run at `g2fr` with `g2fr-ta-not-done`, exactly like the window flag: the TA job never
+reached stamp 1. First real result for request 67 rank 2: with those head values our TA job does not
+complete (one or more of the five words; `+0x0c` = 3 instead of our 4 is the likeliest, in the capture it
+was 3 or 0 depending on the job). Not isolated. Both rank 1 and rank 2 are out as 3D fixes
+(they break the TA). Remaining untested: skip-kick (0x20), S[1] (0x200). `boot/j81_batch_f3d3.sh`
+= g5isk, g2dbgS1, g5iS1, g2dbg, g5i (risky shots first is wrong, none left).
