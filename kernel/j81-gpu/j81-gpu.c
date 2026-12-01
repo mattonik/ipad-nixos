@@ -806,6 +806,7 @@ static struct {
 	bool s1_issued, dc_nokick;
 	u32 cur, chg4[8], chgsel;
 	u32 hpc[6], hcnt[6], hn;
+	u32 clk[8];	/* h100 g3clk job sampler (blob flag bit 4) */
 } f3;
 
 static int meta_wait_ready(u32 *ctrl1);
@@ -2236,7 +2237,20 @@ static int f3_job(u32 k)
 		if (pad)
 			useq[37 + 5 * pad] = (u32)-(4 * (27 + 5 * pad));
 	}
-	if (pad > 5) {	/* h88: relocate the sequence to the free heap pages 0x131000.. (mapped with the other channel pages), 2039 words at most */
+	if (f3_rd(F3_FLAGS) & 8) {	/* h100 useqwait (request 63 W1, blob flag bit 3): op 0xa on RGX CLK_STATUS 0x0008 before the end timestamp and the finish; mask in header +0x3f8 (0 = 0x400, USC_RUNNING must be 0) */
+		u32 at = 22 + 5 * pad;			/* the first word after {0x101, 0x004a000a, 1, 1} */
+		u32 mask = f3_rd(F3_FLAGS + 8);
+
+		if (!mask)
+			mask = 0x400;
+		memmove(&useq[at + 3], &useq[at], 4 * (nw - at));
+		useq[at] = 0x0008u << 12 | 0xa;		/* poll: (RGX[0x0008] & mask) == value */
+		useq[at + 1] = mask;
+		useq[at + 2] = 0;
+		nw += 3;
+		useq[nw - 2] = (u32)-(4 * (27 + 5 * pad + 3));	/* the finish's back-offset to the start op counts the three inserted words */
+	}
+	if (nw > 64) {	/* h88: relocate the sequence to the free heap pages 0x131000.. (mapped with the other channel pages), 2039 words at most */
 		ub = fw + 0x1000;
 		memset(ch + 0x1000, 0, 0x2000);
 	}
@@ -2299,6 +2313,23 @@ static int f3_job(u32 k)
 	wmb();
 	f3.seq = k;
 	f3_dc_kick(0x12);
+	if (f3_rd(F3_FLAGS) & 16) {	/* h100 g3clk job sampler (request 63, blob flag bit 4): which CLK_STATUS bits mark resident compute work; read only, about 2.5 ms */
+		u32 sm, orv = 0, n10 = 0, l10 = 0, n23 = 0, l23 = 0, t0, t1, first = 0, ii;
+
+		t0 = readl(core_regs + 0x0160);
+		for (ii = 0; ii < 1024; ii++) {
+			sm = readl(core_regs + 0x0008);
+			if (!ii)
+				first = sm;
+			orv |= sm;
+			if (sm & 0x400) { n10++; l10 = ii; }
+			if (sm & 0x800000) { n23++; l23 = ii; }
+			udelay(2);
+		}
+		t1 = readl(core_regs + 0x0160);
+		f3.clk[0] = orv; f3.clk[1] = n10; f3.clk[2] = l10; f3.clk[3] = n23;
+		f3.clk[4] = l23; f3.clk[5] = t0; f3.clk[6] = t1; f3.clk[7] = first;
+	}
 	f3.cl_ms = 0;
 	return 0;
 }
@@ -3207,6 +3238,16 @@ static int f3_g3clkw(void)
 	return 0;
 }
 
+/* g3clkr (read only, request 63): the g3clk job sampler's result. m2 = OR of CLK_STATUS, samples with bit 10, last sample with bit 10, samples with bit 23, last with bit 23, TIMER before, after, first sample. m2sel 80, label mCR */
+static int f3_g3clkr(void)
+{
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	memcpy(f3.m2, f3.clk, sizeof(f3.m2));
+	f3.m2sel = 80;
+	return 0;
+}
+
 /* g2ctx (read only, request 55): the 3D runner context, 8 words per call, 24 calls (0x2e8 bytes at heap 0x177c8, the base g2pc found in every run); m2sel 67, label mKy */
 static int f3_g2ctx(void)
 {
@@ -4091,6 +4132,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g3clk();
 	else if (sysfs_streq(buf, "g3clkw"))
 		ret = f3_g3clkw();
+	else if (sysfs_streq(buf, "g3clkr"))
+		ret = f3_g3clkr();
 	else if (sysfs_streq(buf, "g1ax"))
 		ret = f3_g1ax();
 	else if (sysfs_streq(buf, "g1rg"))
@@ -4293,8 +4336,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 79)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 80)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)

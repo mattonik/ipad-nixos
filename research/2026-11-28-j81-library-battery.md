@@ -882,3 +882,21 @@ a new hypothesis is needed (request 68).
 
 Filed request 68 (2026-12-01): `builder-mailbox/to-builder/2026-12-01-j81-research-f3a-userrecord-1`
 (rebuild Apple's userland 3D/TA records from AGXMetalA8X in the dyld shared cache, diff against ours, TA to 3D handoff, one new hypothesis).
+
+### Module h100 and batch CW prepared (2026-12-01, request 63 W1 + g3clk)
+
+`kernel/j81-gpu/j81-gpu.c`: blob flag bit 3 (0x8) = `useqwait`: after the useqpad
+block `f3_job` inserts the poll op `{0x0008<<12 | 0xa, mask, 0}` (RGX CLK_STATUS
+0x0008, (reg & mask) == 0, mask from header +0x3f8, 0 = 0x400 USC_RUNNING) after
+the `0x101 0x004a000a 1 1` poll, moves the finish's back-offset by the 3
+words, and relocates the sequence when it exceeds 64 words (`nw > 64`);
+bit 4 (0x10) = an in-job read-only CLK_STATUS sampler right after the compute
+kick (1024 samples, 2 us apart; OR of the register, samples with bit 10 / bit 23,
+last sample index of each, TIMER before/after, first sample), reported by the new
+read-only step `g3clkr` (m2sel 80, label mCR). Runner: kind `m` (compute-only + g3clkr),
+checker label mCR, allow-lists. Header +0x3f8 was free (builder never writes it).
+Blobs (g2dbg base): `cw0` (0x10: sampler only), `cwp` (0x11, pad 300), `cww` (0x18: sampler + wait).
+`boot/j81_batch_cw.sh` (MOD default gcroot-j81-gpu-h100): 1 cw0 = the cut-off case,
+2 cwp = the working baseline (shows when bit 10 clears), 3 cww = the fix. Shot 3
+spins without a timeout if bit 10 never clears (watchdog reset; shots 1-2 recorded).
+Not run on hardware yet.

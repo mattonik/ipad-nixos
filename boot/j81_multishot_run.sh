@@ -62,6 +62,7 @@ for shot in "$@"; do
     z) body=$(g_steps $Q 6);;   # y + g1ax x3 + g1rg x8 (request 60)
     y) body=$(g_steps $Q 5);;   # w + g1pd x12 + g1rd x4 (request 59)
     w) body=$(g_steps $Q 4);;   # v + g1mk (vertex marker words) + g1pb (PM/pool/TPC/region binning evidence) after g1p, request 58   # h + g2tgt x 128 (the whole 32x32 target, for boot/gpu_show.py)   # h + g2x4 (PM context registers) as the very last step: register-read risk
+    m) body="$(c_steps $Q) g3clkr";;   # compute-only + g3clkr (request 63: the in-job CLK_STATUS sampler, blob flag bit 4)
     d) body="$(c_steps $Q) f3draw";;   # compute shot + f3draw: host writes the 32x32 result, scaled 8x, to the loader framebuffer at (64,64)
     *) echo "bad kind $KIND"; exit 2;;
   esac
