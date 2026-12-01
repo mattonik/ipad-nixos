@@ -830,3 +830,23 @@ without the flag (control). A META fault stops the firmware if segment 2 does no
 cover our heap (shot 1 shows it first). Not yet run on the iPad.
 
 Module h98 built: `artifacts/live/gcroot-j81-gpu-h98` (builder log clean, j81-gpu.ko 112 KB).
+
+### Batch UW result (2026-12-01, module h98, log `j81-gpu-run-20261129-multi-uw1`)
+
+Check output `research/2026-12-01-j81-batchUW-check.txt`. No firmware fault, all four
+shots completed.
+- Shot 1 (compute only, uncached window): compute read-back `0 of 520
+  words right, 520 differ from the sentinel`: the compute job ran and wrote all
+  520 words (the firmware accepted the 0x4... addresses, so META segment 2
+  covers our heap), but none is right; with no padding the cutoff case before
+  gave `8 of 520, 256 differ`. A control without the flag in kind c was
+  not run, so the difference is not yet interpretable (the g-kind control,
+  shot 4, is `8 of 520, 256 differ`).
+- Shots 2/3 (3D clear and triangle with the flag) and shot 4 (control, no
+  flag): identical 3D evidence: `g2p last 00000001,00000001,...,00000100,...`,
+  `g2r` target untouched (dead0001), `g2ev2` no hits. So the uncached window made
+  NO difference to the 3D path: the cache-staleness explanation (request 67
+  rank 1) is ruled out in this form.
+Next: a kind-c control with and without the flag (and with useqpad 0x81) to
+interpret shot 1; then request 67 rank 2 (Apple's head words) and the compute
+cut-off op (rank 3).

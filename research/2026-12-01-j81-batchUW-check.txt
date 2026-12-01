@@ -1,0 +1,24 @@
+4 shot(s) seen in the log, 4 asked for
+--- shot 1: g2dbgU_spin256prog / spin256prog / kind c
+  compute read-back 1: FAIL: 0 of 520 words right, 520 differ from the sentinel
+--- shot 2: g2dbgU_spin256prog / spin256prog / kind g
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  compute read-back 2: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  g2fr: 00000000,00000000,00000000,00000000,00000001,00000000,00000000,00000000
+  g2p last: 00000001,00000001,00000000,00000000,00000000,00000100,00000001,00000000
+  g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1): 00000000,00000400,00000000,00000000,dead0001,dead0001,dead0001,dead0001
+  g2ev2 (hits, then offset/next word pairs): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+--- shot 3: g5iU_spin256prog / spin256prog / kind g
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  compute read-back 2: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  g2fr: 00000000,00000000,00000000,00000000,00000001,00000000,00000000,00000000
+  g2p last: 00000001,00000001,00000000,00000000,00000000,00000100,00000001,00000000
+  g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1): 00000000,00000400,00000000,00000000,dead0001,dead0001,dead0001,dead0001
+  g2ev2 (hits, then offset/next word pairs): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
+--- shot 4: g2dbg_spin256prog / spin256prog / kind g
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  compute read-back 2: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  g2fr: 00000000,00000000,00000000,00000000,00000001,00000000,00000000,00000000
+  g2p last: 00000001,00000001,00000000,00000000,00000000,00000100,00000001,00000000
+  g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1): 00000000,00000400,00000000,00000000,dead0001,dead0001,dead0001,dead0001
+  g2ev2 (hits, then offset/next word pairs): 00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000
