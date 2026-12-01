@@ -861,3 +861,21 @@ gcroot-j81-gpu-h99): 1 compute-only control (kind c, no flag), 2 compute-only wi
 the uncached window + useqpad (0x81), 3 3D clear with Apple's head words, 4 3D
 triangle with them, 5 3D clear with head words + window (0x180).
 Module h99 built: artifacts/live/gcroot-j81-gpu-h99.
+
+### Batch UW2 result (2026-12-01, module h99, log `j81-gpu-run-20261129-multi-uw2`)
+
+Check output `research/2026-12-01-j81-batchUW2-check.txt`. All five shots completed,
+no firmware fault.
+- Shot 1 (compute-only control, no flag): `0 of 520 right, 520 differ from the
+  sentinel`; shot 2 (compute-only, uncached window + useqpad, flags 0x81): the same.
+  So the kind-c baseline of this blob IS `0 of 520, 520 differ`; the uncached
+  window changes nothing for compute either (the UW shot 1 result was the baseline,
+  not an effect).
+- Shot 3/4 (3D clear / triangle with Apple's channel-head words, flag 0x100) and
+  shot 5 (head words + window, 0x180): identical 3D evidence to the controls
+  (`g2p last 00000001,00000001,...,00000100,...`, target untouched dead0001,
+  `g2ev2` no hits).
+Conclusion: request 67's rank 1 (uncached META window, tested for compute and both 3D
+channels) and rank 2 (Apple's head words) both changed nothing. Next: rank 3
+(compute cut-off poll op, request 63) is independent; for the 3D flag-0x8 problem
+a new hypothesis is needed (request 68).
