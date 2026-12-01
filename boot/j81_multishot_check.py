@@ -31,6 +31,14 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
         if len(blk) < rw: print(f"  compute read-back {k}: only {len(blk)} of {rw} words"); continue
         bad = [i for i in range(rw) if blk[i] != want[i]]
         print(f"  compute read-back {k}: {'PASS' if not bad else 'FAIL'}: {rw - len(bad)} of {rw} words right, {sum(1 for w in blk if w != 0xdead0001)} differ from the sentinel")
+    if kind in ("g", "h", "x", "v", "w", "y", "z", "u", "k", "l"):
+        for st, title in (("f3x1a", "f3x1a (0x130, BIF bank0 0x12b0/0x12b8, bank1 0x12c0/0x12c8, BIF_MMU_STATUS 0x12d0, TEXAS 0x1430/0x1438)"), ("f3x1c", "f3x1c (high words 0x12b4 0x12bc 0x12c4 0x12cc 0x12d4 0x1434 0x143c 0x1294)"), ("f3x1b", "f3x1b (0x1288 0x1290 0x13e0 0xb50 0xb54 0x1200 0x130 0xb10)")):
+            last = None
+            for l in lines:
+                if l.startswith(f"stage=after-write-{st} "):
+                    m = re.search(r" mX.=([0-9a-f,]+)", l)
+                    if m: last = m.group(1)
+            if last: print(f"  {title}: {last}")
     if kind == "m":
         for l in lines:
             m = re.search(r" mCR=([0-9a-f,]+)", l)

@@ -39,7 +39,7 @@ g_steps() {
   if [ $x -ge 1 ]; then for i in $(seq 1 24); do s="$s g2ctx"; done; s="$s g2rgn"; fi
   s="$s g2pc g2ev g2ev2 g2kick g2pc g2ev g2p"; for i in $(seq 1 13); do s="$s g2s"; done
   s="$s g2r"; if [ $x -ge 3 ]; then for i in $(seq 1 128); do s="$s g2tgt"; done; fi; s="$s g2x g2x"; for i in $(seq 1 27); do s="$s g2t"; done
-  s="$s g0r f3x1a f3x1c f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
+  s="$s g0r f3x1a f3x1c f3x1b f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
   if [ $x -eq 2 ]; then s="$s g2x4"; fi
   echo "$s"
 }

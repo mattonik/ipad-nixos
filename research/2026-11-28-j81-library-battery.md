@@ -936,3 +936,21 @@ g2dbgU, g5iU, g2dbgU1, g2dbgH, g5iH, g2dbgHU, cw0, cwp, cww, cw0s, cwps, cwws) w
 All flag blobs were rebuilt with the flags at 0x1003f0 (and STATE+0 = 1 for the cw blobs). New batch
 `boot/j81_batch_f3d.sh` (module h100): g2dbgU, g5iU, g2dbgH, g5iH, g2dbgHU, g5isk; the CW batch is
 unchanged (blobs fixed). Two DFU boots: F3D, then CW.
+
+### Request 68 result and the fault census that was already there (2026-12-01)
+
+Result copied to `research/2026-12-01-request68-userrecord-result/` (and the proposal `2026-12-01-j81-proposal-3d-stall-dig`):
+the kext's 3D record fill (slot 0x108), start op (21 words, same pointer arguments as ours up to a 0x10
+shift in a4/a5/a6/a15) and wait list (0x201 first) are decoded and agree with ours; remaining differences:
+C-derived values (need AGXMetalA8X from the dyld shared cache) and the scene record index (Apple and
+Orchard's A8 path use S[1], we use S[0]). New rank 1 hypothesis: a pixel-side MMU fault the firmware absorbs
+(its event dispatcher source 4 clears bit 9 and its handler 0x1001a264 reads the TEXAS fault bank 0x1430/0x1438
+and writes 0x8200), invisible in EVENT_STATUS; test = the read-only census steps f3x1a/c/b after g2p.
+**The census was already read at the end of every 3D shot** (g_steps ends with f3x1a f3x1c), only the
+checker never printed it: in batches CK, CK2, UW, UW2 and W, f3x1a = {0x130 = 0 or 0x4000, bank0/bank1 request
+words 0, BIF_MMU_STATUS 0x12d0 = 0, TEXAS 0x1430 = 0x1438 = 0}, f3x1c all zero. Caveat: the firmware's
+handler clears the bank after reading it (the 0x8200 write), so zero does not exclude a fault that was already
+handled. Checker now prints f3x1a/c/b for g kinds, `f3x1b` added to the 3D steps.
+h101: blob flag bit 9 (0x200) = scene record S[1] (record = PM control + 0x140: g1pm aux pointers and list,
+and the record constants of g1ta/g2fr). Batch F3D (flags now at 0x1003f0): g2dbgU, g5iU, g5iH, g5isk,
+g2dbgS1, g5iS1.

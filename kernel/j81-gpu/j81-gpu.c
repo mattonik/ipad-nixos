@@ -2414,12 +2414,17 @@ static u32 f3_cwin(u32 v)
 {
 	return (v & 0x3fffffffu) | 0xc0000000u;
 }
+/* h101 (request 68 rank 2, blob flag bit 9 = 0x200): the scene record index. Apple's and Orchard's working A8 path use S[1] (PM control + 0x80 + 0xc0); we used S[0] (PM control + 0x80). */
+static u32 f3_recoff(void)
+{
+	return (f3_rd(F3_FLAGS) & 0x200) ? 0x140 : 0x80;
+}
 #define F3_PMAUXVA	0x101000000ULL
 
 /* g1pm: build the PM set (2 blocks, 64 free-list pages): control, block list, free list, scene record. m2 = control +0x14, +0x18, +0x20, +0x24, record +0xb8, list entry 0 page 0, free list word 0, 0. Label mKl (m2sel 54). */
 static int f3_g1pm(void)
 {
-	u32 control = F3_PMSET, list = F3_PMSET + 0x4000, fr = F3_PMSET + 0x8000, previous = 0, i, j, k;
+	u32 control = F3_PMSET, list = F3_PMSET + 0x4000, fr = F3_PMSET + 0x8000, previous = 0, i, j, k, ro = f3_recoff();
 	u64 aux = F3_PMAUXVA;
 
 	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx)
@@ -2450,17 +2455,17 @@ static int f3_g1pm(void)
 	writel(F3_META(list), f3.cpu + control + 0x40);
 	writel(2 * 32, f3.cpu + control + 0x54);
 	writel(2 * 32, f3.cpu + control + 0x58);
-	f3_put64(control + 0x80 + 0xa8, aux);
-	f3_put64(control + 0x80 + 0xa0, aux + 0x80);
-	f3_put64(control + 0x80 + 0xb0, aux + 0x80 + 0x10000);
-	writel(F3_META(list + 0x40), f3.cpu + control + 0x80 + 0xb8);
+	f3_put64(control + ro + 0xa8, aux);
+	f3_put64(control + ro + 0xa0, aux + 0x80);
+	f3_put64(control + ro + 0xb0, aux + 0x80 + 0x10000);
+	writel(F3_META(list + 0x40), f3.cpu + control + ro + 0xb8);
 	wmb();
 	memset(f3.m2, 0, sizeof(f3.m2));
 	f3.m2[0] = f3_rd(control + 0x14);
 	f3.m2[1] = f3_rd(control + 0x18);
 	f3.m2[2] = f3_rd(control + 0x20);
 	f3.m2[3] = f3_rd(control + 0x24);
-	f3.m2[4] = f3_rd(control + 0x80 + 0xb8);
+	f3.m2[4] = f3_rd(control + ro + 0xb8);
 	f3.m2[5] = f3_rd(list + 0x84);
 	f3.m2[6] = f3_rd(fr);
 	f3.m2sel = 54;
@@ -2479,7 +2484,7 @@ static u32 g1pd_at, g1rd_at, g1ax_at, g1rg_at, g1pf_at, g3clk_at;
 static int f3_g1ta(void)
 {
 	const u32 ch = F3_TACH, fw = f3_root(ch), slot = 1, pm_id = 1, seq = 1;
-	const u32 pm = f3_root(F3_PMSET), record = pm + 0x80, w = fw + 0x400, stamp = fw + 0x1840, times = fw + 0x2800;
+	const u32 pm = f3_root(F3_PMSET), record = pm + f3_recoff(), w = fw + 0x400, stamp = fw + 0x1840, times = fw + 0x2800;
 	u32 global = f3_rd(F3_ROOT + 0x64), ctl = f3_rd(F3_ROOT + 0x00), buf = f3_rd(F3_ROOT + 0x04), cons, prod, i, o;
 	u32 result = w + 0x550, time = w + 0x558;
 	u32 start[17], finish[14], useq[43];
@@ -2666,7 +2671,7 @@ static u32 rgn_snap[320], tpc_snap[512];	/* g2rgn (request 55): the region heade
 static int f3_g2fr(void)
 {
 	const u32 ch = F3_TDCH, fw = f3_root(ch), tafw = f3_root(F3_TACH), slot = 1, pm_id = 1, seq = 1;
-	const u32 pm = f3_root(F3_PMSET), record = pm + 0x80, w = fw + 0x400, stamp = fw + 0x1840, times = fw + 0x2800;
+	const u32 pm = f3_root(F3_PMSET), record = pm + f3_recoff(), w = fw + 0x400, stamp = fw + 0x1840, times = fw + 0x2800;
 	const u32 result = w + 0x8ac, time = w + 0x8b4, wk = ch + 0x400;
 	u32 global = f3_rd(F3_ROOT + 0x68), ctl = f3_rd(F3_ROOT + 0x08), buf = f3_rd(F3_ROOT + 0x0c), cons, prod, i, o, n;
 	u32 useq[84], u = 0;
