@@ -1027,3 +1027,20 @@ Check output `research/2026-12-01-j81-batchCW4-check.txt`. First valid compute-c
 Reading: the wait op works as a firmware-side delay and brings the cut-off kernel from 8 to 424 words; bit 10 shows up in
 CLK_STATUS only in the run with the wait. Next: batch CW2 (`boot/j81_batch_cw2.sh`): repeat, masks bit 23 and bits 10+23, and wait + pad 20/50/100
 to see whether the two combine to 520. Blobs cwwb, cwwc, cwwp20, cwwp50, cwwp100.
+
+### Batch CW2 result (2026-12-01, module h101, log `j81-gpu-run-20261129-multi-cw5`)
+
+Check output `research/2026-12-01-j81-batchCW5-check.txt`; six shots, no hang. spin256prog (needs 255 rounds), unpadded unless stated:
+| shot | variant | words right |
+|---|---|---|
+| 1 | useqwait, mask 0x400 (repeat of CW shot 3) | 424 of 520 (reproducible) |
+| 2 | useqwait, mask bit 23 only | 8 of 520 (no effect) |
+| 3 | useqwait, mask bits 10+23 | 424 of 520 |
+| 4 | useqwait 0x400 + pad 20 | 424 of 520 |
+| 5 | useqwait 0x400 + pad 50 | **PASS 520 of 520** |
+| 6 | useqwait 0x400 + pad 100 | **PASS 520 of 520** |
+(Pad alone: N 20/50/100/150 = 8, N 200 = 392, N 300 = 520, batch h.) The in-job CLK_STATUS sampler saw bit 10 set in
+only one of six shots (shot 3: once, sample 253), bit 23 never: CLK_STATUS bit 10 is NOT an indicator of resident USC work in this window; the wait op
+behaves as a large firmware-side delay (worth about 150-200 pad ops) rather than as a USC-idle gate. So W1 as proposed
+(a USC_RUNNING gate) is not confirmed; as a delay, wait + pad 50 completes spin256prog. Whether it scales to the 4095-round kernel
+(spin4096) is untested (no spin4096 blob built yet).
