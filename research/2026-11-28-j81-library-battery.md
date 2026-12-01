@@ -1084,3 +1084,4 @@ h102 (building): `g1mt` (aux page 0 words 8 per call x 8, m2sel 81 label mMT), `
 consumer, producer, non-zero count, first/last non-zero offset and value, ctl+0x14, m2sel 82 label mEV), kind `n` (g shot +
 g1mt x8 after the TA, g1mt x8 + g2evr at the stall), checker prints the two 64-word dumps and the event ring. Batch MT
 (`boot/j81_batch_mt.sh`): g2dbg (empty), g5i (triangle), g5i again.
+Module h102 built: artifacts/live/gcroot-j81-gpu-h102.
