@@ -954,3 +954,4 @@ handled. Checker now prints f3x1a/c/b for g kinds, `f3x1b` added to the 3D steps
 h101: blob flag bit 9 (0x200) = scene record S[1] (record = PM control + 0x140: g1pm aux pointers and list,
 and the record constants of g1ta/g2fr). Batch F3D (flags now at 0x1003f0): g2dbgU, g5iU, g5iH, g5isk,
 g2dbgS1, g5iS1.
+Module h101 built: artifacts/live/gcroot-j81-gpu-h101.
