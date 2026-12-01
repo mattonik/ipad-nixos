@@ -1197,3 +1197,11 @@ Five poll shots, all ran (check `research/2026-12-02-j81-batchPP2-check.txt`); p
 - **H0 (unit 0, 0x1040 bits 5..31 all clear): passes.**
 - **T0 (unit 0, 0x1038 ISP_STATUS, mask 0xffffffff value 0): blocks.** Some bit of 0x1038 on unit 0 is set (ISP_STATUS: bit 0 EOR, bit 1 ACTIVE upstream). Next: bisect (mask 2 / mask 1 / the rest).
 Requests 74..78 (overnight, results in the mailbox): our 3D job equals Orchard's A9 job at the 19H394 offsets; pixel programs decode like Mesa's A8 clear; ZLS_FINISHED only in the empty scene because it skips the per-primitive path; no clock/power field left off; ranked untested lessons: 0x1038 bisect, 0x628 = 0x402, 0x1240 catalogue index poll, A7-form background, zero unused PBE targets, TE_PSG 0x22000.
+
+## Batch PP3 (2026-12-02, module h107): ISP_STATUS bisect
+
+Six poll shots, all ran (`research/2026-12-02-j81-batchPP3-check.txt`). Parked PC passed = c0144d7c (group 0) / c0144d74 (no select), blocked = c0144d00.
+- **Triangle, unit 0 RGX 0x1038 (ISP_STATUS):** mask 2 value 0 BLOCKS (ACTIVE bit 1 is SET); mask 1 value 1 passes (EOR bit 0 SET); mask 0xfffffffc value 0 passes (all other bits clear). So ISP_STATUS = 0x3: the ISP is ACTIVE and has hit the end of its input, still waiting on something downstream.
+- **0x1240 mask 0x700 value 0x100 passes:** the pixel catalogue index is slot 1, as intended (request 78 rank 3 closed).
+- **Empty scene:** 0x1038 ACTIVE is also SET (mask 2 value 0 blocks), and 0x1040 unit 0 bit 0 is SET (passes). So in the empty scene the ISP finishes its unit work (bit 0 set, ZLS_FINISHED latched) and still stays ACTIVE: ACTIVE + EOR = the ISP has produced its output (the background task) and is waiting for the pixel back end to take it, no END_RENDER. Reading B of request 76 (a shared pixel-side blocker) is supported; the triangle additionally misses unit-0 bit 0.
+- **Next (request 78 ranks 2, 5, 6, request 74 rank 2):** the ISP waits on a pixel task that cannot be allocated/started: EVENT_PIXEL_PDS_INFO 0x628 = 0x402 (A9/A10 value, we use 0x202), the A7-form background (DOUTU-only kick, BGRND3 = 0, no DOUTD into the common store), the size ladder, zero unused PBE targets.
