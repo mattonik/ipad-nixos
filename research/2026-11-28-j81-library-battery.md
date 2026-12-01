@@ -879,3 +879,6 @@ Conclusion: request 67's rank 1 (uncached META window, tested for compute and bo
 channels) and rank 2 (Apple's head words) both changed nothing. Next: rank 3
 (compute cut-off poll op, request 63) is independent; for the 3D flag-0x8 problem
 a new hypothesis is needed (request 68).
+
+Filed request 68 (2026-12-01): `builder-mailbox/to-builder/2026-12-01-j81-research-f3a-userrecord-1`
+(rebuild Apple's userland 3D/TA records from AGXMetalA8X in the dyld shared cache, diff against ours, TA to 3D handoff, one new hypothesis).
