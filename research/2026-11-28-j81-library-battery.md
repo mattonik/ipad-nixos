@@ -1174,3 +1174,13 @@ g5iL alone (lockup detector blob, config +0x254 = 1). Ran to the end; check outp
 `33: 00000004 (type 4)`, `34: 0`, `35: 00000001`, `36..40: 0`, `41: 00000008`, `42: 81810581`, `43..: 0`.
 Decode per request 71 / Orchard (inferred, not verified on this firmware): type 4 = locked 3D from the firmware watchdog; record +0x08 (word 35) = 1 = watchdog arm (not the MMU-fault arm); +0x24 (word 42) = one state byte per engine group: bytes 0x81, 0x05, 0x81, 0x81. Only byte 1 has bit 2 set (0x05), so with the TA/3D/CL order the firmware names the 3D engine group as the locked one. +0x20 (word 41) = 8, meaning unknown. No MMU fault arm, consistent with the zero fault census. The target stays 0xdead0001.
 So the firmware itself confirms the 3D is stuck with no fault: it waits for something that never completes (PIXELBE_END_RENDER).
+
+## Batch PP (2026-12-01, module h107, request 72 ranks 1-2): poll-as-probe
+
+Six shots, all ran to the end, no hang (the firmware-side read of RGX 0x1040 is safe). g5i control + g5iQ0..Q4: a firmware poll `{0x8238204, 0}` (select group 0) then `{0x1040<<12|0xa, mask, mask}` in front of the 0x201 wait, mask = 1, 2, 4, 8, 0x10. Check output `research/2026-12-01-j81-batchPP-check.txt`.
+
+- **Control:** parks at word 26 = c0144d68 (op index 26, the 0x201 wait), ctx0 awaited mask +0xc = 8.
+- **Q1, Q2, Q3, Q4 (bits 1, 2, 3, 4):** parked at c0144d7c (index 31 = the 0x201 wait, five words later), ctx0 awaited mask 8. The polls PASSED: with group 0 selected, bits 1..4 of 0x1040 read SET at the stall.
+- **Q0 (bit 0): the job never reaches the wait.** g2ctx word 26 stays c0144d00 (the initial value), 0 of 186 context words changed, ctx0 +0xc = 0, +0x10 = 0x10 (the pre-wait state). The firmware is blocked inside the poll: **bit 0 of RGX 0x1040 (group 0) never becomes 1.** The PC word is only updated when the firmware parks at an event wait, so a blocking poll leaves it at the base.
+- **Watchdog state (g2wd, control):** BLK28 words 0..9 all 0 (no lockup flagged without the detector), 3D engine block +0x734 (busy) = 1, +0x738 = c0144000, +0x778 = ffffffff, +0x77c (flag) = 0; TA/CL busy and flag 0; DM contexts 0..3 as in g2ctx (ctx0 awaiting mask 8).
+- **Reading:** the firmware's own poll gives a hardware oracle the host cannot read. Of the five bits Apple polls (0x1f/0x1f after END_RENDER), four are set and bit 0 (group 0) is not. Whatever bit 0 reports (unit/stage 0) never completes. Next: which unit is bit 0, probe other groups and 0x1038.
