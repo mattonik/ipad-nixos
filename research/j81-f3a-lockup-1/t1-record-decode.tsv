@@ -1,0 +1,16 @@
+word (ring)	record offset	value	writer (19H394 fwdis)	meaning	tag
+33	+0x00	4	0x1000ce64: SETD [R] = 4	type 4 = lockup (Orchard s8003: anything but 0 alive / 1 stamp is a fault or recovery)	fwdis, orchard
+34	+0x04	0	not written by 0x1000ce64 (stack)	unknown	fwdis
+35	+0x08	1	an undecoded instruction at 0x1000ce84, right after D1Ar1 = lockup block +0x18 (the first locked engine)	1 = engine 1 = 3D if it is the engine index (inferred), or 1 = watchdog arm per Orchard's A8 decode; both readings say the same thing here	fwdis, orchard, inferred
+36	+0x0c	0	0x10001958(engine 1): looks the engine's current job up in the 3D engine block (root +0x68) list and returns one of its fields (+0x264/+0x5bc/+0x884/+0x538 by job type), -1 if none	0 = a job was found and the field is 0 (meaning of the field unknown)	fwdis
+37	+0x10	0	SETD 0	-	fwdis
+38	+0x14	0	SETD 0	-	fwdis
+39	+0x18	0	[found job +0x14] via 0x10001958's out pointer	0 (unknown)	fwdis
+40	+0x1c	0	the checker's argument (0x1000cb9c passes 0)	0	fwdis
+41	+0x20	8	0x10012ec4 word A: bit 0 = E[+0] & 1, bits 3:1 = E[+4] & 7 (E = [GbP+260], the scheduler object)	E+0 bit 0 = 0, E+4 = 4: meaning unknown	fwdis
+42 byte 0	+0x24 bits 7:0	0x81	0x10012ec4: DM context 1 (E+0x318): bit 0 = ctx+0 & 1, bit 1 = ctx+4 & 1, bit 2 = ctx+0xc != 0, bits 7:3 = ctx+0x10	enabled, not waiting, +0x10 = 16	fwdis
+42 byte 1	+0x24 bits 15:8	0x05	DM context 0 (E+0x30)	enabled, ctx+4 = 0, WAITING (ctx+0xc = awaited event mask != 0), ctx+0x10 = 0. This context is the one g2ctx dumps (heap 0x177c8): its word 3 goes 0 -> 8 (mask 0x8 = PIXELBE_END_RENDER) and word 4 goes 0x10 -> 0, exactly these fields	fwdis, capture
+42 byte 2	+0x24 bits 23:16	0x81	DM context 2 (E+0x600)	enabled, idle, 16	fwdis
+42 byte 3	+0x24 bits 31:24	0x81	DM context 3 (E+0x8e8)	enabled, idle, 16	fwdis
+43	+0x28	0	not written (stack)	-	fwdis, orchard
+-	post	-	0x10020134 -> 0x1000ce64 (build) -> 32-line loop zeroing META 0x04400040.. (cache flush, inferred) -> inline event-ring post (ring 4, 0x2c bytes, host interrupt 0x04000180 = 1)	-	fwdis, inferred

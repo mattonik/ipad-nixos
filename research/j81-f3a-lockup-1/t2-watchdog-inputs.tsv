@@ -1,0 +1,6 @@
+input	where (firmware root [GbP+28] = our ROOT copy; engine blocks root +0x64 TA, +0x68 3D, +0x6c CL)	read by	meaning	host-visible?	tag
+engine busy	TA +0x728 == 1; 3D +0x734 in {1,2,3}; CL +0x728 == 1	0x100015c4	a job is running on the engine	yes: heap blocks BLK990 / BLK8E0 / BLK8C0 (builder ROOT +0x64/+0x68/+0x6c)	fwdis, code
+engine lockup flag	TA +0x830; 3D +0x77c; CL +0x75c	0x100016e8, any-set test 0x1000374c	set while the engine has made no progress (the setter was not found by direct offset: unknown); cleared at 0x1000cf9c once the engine is no longer busy	yes	fwdis
+lockup block	BLK28 (root object 0x4b, 0x28 bytes): +0 state (0 idle, 1, 2 locked), +8/+0xc/+0x10 per-engine lock counts, +0x14 total, +0x18 first locked engine	checker 0x1000cb9c (called from the dispatcher at 0x100039b4)	state 2 -> count, build and post the type-4 record (0x10020134)	yes	fwdis, orchard
+gate	config +0x254 (gpu_lockup_detection) via the init copy	-	0 in our earlier blobs: no record ever	-	code, capture
+what it does NOT look at	ISP/PDS/PBE status, EVENT_STATUS, any RGX register	-	the watchdog only knows "engine busy, no completion": the record cannot say which hardware stage is stuck	-	fwdis, inferred
