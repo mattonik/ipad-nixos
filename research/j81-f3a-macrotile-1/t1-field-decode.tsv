@@ -1,0 +1,45 @@
+word	value	field decode	check (inferred formula RGN VA = (w1 << 8) | (w0[6:0] << 1) = 0x210000 + 0x50 * index)	tag
+aux0[0]	00000000	macrotile 0: bits 30:24 index = 0; bit 31 last = 0; bits 6:0 = 0x00 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[1]	00002100	macrotile 0: RGN VA bits 39:8	0x210000 = 0x210000 + 0x50*0 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[2]	01000028	macrotile 1: bits 30:24 index = 1; bit 31 last = 0; bits 6:0 = 0x28 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[3]	00002100	macrotile 1: RGN VA bits 39:8	0x210050 = 0x210000 + 0x50*1 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[4]	02000050	macrotile 2: bits 30:24 index = 2; bit 31 last = 0; bits 6:0 = 0x50 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[5]	00002100	macrotile 2: RGN VA bits 39:8	0x2100a0 = 0x210000 + 0x50*2 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[6]	03000078	macrotile 3: bits 30:24 index = 3; bit 31 last = 0; bits 6:0 = 0x78 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[7]	00002100	macrotile 3: RGN VA bits 39:8	0x2100f0 = 0x210000 + 0x50*3 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[8]	04000020	macrotile 4: bits 30:24 index = 4; bit 31 last = 0; bits 6:0 = 0x20 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[9]	00002101	macrotile 4: RGN VA bits 39:8	0x210140 = 0x210000 + 0x50*4 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[10]	05000048	macrotile 5: bits 30:24 index = 5; bit 31 last = 0; bits 6:0 = 0x48 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[11]	00002101	macrotile 5: RGN VA bits 39:8	0x210190 = 0x210000 + 0x50*5 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[12]	06000070	macrotile 6: bits 30:24 index = 6; bit 31 last = 0; bits 6:0 = 0x70 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[13]	00002101	macrotile 6: RGN VA bits 39:8	0x2101e0 = 0x210000 + 0x50*6 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[14]	07000018	macrotile 7: bits 30:24 index = 7; bit 31 last = 0; bits 6:0 = 0x18 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[15]	00002102	macrotile 7: RGN VA bits 39:8	0x210230 = 0x210000 + 0x50*7 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[16]	08000040	macrotile 8: bits 30:24 index = 8; bit 31 last = 0; bits 6:0 = 0x40 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[17]	00002102	macrotile 8: RGN VA bits 39:8	0x210280 = 0x210000 + 0x50*8 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[18]	09000068	macrotile 9: bits 30:24 index = 9; bit 31 last = 0; bits 6:0 = 0x68 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[19]	00002102	macrotile 9: RGN VA bits 39:8	0x2102d0 = 0x210000 + 0x50*9 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[20]	0a000010	macrotile 10: bits 30:24 index = 10; bit 31 last = 0; bits 6:0 = 0x10 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[21]	00002103	macrotile 10: RGN VA bits 39:8	0x210320 = 0x210000 + 0x50*10 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[22]	0b000038	macrotile 11: bits 30:24 index = 11; bit 31 last = 0; bits 6:0 = 0x38 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[23]	00002103	macrotile 11: RGN VA bits 39:8	0x210370 = 0x210000 + 0x50*11 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[24]	0c000060	macrotile 12: bits 30:24 index = 12; bit 31 last = 0; bits 6:0 = 0x60 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[25]	00002103	macrotile 12: RGN VA bits 39:8	0x2103c0 = 0x210000 + 0x50*12 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[26]	0d000008	macrotile 13: bits 30:24 index = 13; bit 31 last = 0; bits 6:0 = 0x08 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[27]	00002104	macrotile 13: RGN VA bits 39:8	0x210410 = 0x210000 + 0x50*13 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[28]	0e000030	macrotile 14: bits 30:24 index = 14; bit 31 last = 0; bits 6:0 = 0x30 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[29]	00002104	macrotile 14: RGN VA bits 39:8	0x210460 = 0x210000 + 0x50*14 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[30]	8f000058	macrotile 15: bits 30:24 index = 15; bit 31 last = 1; bits 6:0 = 0x58 (RGN VA bits 7:1); bits 23:7 = 0	-	capture, inferred
+aux0[31]	00002104	macrotile 15: RGN VA bits 39:8	0x2104b0 = 0x210000 + 0x50*15 OK; 0x50 bytes = 16 tiles x 5-byte region headers = ISP_RGN 0xf28 (0x14 dwords)	capture, inferred
+aux0[32]	0080111b	MList (S+0xa0 = aux+0x80): one u32 page frame number (PA >> 12; 0x80 = PA bit 35, not a flag), both scene; PA 0x8_0111b000: pool page 0x1b, the root of PM tree V (S+0x10 = 0x8_0111b001)	pool base = PFN 0x801100 (pool+0x1a000 = PFN 0x80111a, pool+0x1b000 = 0x80111b)	capture, inferred
+aux0[33]	0080111a	MList (S+0xa0 = aux+0x80): one u32 page frame number (PA >> 12; 0x80 = PA bit 35, not a flag), both scene; pool page 0x1a: tree V level 2 (pool+0x1b000 holds 080111a1 -> it)	pool base = PFN 0x801100 (pool+0x1a000 = PFN 0x80111a, pool+0x1b000 = 0x80111b)	capture, inferred
+aux0[34]	00801119	MList (S+0xa0 = aux+0x80): one u32 page frame number (PA >> 12; 0x80 = PA bit 35, not a flag), both scene; pool page 0x19: tree V leaf (pool+0x1a000 holds 01119001 -> it; its entry 0 = 0111f001 -> pool page 0x1f, the primitive block)	pool base = PFN 0x801100 (pool+0x1a000 = PFN 0x80111a, pool+0x1b000 = 0x80111b)	capture, inferred
+aux0[35]	00801108	MList (S+0xa0 = aux+0x80): one u32 page frame number (PA >> 12; 0x80 = PA bit 35, not a flag), triangle scene; pool page 0x08: the root of PM tree C (S+0x30 = 0x8_01108001)	pool base = PFN 0x801100 (pool+0x1a000 = PFN 0x80111a, pool+0x1b000 = 0x80111b)	capture, inferred
+aux0[36]	00801107	MList (S+0xa0 = aux+0x80): one u32 page frame number (PA >> 12; 0x80 = PA bit 35, not a flag), triangle scene; pool page 0x07: tree C level 2 (pool+0x8000 holds 08011071 -> it)	pool base = PFN 0x801100 (pool+0x1a000 = PFN 0x80111a, pool+0x1b000 = 0x80111b)	capture, inferred
+aux0[37]	00801106	MList (S+0xa0 = aux+0x80): one u32 page frame number (PA >> 12; 0x80 = PA bit 35, not a flag), triangle scene; pool page 0x06: tree C leaf (pool+0x7000 holds 01106001 -> it; entries 0110c001.. -> pool page 0x0c, the tile control stream 2c070000 00000009 c0000000)	pool base = PFN 0x801100 (pool+0x1a000 = PFN 0x80111a, pool+0x1b000 = 0x80111b)	capture, inferred
+aux0[38]	00801101	MList (S+0xa0 = aux+0x80): one u32 page frame number (PA >> 12; 0x80 = PA bit 35, not a flag), triangle scene; pool page 0x01: root of a third tree (pool+0x1000 holds 08011001 -> pool page 0x00)	pool base = PFN 0x801100 (pool+0x1a000 = PFN 0x80111a, pool+0x1b000 = 0x80111b)	capture, inferred
+aux0[39]	00801100	MList (S+0xa0 = aux+0x80): one u32 page frame number (PA >> 12; 0x80 = PA bit 35, not a flag), triangle scene; pool page 0x00: its level 2 (pool+0x0 holds 0113f001 -> pool page 0x3f)	pool base = PFN 0x801100 (pool+0x1a000 = PFN 0x80111a, pool+0x1b000 = 0x80111b)	capture, inferred
+aux0[40]	0080113f	MList (S+0xa0 = aux+0x80): one u32 page frame number (PA >> 12; 0x80 = PA bit 35, not a flag), triangle scene; pool page 0x3f: its leaf (contents not dumped)	pool base = PFN 0x801100 (pool+0x1a000 = PFN 0x80111a, pool+0x1b000 = 0x80111b)	capture, inferred
+rgn flag byte (tile 0)	b0 / 90	empty / triangle scene; the only change is bit 5 (0x20) cleared = tile 0 non-empty (inferred). Its bytes 1..4 are 0: control-stream PM VA 0, which tree C maps to pool page 0x0c, holding the same three words as Orchard's working A10 triangle control stream	-	capture, orchard, inferred
+rgn flag bytes (tiles 1..255)	60 / 70	bits 6:5 = 11 on every tile but tile 0; bit 4 set at local tiles {0,3,12,15} of macrotile 0, {12,15} of macrotiles 1..3, {3,15} of macrotiles 4..15. The meaning of bits 7, 6 and 4 is unknown	-	capture
+grid	-	16 macrotiles x 16 tiles = 256 tiles = 16 x 16 tiles of 32 x 32 px (512 x 512 px); Orchard/upstream rounding round_up(ceil(tiles/4), 4) gives 4 tiles per macrotile for any target up to 512 px. Our 32 x 32 target is tile 0 of macrotile 0. Consistent with ISP_MTILE_SIZE 0xf18 = 0x00040004 and ISP_RGN 0xf28 = 0x14	-	orchard, inferred
