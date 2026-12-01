@@ -900,3 +900,4 @@ Blobs (g2dbg base): `cw0` (0x10: sampler only), `cwp` (0x11, pad 300), `cww` (0x
 2 cwp = the working baseline (shows when bit 10 clears), 3 cww = the fix. Shot 3
 spins without a timeout if bit 10 never clears (watchdog reset; shots 1-2 recorded).
 Not run on hardware yet.
+Module h100 built: artifacts/live/gcroot-j81-gpu-h100.
