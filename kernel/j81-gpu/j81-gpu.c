@@ -964,6 +964,20 @@ static int f3_load(void)
 			f3_put64(F3_PT5 + 8 * i, (f3.dma + F3_PMAUX + (u64)i * 0x1000) | hfl);
 		writel((((f3.dma + F3_PD5) >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 4);
 		f3_put64(F3_PT0B + 8 * 0x10, (f3.dma + F3_RGN) | wfl);	/* region headers 0x210000 */
+		if (f3_rd(F3_FLAGS) & 0x400) {	/* h103 (request 69 rank 4, blob flag bit 10): Orchard's A8 mirrored region ring: 16 slices of 4 KiB at VA 0x210000..0x21ffff and the same 16 pages again at 0x220000..0x22ffff (64 KiB backing F3_RGN..+0xffff, zeroed). Refused when any PT0B entry 0x11..0x2f is already in use. */
+			bool free_ = true;
+
+			for (i = 0x11; i < 0x30; i++)
+				if (f3_get64(F3_PT0B + 8 * i))
+					free_ = false;
+			if (free_) {
+				memset(f3.cpu + F3_RGN, 0, 0x10000);
+				for (i = 0; i < 16; i++) {
+					f3_put64(F3_PT0B + 8 * (0x10 + i), (f3.dma + F3_RGN + (u64)i * 0x1000) | wfl);
+					f3_put64(F3_PT0B + 8 * (0x20 + i), (f3.dma + F3_RGN + (u64)i * 0x1000) | wfl);
+				}
+			}
+		}
 		f3_put64(F3_PT0B + 8 * 0x30, (f3.dma + F3_TPC) | wfl);	/* tail pointer cache 0x230000 */
 		f3_put64(F3_PT0B + 8 * 0x31, (f3.dma + F3_VDM) | wfl);	/* VDM stream 0x231000 */
 		for (i = 0; i < 4; i++)					/* target 0x240000, 16 KiB */
@@ -2604,12 +2618,16 @@ static int f3_g1ta(void)
 	f3_g1_put(ch + 0x300 + 4, slot);
 	f3_g1_put(ch + 0x300 + 8, pm_id);
 	f3_g1_put(ch + 0x300 + 12, pm);
-	f3_g1_put(ch + 0x200 + 0, fw + 0x300);
-	f3_g1_put(ch + 0x200 + 4, w);
+	{	/* h103 (request 69 rank 5, blob flag bit 11 = 0x800): Apple's scope of the uncached window: only the lane entry's channel address, the pointer pair's command and the record; the head words, microsequence arguments, PM control, S record and stamps stay cached */
+		const u32 fwx = (f3_rd(F3_FLAGS) & 0x800) ? F3_METAU(ch) : fw;
+
+		f3_g1_put(ch + 0x200 + 0, fwx + 0x300);
+		f3_g1_put(ch + 0x200 + 4, fwx + 0x400);
+	}
 	wmb();
 	/* the lane entry {0 = TA, channel, end 2}, the host watermark, the producer, the doorbell */
 	for (i = 0; i < 5; i++)
-		writel(i == 0 ? 0 : i == 1 ? fw : i == 2 ? 2 : 0, f3.cpu + buf + prod * 20 + 4 * i);
+		writel(i == 0 ? 0 : i == 1 ? ((f3_rd(F3_FLAGS) & 0x800) ? F3_METAU(ch) : fw) : i == 2 ? 2 : 0, f3.cpu + buf + prod * 20 + 4 * i);
 	wmb();
 	f3_g1_put(ch + 0x140, 2);
 	wmb();
@@ -2798,11 +2816,15 @@ static int f3_g2fr(void)
 	f3_g1_put(ch + 0x300 + 4, tafw + 0x1844);
 	f3_g1_put(ch + 0x300 + 8, 1);
 	f3_g1_put(ch + 0x300 + 12, 1);
-	f3_g1_put(ch + 0x200 + 0, fw + 0x300);
-	f3_g1_put(ch + 0x200 + 4, w);
+	{	/* h103 (request 69 rank 5, blob flag bit 11 = 0x800): Apple's scope of the uncached window: only the lane entry's channel address, the pointer pair's command and the record; the head words, microsequence arguments, PM control, S record and stamps stay cached */
+		const u32 fwx = (f3_rd(F3_FLAGS) & 0x800) ? F3_METAU(ch) : fw;
+
+		f3_g1_put(ch + 0x200 + 0, fwx + 0x300);
+		f3_g1_put(ch + 0x200 + 4, fwx + 0x400);
+	}
 	wmb();
 	for (i = 0; i < 5; i++)
-		writel(i == 0 ? 1 : i == 1 ? fw : i == 2 ? 2 : 0, f3.cpu + buf + prod * 20 + 4 * i);
+		writel(i == 0 ? 1 : i == 1 ? ((f3_rd(F3_FLAGS) & 0x800) ? F3_METAU(ch) : fw) : i == 2 ? 2 : 0, f3.cpu + buf + prod * 20 + 4 * i);
 	wmb();
 	f3_g1_put(ch + 0x140, 2);
 	wmb();

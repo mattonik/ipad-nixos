@@ -1106,3 +1106,14 @@ scene, 9 for the triangle. The array is well-formed and unchanged by the 3D; not
 last at +0x80 = `0000000a`, ctl+0x14 = 0; identical in all shots. No evidence of a type-4 (recovery) record is visible from first/last only.
 
 Filed request 70 (2026-12-01): builder-mailbox/to-builder/2026-12-01-j81-research-f3a-macrotile-1 (decode the macrotile array pairs, Orchard comparison, completion state, the event ring layout, next dumps).
+
+### Module h103 and batch RR prepared (2026-12-01, request 69 ranks 4 and 5)
+
+`kernel/j81-gpu/j81-gpu.c`:
+- blob flag bit 10 (0x400) = the mirrored region ring (Orchard's A8 form): in `f3_load` the 16 pages `F3_RGN .. +0xffff`
+  (zeroed) are mapped at VA 0x210000..0x21ffff and again at 0x220000..0x22ffff (PT0B entries 0x10..0x1f and 0x20..0x2f);
+  refused when any PT0B entry 0x11..0x2f is already in use; TA/3D region-header bases unchanged (0x210000 = slice 0).
+- blob flag bit 11 (0x800) = the uncached window in Apple's scope only: the lane entry's channel address and the pointer pair's command and record
+  (`F3_METAU`) in `g1ta` and `g2fr`; head words, microsequence arguments, PM control, S record and stamps stay cached (flag 0x80, the
+  whole-channel window, broke the TA; request 69's reading: the firmware converts some of those addresses with the cached-window rule).
+Blobs `g5iR`, `g2dbgR` (0x400), `g5iW`, `g2dbgW` (0x800), `g5iRW` (0xc00). `boot/j81_batch_rr.sh` (MOD gcroot-j81-gpu-h103): g5iR, g2dbgR, g5i (control), then the window shots g5iW, g2dbgW, g5iRW (last: a TA that does not complete ends the run).
