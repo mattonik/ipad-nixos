@@ -1,0 +1,13 @@
+item	value / finding	source	tag
+0x8238	ROGUE_CR_RASTERISATION_INDIRECT: selects the rasterisation (ISP) unit that indirect rasterisation registers address; ADDRESS field bits 3:0 (up to 16 units)	upstream pvr_rogue_cr_defs.h	code
+0x8388	ROGUE_CR_BLACKPEARL_INDIRECT: selects a BLACKPEARL (per-phantom pixel back end) instance; ADDRESS bits 1:0	upstream	code
+0x83e0	ROGUE_CR_PBE_INDIRECT (bits 3:0), the PBE select; not used by Apple's 3D list	upstream	code
+who uses which	the firmware's 3D loader writes 0xfc0 once per BLACKPEARL with 0x8388 = 0, 1 (two instances); Apple's 3D wait list polls 0x1040 once per rasterisation unit with 0x8238 = 0, 1 (two units); per-cluster words 0xe020/0xe080 use 0x8000 = 0..7	fwdis 0x80007ba4, kext 0xfffffff006698978	fwdis, code
+valid select values on the A8X	0 and 1 for both (Apple's loops); the A8X has two cluster groups (Orchard chip info {3, 2, 0, 8}); 2..15 unknown (do not probe)	kext, orchard	code, orchard, inferred
+0x1040	a rasterisation-unit register read through 0x8238 (not in the upstream header; name unknown)	kext list	code, inferred
+0x1040 bits 0..4	Apple waits for all five SET per unit after PIXELBE_END_RENDER ({0x104000a, 0x1f, 0x1f}), and for bit 3 again after ZLS_FINISHED ({0x104000a, 8, 8}): set = that part of the unit has finished/is idle (inferred)	kext list	code, inferred
+batch PP, unit 0	bits 1..4 set already right after the kick; bit 0 never sets	capture	capture
+reading A	bit n = ISP pipe n of the unit idle: our ISP_CTL PIPE_ENABLE = 0 (one pipe) would use only pipe 0, so only bit 0 can be busy	ISP_CTL decode (request 69), capture	inferred
+reading B	bit n = a sub-unit/stage of the raster unit (bit 3 ZLS-related, since Apple re-polls it after ZLS_FINISHED); bit 0 = the stage that never finishes	kext list	inferred
+either way	the unit stuck is rasterisation unit 0 itself (the ISP), consistent with CLK_STATUS ISP = 1 and nothing downstream clocked	capture	inferred
+our post-wait list	polls 0x1040 after selecting with 0x8388 (BLACKPEARL), the wrong select: those polls hit whatever raster unit 0x8238 last held; Apple uses 0x8238	module f3_3dwait vs kext	code

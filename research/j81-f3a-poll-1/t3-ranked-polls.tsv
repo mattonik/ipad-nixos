@@ -1,0 +1,8 @@
+rank	shot	probe (in front of the 0x201 wait)	pass means	block means	tag
+1	U1-1, U1-1f	{0x8238204, 1} {0x104000a, 1, 1}; then mask 0x1f	unit 1 bit 0 idle: unit 1 got no work (or finished)	unit 1 is stuck too: both ISP units hold	inferred
+2	P-pipes	Apple ISP_CTL 0x0003700f (batch ZK payload) + {0x8238204, 0} {0x104000a, 0x1e, 0x1e}	bits 1..4 still idle with eight pipes enabled: they are stages, not pipes (reading B)	they became busy: bits are pipes (reading A); then unit 1 the same	inferred
+3	U0-hi	{0x8238204, 0} {0x104000a, 0xffffffe0, 0}	bits 5..31 all clear; else bisect with mask halves (value 0) to find the set bits	-	inferred
+4	U0-1038	0x1038 per bit at 0x8238 = 0: first {0x103800a, 0xffffffff, 0} (all clear?), then bisect; then {0x103800a, bit, bit} for the set ones	a second status word of the same unit (name unknown)	-	inferred
+5	sanity	{0x8238204, 0} {0x104000a, 1, 0} (bit 0 CLEAR)	must pass at once: proves the poll compares value, not just mask	if it blocks, the oracle reading is wrong	inferred
+-	fix (no probe)	f3_3dwait post-wait polls: use 0x8238 (not 0x8388) as Apple does	-	-	code
+-	not needed	host reads of 0x1040/0x1038 (the host read hung before); select values 2..15	-	-	capture
