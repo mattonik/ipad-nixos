@@ -1044,3 +1044,8 @@ only one of six shots (shot 3: once, sample 253), bit 23 never: CLK_STATUS bit 1
 behaves as a large firmware-side delay (worth about 150-200 pad ops) rather than as a USC-idle gate. So W1 as proposed
 (a USC_RUNNING gate) is not confirmed; as a delay, wait + pad 50 completes spin256prog. Whether it scales to the 4095-round kernel
 (spin4096) is untested (no spin4096 blob built yet).
+
+Batch CW3 prepared (2026-12-01): the 4095-round kernel `spin4096` (read_words 264). Blob base built with the recorded
+recipe `J81_FWDEBUG=1 J81_FLAGS=0 boot/j81_f3a_build.py $LDR $O 0x8000b3c820000000 1 1 1 0 1 0 0 1 1 1 - lib36/payloads/spin4096.payload`
+(LDR `a9tools-j81-19h394/AGXFirmwareKextG4G.__TEXT.__const.bin`), then flags/pad/STATE+0 patched at 0x1003f0..0x1003f8 / 0x24000:
+`s4n` (0x10), `s4p300` (0x11 pad 300), `s4w` (0x18), `s4ww50`, `s4ww100`, `s4ww300` (0x19). `boot/j81_batch_cw3.sh`.
