@@ -1104,3 +1104,5 @@ scene, 9 for the triangle. The array is well-formed and unchanged by the 3D; not
 (no reference for Apple's/Orchard's values here: the researcher's Orchard A10 note says `0x00400400` pairs).
 **Event ring (host RAM, ctl 0x4c000, buf 0x4d000)**: consumer 2, producer 3 (one record not consumed), 17 non-zero words, first at +4 = `80009c14`,
 last at +0x80 = `0000000a`, ctl+0x14 = 0; identical in all shots. No evidence of a type-4 (recovery) record is visible from first/last only.
+
+Filed request 70 (2026-12-01): builder-mailbox/to-builder/2026-12-01-j81-research-f3a-macrotile-1 (decode the macrotile array pairs, Orchard comparison, completion state, the event ring layout, next dumps).
