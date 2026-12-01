@@ -1131,3 +1131,17 @@ So the mirrored region ring and the Apple-scope window are ruled out as the caus
 Eliminated so far for the flag-0x8 stall: Apple's pixel words, table bases, skip-kick, S[1], the whole-channel window (breaks TA), Apple-scope window,
 Apple's head words (break the TA), the mirrored region ring, clock gating (CK, CK2), fault banks (zero; handler may clear), the macrotile array
 (well-formed, unchanged). Open: request 70 (macrotile array decode / completion state / event ring), C-derived values from AGXMetalA8X.
+
+### Request 70 result and module h104 / batch PF prepared (2026-12-01)
+
+Result in `research/2026-12-01-request70-macrotile-result/`. Key findings: the macrotile array is well-formed (the pairs decode exactly to RGN(i) = 0x210000 + 0x50*i,
+a 4 x 4 grid of macrotiles of 4 x 4 tiles = 512 x 512 px; words 32+ are the MList = single u32 PFNs of the PM's page-table pages, not {pfn, flags};
+every structure the ISP reaches through the PM is consistent with Orchard's working A10 triangle); the mirrored region ring is not needed (every ISP region
+read is inside 0x210000..0x2104ff: 80 BYTES per macrotile, correcting the earlier "80 dwords"); `80009c14` is the alive record's idle PC, consumer 2 < producer 3 is
+normal (nothing consumes after f3poll). The visible state is EVENT_STATUS bit 4 ISP_END_MACROTILE (unmasked, latches): it is 0 in every shot, so
+the ISP never finishes macrotile 0; with no fault and the MMU idle it is blocked at or before its first fetch of the array entry through 0xf20.
+**Leading suspect (rank 1): our PM aux pages are mapped with PM/META protect (bit 62, build line PTFLAGS = 1); Orchard's working A8 path maps the macrotile arrays, MLists, VHEAP, free list and pool with
+valid + SLC bypass only (T7000_VM_FLAGS) and its bring-up note says protect flags stop the hardware objects; the ISP (not a PM/META unit) reads the array from a protected page.**
+h104: blob flag bit 12 (0x1000) maps the aux PT5 entries with `wfl` (no bit 62); new read-only steps `g2mr` (0xf20 0xf24 0xf28 0xf18 0xc38 0xc40 0x130 0x138, m2sel 83, mMR),
+`g2evd` (event ring words, 8 x 5, mED), `g2rgd` (region words 0..23, 8 x 3, mRH); kind p = n + those at the stall. Blobs `g5iP`, `g2dbgP` (0x1000).
+Batch PF (`boot/j81_batch_pf.sh`): g5iP, g2dbgP, g5i, g2dbg (all kind p). Expected if the hypothesis holds: EVENT_STATUS bit 4 latches, the 3D job passes 0x201, 3D stamp 1, the triangle target words change from 0xdead0001.

@@ -1,0 +1,14 @@
+item	value	source	tag
+ring	root ring 4 (EVENT): control 0x4c000, buffer 0x4d000 (the buffer runs to 0x4ffff, 0x3000 bytes)	builder RINGS, ring_order	code
+writer	seg0 0x1001ff34 (stub 0x80009f34): control = [[A1GbP+28]+0x20], buffer = [+0x24]	fwdis	fwdis
+producer / consumer	producer at control +0x10 (firmware), consumer at control +0 (host)	fwdis, module f3_poll	fwdis, code
+slots	256 (next = (producer + 1) & 0xff); the writer spins while consumer == next (ring full)	fwdis	fwdis
+record size	0x2c bytes (index x 0x2c); 256 x 0x2c = 0x2c00 fits the 0x3000 buffer	fwdis	fwdis
+after the copy	writes 1 to META 0x04000180 (host interrupt, inferred), then publishes the producer	fwdis	fwdis, inferred
+word 0	record type (inferred): the alive record is type 0; Orchard's A8 recovery path posts type 4	f3_poll alive test, request 69	code, orchard, inferred
+record 0 (+0x00..+0x2b)	alive: {0, 0x80009c14 (the main loop's idle PC, built on its stack at 0x80009b34), 0x8000a2c8, ...}	capture (+4), boot notes (+8), fwdis	capture, fwdis
+records 0 and 1	posted before f3poll; f3poll set consumer = producer = 2	module f3_poll	code
+record 1 (+0x2c..+0x57)	unknown	-	unknown
+record 2 (+0x58..+0x83)	posted after f3poll, the one pending record; its last word (+0x28 = buffer +0x80) = 0x0000000a; type unknown	capture	capture
+pending at the stall	normal for our module: nothing consumes after f3poll; 253 free slots remain	code	code, inferred
+dump step	buffer words 0..32 (three records, 0x84 bytes), plus control +0 and +0x10, at the stall	-	-

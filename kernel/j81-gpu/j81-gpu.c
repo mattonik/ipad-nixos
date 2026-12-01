@@ -961,7 +961,7 @@ static int f3_load(void)
 		memset(f3.cpu + F3_PD5, 0, 0x2000);	/* PM aux tables at VM VA 0x1_01000000: PC[4] -> PD5[8] -> PT5[0..19] */
 		f3_put64(F3_PD5 + 8 * 8, (f3.dma + F3_PT5) | 1);
 		for (i = 0; i < 20; i++)
-			f3_put64(F3_PT5 + 8 * i, (f3.dma + F3_PMAUX + (u64)i * 0x1000) | hfl);
+			f3_put64(F3_PT5 + 8 * i, (f3.dma + F3_PMAUX + (u64)i * 0x1000) | ((f3_rd(F3_FLAGS) & 0x1000) ? wfl : hfl));	/* h104 (request 70 rank 1, blob flag bit 12): Orchard's A8 T7000_VM_FLAGS for the macrotile array / MList / VHEAP pages: valid + SLC bypass, no PM/META protect (bit 62) */
 		writel((((f3.dma + F3_PD5) >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 4);
 		f3_put64(F3_PT0B + 8 * 0x10, (f3.dma + F3_RGN) | wfl);	/* region headers 0x210000 */
 		if (f3_rd(F3_FLAGS) & 0x400) {	/* h103 (request 69 rank 4, blob flag bit 10): Orchard's A8 mirrored region ring: 16 slices of 4 KiB at VA 0x210000..0x21ffff and the same 16 pages again at 0x220000..0x22ffff (64 KiB backing F3_RGN..+0xffff, zeroed). Refused when any PT0B entry 0x11..0x2f is already in use. */
@@ -3309,6 +3309,50 @@ static int f3_g2evr(void)
 	return 0;
 }
 
+/* g2mr (read only, request 70 rank 2, h104): the ISP macrotile registers at the stall: m2 = 0xf20 (ISP_MTILE_BASE lo), 0xf24, 0xf28 (dwords per region entry), 0xf18, 0xc38 (TE region base), 0xc40 (TPC base), 0x130 EVENT_STATUS, 0x138. m2sel 83, label mMR */
+static int f3_g2mr(void)
+{
+	static const u16 off[8] = { 0xf20, 0xf24, 0xf28, 0xf18, 0xc38, 0xc40, 0x130, 0x138 };
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = readl(core_regs + off[i]);
+	f3.m2sel = 83;
+	return 0;
+}
+
+/* g2evd (read only, request 70 rank 3, h104): the event ring buffer words, 8 per call, 5 calls (words 0..39 = records 0..2 of 0x2c bytes and the start of record 3), then wraps. m2sel 84, label mED */
+static u32 g2evd_at;
+static int f3_g2evd(void)
+{
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = f3_rd(0x4d000 + 4 * (8 * g2evd_at + i));
+	g2evd_at = g2evd_at >= 4 ? 0 : g2evd_at + 1;
+	f3.m2sel = 84;
+	return 0;
+}
+
+/* g2rgd (read only, request 70 rank 5, h104): the region header words 0..23 (macrotile 0's 20 words and four more), 8 per call, 3 calls. m2sel 85, label mRH */
+static u32 g2rgd_at;
+static int f3_g2rgd(void)
+{
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = f3_rd(F3_RGN + 4 * (8 * g2rgd_at + i));
+	g2rgd_at = g2rgd_at >= 2 ? 0 : g2rgd_at + 1;
+	f3.m2sel = 85;
+	return 0;
+}
+
 /* g3clkr (read only, request 63): the g3clk job sampler's result. m2 = OR of CLK_STATUS, samples with bit 10, last sample with bit 10, samples with bit 23, last with bit 23, TIMER before, after, first sample. m2sel 80, label mCR */
 static int f3_g3clkr(void)
 {
@@ -4207,6 +4251,12 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g3clkr();
 	else if (sysfs_streq(buf, "g1mt"))
 		ret = f3_g1mt();
+	else if (sysfs_streq(buf, "g2mr"))
+		ret = f3_g2mr();
+	else if (sysfs_streq(buf, "g2evd"))
+		ret = f3_g2evd();
+	else if (sysfs_streq(buf, "g2rgd"))
+		ret = f3_g2rgd();
 	else if (sysfs_streq(buf, "g2evr"))
 		ret = f3_g2evr();
 	else if (sysfs_streq(buf, "g1ax"))
@@ -4411,8 +4461,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 82)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 85)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)

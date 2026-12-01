@@ -40,6 +40,7 @@ g_steps() {
   if [ $x -ge 1 ]; then for i in $(seq 1 24); do s="$s g2ctx"; done; s="$s g2rgn"; fi
   s="$s g2pc g2ev g2ev2 g2kick g2pc g2ev g2p"; for i in $(seq 1 13); do s="$s g2s"; done
   if [ $x -ge 10 ]; then for i in $(seq 1 8); do s="$s g1mt"; done; s="$s g2evr"; fi   # ... and again at the stall, plus the event ring
+  if [ $x -ge 11 ]; then s="$s g2mr"; for i in $(seq 1 5); do s="$s g2evd"; done; for i in $(seq 1 3); do s="$s g2rgd"; done; fi   # request 70: ISP macrotile registers, event ring words 0..39, region words 0..23 at the stall
   s="$s g2r"; if [ $x -ge 3 ]; then for i in $(seq 1 128); do s="$s g2tgt"; done; fi; s="$s g2x g2x"; for i in $(seq 1 27); do s="$s g2t"; done
   s="$s g0r f3x1a f3x1c f3x1b f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
   if [ $x -eq 2 ]; then s="$s g2x4"; fi
@@ -58,6 +59,7 @@ for shot in "$@"; do
     h) body=$(g_steps $Q 1);;   # g + g2ctx (3D runner context, 5 ms and at the stall) + g2rgn (region/TPC diff), request 55
     x) body=$(g_steps $Q 2);;
     v) body=$(g_steps $Q 3);;
+    p) body=$(g_steps $Q 11);;   # n + g2mr + g2evd x5 + g2rgd x3 at the stall (request 70)
     n) body=$(g_steps $Q 10);;   # g + g1mt x8 after the TA, g1mt x8 + g2evr after the stall (request 69 ranks 1 and 2)
     l) body=$(g_steps $Q 9);;   # k + g3clkw (CLK_CTRL hi AUTO write) before the kick (batch CK2)
     k) body=$(g_steps $Q 8);;   # u + g3clk x4 before the kick and x4 at the stall (batch CK)
