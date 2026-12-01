@@ -1,0 +1,7 @@
+3 shot(s) seen in the log, 3 asked for
+--- shot 1: cw0_spin256prog / spin256prog / kind m
+  compute read-back 1: FAIL: 0 of 520 words right, 520 differ from the sentinel
+--- shot 2: cwp_spin256prog / spin256prog / kind m
+  compute read-back 1: FAIL: 0 of 520 words right, 520 differ from the sentinel
+--- shot 3: cww_spin256prog / spin256prog / kind m
+  compute read-back 1: FAIL: 0 of 520 words right, 520 differ from the sentinel

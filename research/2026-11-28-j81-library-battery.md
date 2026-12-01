@@ -901,3 +901,17 @@ Blobs (g2dbg base): `cw0` (0x10: sampler only), `cwp` (0x11, pad 300), `cww` (0x
 spins without a timeout if bit 10 never clears (watchdog reset; shots 1-2 recorded).
 Not run on hardware yet.
 Module h100 built: artifacts/live/gcroot-j81-gpu-h100.
+
+### Batch CW attempt 1 (2026-12-01, module h100, log `j81-gpu-run-20261129-multi-cw1`): invalid vehicle
+
+Check output `research/2026-12-01-j81-batchCW-check.txt`: all three shots `0 of 520 words right, 520 differ`,
+including cwp (pad 300), which passed in earlier batches. Two causes found offline:
+1. The blobs were built on the g2dbg base (a 3D-kind blob); kind c/m runs the lib compute
+   sequence, and `0 of 520, 520 differ` is what a compute-only shot gives with that
+   base (also in batches UW/UW2, shots of kind c there, so their "compute baseline" lines
+   are not meaningful for the compute cut-off; the 3D conclusions of UW/UW2 stand).
+2. The `g3clkr` step ran, but its m field was printed by the `f3x=... m=` branch of the status line
+   (the earlier `f3sum` step sets the state that branch tests), zeros. Fix: kind m now puts
+   `g3clkr` right after the job steps and before `f3j2z`/`f3sum`.
+New blobs on the spin256prog lib base: `cw0s` (0x10), `cwps` (0x11, pad 300),
+`cwws` (0x18); batch CW script updated. Needs another DFU boot.
