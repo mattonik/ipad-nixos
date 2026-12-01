@@ -3353,6 +3353,21 @@ static int f3_g2rgd(void)
 	return 0;
 }
 
+/* g2evx (read only, request 71 rank 1, h106): the event ring buffer words 40..71, 8 per call, 4 calls, then wraps: the record after the first three (batch LD showed a type-4 record at the end of the dumped range). m2sel 88, label mEX */
+static u32 g2evx_at;
+static int f3_g2evx(void)
+{
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = f3_rd(0x4d000 + 4 * (40 + 8 * g2evx_at + i));
+	g2evx_at = g2evx_at >= 3 ? 0 : g2evx_at + 1;
+	f3.m2sel = 88;
+	return 0;
+}
+
 /* g2sr (read only, request 71 rank 2, h105): the whole S record, PM control +0x80..+0x13f (48 words), 8 per call, 6 calls, then wraps. m2sel 86, label mSR */
 static u32 g2sr_at;
 static int f3_g2sr(void)
@@ -4286,6 +4301,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2evd();
 	else if (sysfs_streq(buf, "g2rgd"))
 		ret = f3_g2rgd();
+	else if (sysfs_streq(buf, "g2evx"))
+		ret = f3_g2evx();
 	else if (sysfs_streq(buf, "g2sr"))
 		ret = f3_g2sr();
 	else if (sysfs_streq(buf, "g2rr"))
@@ -4494,8 +4511,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 87)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 88)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)

@@ -61,12 +61,12 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
             for l in lines:
                 m = re.search(r" " + key + r"=([0-9a-f,]+)", l)
                 if m: print(f"  {title}: {m.group(1)}")
-        for key, title in (("mSR", "S record PM+0x80..0x13f"), ("mRR", "regs 0x1268 0x1270 0x1280 0x2e0 0x230 0x218 0x398 0x130")):
+        for key, title in (("mSR", "S record PM+0x80..0x13f"), ("mEX", "event ring words 40..71"), ("mRR", "regs 0x1268 0x1270 0x1280 0x2e0 0x230 0x218 0x398 0x130")):
             parts = []
             for l in lines:
                 m = re.search(r" " + key + r"=([0-9a-f,]+)", l)
                 if m: parts.append(m.group(1))
-            if parts: print(f"  {title} (8 per line): " + " | ".join(parts[-6 if key == 'mSR' else -1:]))
+            if parts: print(f"  {title} (8 per line): " + " | ".join(parts[-6 if key == 'mSR' else -4 if key == 'mEX' else -1:]))
         for key, title in (("mED", "event ring buffer words"), ("mRH", "region header words")):
             parts = []
             for l in lines:

@@ -1158,3 +1158,12 @@ ring is identical to the controls (consumer 2, producer 3), and CLK_STATUS reads
 are unchanged. The P shots are indistinguishable from their controls. The
 protect bit on the PM aux pages is therefore not what keeps PIXELBE_END_RENDER
 (event flag 0x8) from being raised. Hypothesis from request 70 eliminated.
+
+## Batch LD (2026-12-01, module h105, request 71 ranks 1-2)
+
+Shots g5i:q, g2dbg:q (kind p + g2sr x6 + g2rr at the stall) and g5iL:e (g5i blob with config +0x254 = 1, gpu_lockup_detection, last shot). Check output: `research/2026-12-01-j81-batchLD-check.txt`. All three ran to the end.
+
+- **Catalogue registers, triangle:** RGX 0x1268 = 0111b001, 0x1270 = 01108001, 0x1280 = 01101001 equal S+0x90, S+0xb0, S+0x110. The 3D-side PM catalogue holds the TA's trees (VCE1/TE1/ALIST). Empty scene: 0x1268 only, others 0, matching the S record. S+0x98 (ALIST1 source) is 0 in all shots. 0x2e0 = 01000080, 0x230 = 0a800040 (g5i) / 0f000040 (g2dbg), 0x218 = c0150000, 0x398 = 0c (g5i) / 0 (g2dbg). The register reads did not hang.
+- **0x130 at the stall:** g5i 0, g2dbg 0x4000 (ZLS_FINISHED), as before. g2mr identical to batch PF (0xf20 = 01000000).
+- **LOCKUP DETECTOR ON (g5iL): the event ring grows.** Producer 3 -> 4, non-zero words 17 -> 21, a new record starting at word 33 with TYPE 4 (word 33 = 4, word 35 = 1), last non-zero word at +0xa8 = 81810581. Orchard's decode: type 4 = locked 3D from the firmware watchdog. The record's tail (words 40..) was beyond the 40-word dump. The target stays 0xdead0001. Controls (g5i, g2dbg without the flag) have producer 3 as before.
+- **Next:** module h106 adds g2evx (event ring words 40..71); batch LD2 = g5iL:e alone (one lockup per boot), to read the whole type-4 record (arm, per-engine-group state bytes).
