@@ -1,0 +1,29 @@
+record word (0x8c0 3D record, type 1)	written by	value / source (C = the 3D command struct the kext copies in from user space)	ours (h99)	tag
+W+0x000	slot 0x108 (0xfffffff00666c538)	1 (the 0x600-byte record of the other branch gets 2)	1	code
+W+0x004	slot 0x108	C+0x4a8 (the slot; also the start op's a9)	slot 1	code
+W+0x014	slot 0x108	FW VA of C+0x480	fw + 0x1900 (dependency object)	code, inferred
+W+0x018	slot 0x108	FW VA of C+0x450 (the PM control block: start-op emitter keeps it for the finish)	PM control	code
+W+0x01c	slot 0x108	FW VA of C+0x458 (the S record; the start op's a2)	PM control + 0x80 (S[0])	code
+W+0x020, 0x028, 0x030, 0x034, 0x038, 0x03c-0x053	slot 0x108	C+0x3f0 region headers, C+0x408 positions, C+0x418 sample mode, C+0x420 macrotiles, C+0x410 region, C+0x424.. scales (q0 + d0)	the same fields (Orchard s8003_fill_3d)	code
+W+0x058-0x1d8, 0x3a0-0x3c8	HAL slot 0x1a0 (0xfffffff0066980d4)	request 62's pixel words	payload blocks	code (request 62)
+W+0x480, 0x488	slot 0x108	C+0x338, C+0x348 (partition base and stride)	0	code
+W+0x490-0x5b0	slot 0x108	36 u64 copied from C (PBE / pixel-output state, inferred)	our 0x1510/0x1550 pairs are at W+0x158.. (loader struct 2): different words	code, inferred
+W+0x5b8-0x617	slot 0x108	C+0x1d8..0x237: the background PDS words (6 x 16 B)	background copies at W+0x5b8 (Orchard)	code
+W+0x618-0x658	slot 0x108	C+0x238, 0x248, 0x258, 0x2a8, 0x260, 0x270, 0x2d0 (end-of-tile / ZLS images, inferred)	eot at W+0x680.. (Orchard)	code, inferred
+W+0x660, 0x6a8, 0x6b0, 0x6b8, 0x6c0	slot 0x108	C+0x2f0, C+0x9c (pixel width), C+0x338, C+0x348, C+0x240	W+0x6b0 = 2 (Orchard: width)	code
+W+0x6c8	slot 0x108	0 (the start op's a15: the resume word)	W+0x6d8 is our a15 (0)	code
+W+0x6cc-0x7cb	slot 0x108	zero (0x100 bytes)	zero	code
+W+0x7cc, 0x7d0-0x7df, 0x7e0/0x7e4	slot 0x108	0 (0x7e0/0x7e4 are the start op's a4/a5: partial-render counters)	our a4/a5 point at W+0x7f0/0x7f4 (0)	code
+W+0x7e8, 0x7ec	slot 0x108	0, C+0x3e4 (byte)	0	code
+W+0x7f0	slot 0x108	C+0x3ed (byte; also the start op's a12)	0	code
+W+0x7f4, 0x804, 0x814, 0x824	slot 0x108	C+0x380, 0x388, 0x390, 0x398 (u64, 16-byte stride)	0	code
+W+0x844, 0x854, 0x858	slot 0x108	C+0x3b8 bytes widened, C+0x3c0, C+0x3c4	0	code
+W+0x868	not written here (0 unless another writer)	the start op's a6 (skip word)	0x08002358 (Orchard fixed word): our a6 points at W+0x878 instead	code
+W+0x86c, 0x870, 0x874	slot 0x108	C+0x3e9, 0x3ea, 0x3eb (ISP flag bytes)	0	code
+W+0x878, 0x87c	slot 0x108	two computed values (sums of the job slot's base and offsets; the finish op uses W+0x87c as its stamp address)	W+0x878 = 0 (our a6 target)	code, inferred
+W+0x880-0x88c	slot 0x108	the job slot's stamp/value words	W+0x888/0x88c = stamp address, stamp + 4	code
+W+0x890	slot 0x108	C+0x40 (the job sequence; the start op's a19)	seq	code
+W+0x894, 0x898	slot 0x108	C+0x4a4, (C+0x4a0 == 2)	1, 1	code
+W+0x8a4, 0x8a8	slot 0x108	FW VAs of C+0x3d8-based buffers (timestamp result / time words)	W+0x8ac/0x8b4 (A9 offsets)	code
+start op 0x25 (emitter 0xfffffff006697c50)	kext	a0 W+0x3a0, a1 W+0x58, a2 S record, a3 global+0x724, a4 W+0x7e0, a5 W+0x7e4, a6 W+0x868, a7 channel head, a8 W, a9 slot, a10 [[C+0x488]] (ignored by the firmware's context switch), a11 C+0x448 (PM id), a12 C+0x3ed, a13 C+0x4a4, a14 [W+0x888], a15 W+0x6c8, a16 C+0x3e9, a17 C+0x3eb, a18 (C+0x4a0 == 2), a19 seq	same pointers 0x10 higher for a4/a5/a6/a15 (all pointing at zero words, so the same plain kick path); a10-a18 = 0, pm_id, 0, 0, 1, -, 0, 0, 0	code
+3D wait list (emitter 0xfffffff006698978)	kext	starts 0x201 (the wait we park on), then {0x138204, 0x10 (inferred from the constant pair)}, 0xf + global+0x724, 0x14, a computed branch op ..9f, 0x1040 polls with mask 0x1f, 0xf48008: Orchard's A8 t7000_3d_wait shape	Orchard A9 s8003_3d_wait (0x8388 selector polls)	code
