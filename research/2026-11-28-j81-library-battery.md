@@ -1188,3 +1188,12 @@ Six shots, all ran to the end, no hang (the firmware-side read of RGX 0x1040 is 
 ## Request 73 result and batch PP2 (prepared 2026-12-01, not yet run)
 
 Request 73: 0x8238 = ROGUE_CR_RASTERISATION_INDIRECT (unit select, valid 0 and 1), so 0x1040 bit 0 is rasterisation (ISP) unit 0 never finishing. 0x1040 itself is not named upstream. Our post-wait list selects with 0x8388 (BLACKPEARL, wrong for these polls; Apple uses 0x8238); it runs after the stall, so not the cause; to fix later. Apple issues no 0x8238 write before the render. Batch PP2 (same module h107, only new blobs): sanity (unit 0, mask 1 value 0, must pass), unit 1 bit 0, unit 1 mask 0x1f, unit 0 bits 5..31 clear, unit 0 0x1038 all clear. P-pipes (Apple ISP_CTL 0x0003700f + mask 0x1e) needs the batch ZK payload, not in PP2.
+
+## Batch PP2 (2026-12-02, module h107, request 73): unit 1 and sanity
+
+Five poll shots, all ran (check `research/2026-12-02-j81-batchPP2-check.txt`); parked PC c0144d7c = poll passed (0x201 wait), c0144d00 = blocked in the poll.
+- **S0 (unit 0, 0x1040 mask 1 value 0): passes.** Sanity ok: the poll compares the value, bit 0 of unit 0 really is clear.
+- **U1a / U1b (unit 1, 0x1040 mask 1 and mask 0x1f, value = mask): both pass.** Unit 1 is fully idle/done (no work or finished); it is not stuck. Only unit 0 bit 0 never sets.
+- **H0 (unit 0, 0x1040 bits 5..31 all clear): passes.**
+- **T0 (unit 0, 0x1038 ISP_STATUS, mask 0xffffffff value 0): blocks.** Some bit of 0x1038 on unit 0 is set (ISP_STATUS: bit 0 EOR, bit 1 ACTIVE upstream). Next: bisect (mask 2 / mask 1 / the rest).
+Requests 74..78 (overnight, results in the mailbox): our 3D job equals Orchard's A9 job at the 19H394 offsets; pixel programs decode like Mesa's A8 clear; ZLS_FINISHED only in the empty scene because it skips the per-primitive path; no clock/power field left off; ranked untested lessons: 0x1038 bisect, 0x628 = 0x402, 0x1240 catalogue index poll, A7-form background, zero unused PBE targets, TE_PSG 0x22000.

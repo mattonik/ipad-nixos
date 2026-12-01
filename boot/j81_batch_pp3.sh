@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch PP3 (module h107, requests 74-78): firmware poll probes (blob flag 0x2000). Triangle: A0 = 0x1038 unit 0 mask 2 value 0 (ISP ACTIVE clear?), E0 = mask 1 value 1 (EOR set?), X0 = mask 0xfffffffc value 0 (other bits clear?), C0 = 0x1240 mask 0x700 value 0x100 (PIXEL catalogue index = slot 1, no select). Empty scene (g2dbg): A0 = ACTIVE clear?, B0 = 0x1040 unit 0 bit 0 set? Parked PC c0144d7c = passed; c0144d00 = blocked in the poll (c0144d68 would be the control, no group select). Note: with group 0xffffffff the sequence has no select op, so the wait sits at index 29 (c0144d74).
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h107} exec boot/j81_multishot_run.sh "$1" \
+  g5iA0_spin256prog:spin256prog:r g5iE0_spin256prog:spin256prog:r g5iX0_spin256prog:spin256prog:r g5iC0_spin256prog:spin256prog:r g2dbgA0_spin256prog:spin256prog:r g2dbgB0_spin256prog:spin256prog:r
