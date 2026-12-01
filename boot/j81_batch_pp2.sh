@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch PP2 (module h107, request 73 rank 1,3,4,5): firmware-side poll probes in front of the 0x201 wait (blob flag 0x2000, header +0x3e0 = select group for 0x8238, +0x3e4 register, +0x3e8 mask, +0x3ec value). 1 S0 = sanity (unit 0, 0x1040 mask 1 value 0: must pass at once), 2 U1a = unit 1 bit 0 set?, 3 U1b = unit 1 mask 0x1f, 4 H0 = unit 0 bits 5..31 all clear?, 5 T0 = unit 0 0x1038 all clear? Read the parked PC (g2ctx word 26): c0144d7c = passed (wait at index 31), c0144d00 = blocked in the poll.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h107} exec boot/j81_multishot_run.sh "$1" \
+  g5iS0_spin256prog:spin256prog:r g5iU1a_spin256prog:spin256prog:r g5iU1b_spin256prog:spin256prog:r g5iH0_spin256prog:spin256prog:r g5iT0_spin256prog:spin256prog:r
