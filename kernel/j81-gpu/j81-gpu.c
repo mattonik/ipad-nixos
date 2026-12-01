@@ -2479,6 +2479,13 @@ static int f3_g1ta(void)
 	f3_g1_put(ch + 0x08, fw + 0x1800);
 	f3_g1_put(ch + 0x0c, 4);
 	f3_g1_put(ch + 0x18, 0xffffffffu);
+	if (f3_rd(F3_FLAGS) & 0x100) {	/* h99 (request 67 rank 2, blob flag bit 8): Apple's channel-head words from the iPadOS capture: +0x0c = 3, +0x14 = 0x24, +0x1c = +0x24 = +0x38 = 1 (+0x2c left 0) */
+		f3_g1_put(ch + 0x0c, 3);
+		f3_g1_put(ch + 0x14, 0x24);
+		f3_g1_put(ch + 0x1c, 1);
+		f3_g1_put(ch + 0x24, 1);
+		f3_g1_put(ch + 0x38, 1);
+	}
 	f3_g1_put(ch + 0x100 + 0x50, 16);
 	f3_g1_put(ch + 0x1800 + 4, fw + 0x1800);
 	f3_put64(ch + 0x1900 + 0x30, 1);
@@ -2662,6 +2669,13 @@ static int f3_g2fr(void)
 	f3_g1_put(ch + 0x08, fw + 0x1800);
 	f3_g1_put(ch + 0x0c, 4);
 	f3_g1_put(ch + 0x18, 0xffffffffu);
+	if (f3_rd(F3_FLAGS) & 0x100) {	/* h99 (request 67 rank 2, blob flag bit 8): Apple's channel-head words from the iPadOS capture: +0x0c = 3, +0x14 = 0x24, +0x1c = +0x24 = +0x38 = 1 (+0x2c left 0) */
+		f3_g1_put(ch + 0x0c, 3);
+		f3_g1_put(ch + 0x14, 0x24);
+		f3_g1_put(ch + 0x1c, 1);
+		f3_g1_put(ch + 0x24, 1);
+		f3_g1_put(ch + 0x38, 1);
+	}
 	f3_g1_put(ch + 0x100 + 0x50, 16);
 	f3_g1_put(ch + 0x1800 + 4, fw + 0x1800);
 	f3_put64(ch + 0x1900 + 0x30, 1);

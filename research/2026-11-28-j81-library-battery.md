@@ -850,3 +850,13 @@ shots completed.
 Next: a kind-c control with and without the flag (and with useqpad 0x81) to
 interpret shot 1; then request 67 rank 2 (Apple's head words) and the compute
 cut-off op (rank 3).
+
+### Module h99 and batch UW2 prepared (2026-12-01)
+
+h99: blob flag bit 8 (0x100) writes Apple's channel-head words in the g1ta and g2fr
+channel init (`+0x0c` = 3, `+0x14` = 0x24, `+0x1c` = `+0x24` = `+0x38` = 1; `+0x2c` left 0)
+(request 67 rank 2). Blobs: `g2dbgU1` (0x81), `g2dbgH` (0x100), `g5iH`
+(0x100), `g2dbgHU` (0x180). Batch `boot/j81_batch_uw2.sh` (MOD default
+gcroot-j81-gpu-h99): 1 compute-only control (kind c, no flag), 2 compute-only with
+the uncached window + useqpad (0x81), 3 3D clear with Apple's head words, 4 3D
+triangle with them, 5 3D clear with head words + window (0x180).
