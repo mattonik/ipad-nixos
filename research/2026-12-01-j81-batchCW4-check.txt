@@ -1,0 +1,10 @@
+3 shot(s) seen in the log, 3 asked for
+--- shot 1: cw0s / spin256prog / kind m
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel
+  g3clkr (OR of CLK_STATUS, n bit10, last bit10, n bit23, last bit23, TIMER t0, t1, first): 00600100,00000000,00000000,00000000,00000000,00029e61,0002abb6,00600000
+--- shot 2: cwps / spin256prog / kind m
+  compute read-back 1: PASS: 520 of 520 words right, 512 differ from the sentinel
+  g3clkr (OR of CLK_STATUS, n bit10, last bit10, n bit23, last bit23, TIMER t0, t1, first): 00600100,00000000,00000000,00000000,00000000,0002fe94,00030d17,00600000
+--- shot 3: cwws / spin256prog / kind m
+  compute read-back 1: FAIL: 424 of 520 words right, 512 differ from the sentinel
+  g3clkr (OR of CLK_STATUS, n bit10, last bit10, n bit23, last bit23, TIMER t0, t1, first): c7f077ff,00000001,00000281,00000001,00000281,000364c6,000373f5,00600000

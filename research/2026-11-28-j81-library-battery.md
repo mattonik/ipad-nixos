@@ -1011,3 +1011,19 @@ Affected (invalid): batch UW shot 1, UW2 shots 1-2, CW attempts 1-3. Not affecte
 (3D) shot, including batches CK, CK2 (kinds k/l), Z, ZK, UW, UW2, F3D*, whose compute is built by `g_steps`.
 Fixed (`\1` restored, verified: the extracted list starts `f3alloc f3upload f3load w1 w2a ...`). The CW batch
 needs one more DFU boot.
+
+### Batch CW result (2026-12-01, module h101, fixed runner, log `j81-gpu-run-20261129-multi-cw4`)
+
+Check output `research/2026-12-01-j81-batchCW4-check.txt`. First valid compute-cut-off data with the in-job CLK_STATUS sampler.
+- Shot 1 (cw0s, no padding, sampler): `8 of 520, 256 differ` (the cut-off, as before). g3clkr: OR of CLK_STATUS = 0x00600100,
+  bit 10 and bit 23 never seen set (n = 0), TIMER 0x29e61 -> 0x2abb6, first sample 0x00600000.
+- Shot 2 (cwps, pad 300, sampler): **PASS 520 of 520**; g3clkr OR = 0x00600100 again, bit 10 never seen set, TIMER 0x2fe94 -> 0x30d17.
+  So CLK_STATUS bit 10 does NOT show USC work in the 2.5 ms after the kick, even in a job that computes correctly:
+  the premise of the W1 poll (bit 10 = USC_RUNNING) is not confirmed for this window.
+- Shot 3 (cwws, useqwait mask 0x400, no padding, sampler): **424 of 520 words right** (from 8): the poll op
+  is accepted by the firmware and delays the finish a lot, but does not complete the job. g3clkr: OR = 0xc7f077ff (many unit bits, a
+  broad burst), bit 10 and bit 23 each seen set once, both at sample index 0x281 (641, about 1.6 ms after the kick), TIMER 0x364c6 -> 0x373f5.
+  (The sampler's first sample is 0x00600000 in all shots.)
+Reading: the wait op works as a firmware-side delay and brings the cut-off kernel from 8 to 424 words; bit 10 shows up in
+CLK_STATUS only in the run with the wait. Next: batch CW2 (`boot/j81_batch_cw2.sh`): repeat, masks bit 23 and bits 10+23, and wait + pad 20/50/100
+to see whether the two combine to 520. Blobs cwwb, cwwc, cwwp20, cwwp50, cwwp100.
