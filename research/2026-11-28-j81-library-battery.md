@@ -1167,3 +1167,10 @@ Shots g5i:q, g2dbg:q (kind p + g2sr x6 + g2rr at the stall) and g5iL:e (g5i blob
 - **0x130 at the stall:** g5i 0, g2dbg 0x4000 (ZLS_FINISHED), as before. g2mr identical to batch PF (0xf20 = 01000000).
 - **LOCKUP DETECTOR ON (g5iL): the event ring grows.** Producer 3 -> 4, non-zero words 17 -> 21, a new record starting at word 33 with TYPE 4 (word 33 = 4, word 35 = 1), last non-zero word at +0xa8 = 81810581. Orchard's decode: type 4 = locked 3D from the firmware watchdog. The record's tail (words 40..) was beyond the 40-word dump. The target stays 0xdead0001. Controls (g5i, g2dbg without the flag) have producer 3 as before.
 - **Next:** module h106 adds g2evx (event ring words 40..71); batch LD2 = g5iL:e alone (one lockup per boot), to read the whole type-4 record (arm, per-engine-group state bytes).
+
+## Batch LD2 (2026-12-01, module h106): the whole type-4 record
+
+g5iL alone (lockup detector blob, config +0x254 = 1). Ran to the end; check output `research/2026-12-01-j81-batchLD2-check.txt`. Event ring words 33..43 (record 3, producer 4):
+`33: 00000004 (type 4)`, `34: 0`, `35: 00000001`, `36..40: 0`, `41: 00000008`, `42: 81810581`, `43..: 0`.
+Decode per request 71 / Orchard (inferred, not verified on this firmware): type 4 = locked 3D from the firmware watchdog; record +0x08 (word 35) = 1 = watchdog arm (not the MMU-fault arm); +0x24 (word 42) = one state byte per engine group: bytes 0x81, 0x05, 0x81, 0x81. Only byte 1 has bit 2 set (0x05), so with the TA/3D/CL order the firmware names the 3D engine group as the locked one. +0x20 (word 41) = 8, meaning unknown. No MMU fault arm, consistent with the zero fault census. The target stays 0xdead0001.
+So the firmware itself confirms the 3D is stuck with no fault: it waits for something that never completes (PIXELBE_END_RENDER).
