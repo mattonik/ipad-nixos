@@ -995,3 +995,5 @@ Conclusion: every cheap experiment of requests 65-68 has now run with its flag d
 Apple's pixel words, table bases, skip-kick, S[1], the uncached window (stops the TA), head words (stop the TA):
 the 3D still parks on event flag 0x8 with nothing issued on the pixel side. New hypotheses needed (request 69).
 Compute cut-off (request 63): batch CW (h100 flags fixed) still to run.
+
+Filed request 69 (2026-12-01): builder-mailbox/to-builder/2026-12-01-j81-research-f3a-nulls-1 (observe a handled MMU fault, which head word breaks the TA, pixel-side prerequisites, mirrored region ring test, one more hypothesis).
