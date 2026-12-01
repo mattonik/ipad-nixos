@@ -1085,3 +1085,22 @@ consumer, producer, non-zero count, first/last non-zero offset and value, ctl+0x
 g1mt x8 after the TA, g1mt x8 + g2evr at the stall), checker prints the two 64-word dumps and the event ring. Batch MT
 (`boot/j81_batch_mt.sh`): g2dbg (empty), g5i (triangle), g5i again.
 Module h102 built: artifacts/live/gcroot-j81-gpu-h102.
+
+### Batch MT result (2026-12-01, module h102, log `j81-gpu-run-20261129-multi-mt1`): the macrotile array and the event ring
+
+Check output `research/2026-12-01-j81-batchMT-check.txt`; three shots (empty g2dbg, g5i triangle, g5i again), no hang, 3D unchanged (target 0xdead0001).
+**Macrotile array (aux page 0, words 0..63), identical after the TA and at the stall in every shot**:
+```
+[00] 00000000 00002100 01000028 00002100 02000050 00002100 03000078 00002100
+[08] 04000020 00002101 05000048 00002101 06000070 00002101 07000018 00002102
+[16] 08000040 00002102 09000068 00002102 0a000010 00002103 0b000038 00002103
+[24] 0c000060 00002103 0d000008 00002104 0e000030 00002104 8f000058 00002104
+[32] 0080111b 0080111a 00801119 (empty: then zeros)   | triangle: + 00801108 00801107 00801106 00801101 00801100 0080113f
+```
+Words 0..31 = 16 pairs {index << 24 | offset, 0x2100 + k}: indices 0x00..0x0f (the last has bit 31 set: 0x8f), offsets step 0x28 modulo 0x80
+(0x28 0x50 0x78 0x20 0x48 0x70 0x18 0x40 0x68 0x10 0x38 0x60 0x08 0x30 0x58), second words 0x2100..0x2104 (VA >> 8 of our region
+headers at 0x210000 + k * 0x100: all inside the one mapped page). Words 32.. = PM page-table entries `{pfn, 0x80 | valid}`: 3 for the empty
+scene, 9 for the triangle. The array is well-formed and unchanged by the 3D; nothing in it looks "incomplete" by itself
+(no reference for Apple's/Orchard's values here: the researcher's Orchard A10 note says `0x00400400` pairs).
+**Event ring (host RAM, ctl 0x4c000, buf 0x4d000)**: consumer 2, producer 3 (one record not consumed), 17 non-zero words, first at +4 = `80009c14`,
+last at +0x80 = `0000000a`, ctl+0x14 = 0; identical in all shots. No evidence of a type-4 (recovery) record is visible from first/last only.
