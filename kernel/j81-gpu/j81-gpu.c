@@ -2692,7 +2692,7 @@ static int f3_g2fr(void)
 	const u32 pm = f3_root(F3_PMSET), record = pm + f3_recoff(), w = fw + 0x400, stamp = fw + 0x1840, times = fw + 0x2800;
 	const u32 result = w + 0x8ac, time = w + 0x8b4, wk = ch + 0x400;
 	u32 global = f3_rd(F3_ROOT + 0x68), ctl = f3_rd(F3_ROOT + 0x08), buf = f3_rd(F3_ROOT + 0x0c), cons, prod, i, o, n;
-	u32 useq[84], u = 0;
+	u32 useq[96], u = 0, pk = 0;
 	u64 sc0 = f3_get64(F3_BLOB + 0x18), sc1 = f3_get64(F3_BLOB + 0x20), sc2 = f3_get64(F3_BLOB + 0x28);
 
 	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx)
@@ -2804,12 +2804,33 @@ static int f3_g2fr(void)
 
 		memcpy(useq + u, s0, sizeof(s0)); u += 21;
 		memcpy(useq + u, ts, sizeof(ts)); u += 5;
+		if (f3_rd(F3_FLAGS) & 0x2000) {	/* h107 poll-as-probe (request 72 rank 1, blob flag bit 13): a firmware-side register poll in front of the 0x201 wait. Header +0x3e0 = group (written to RGX 0x8238 first, 0xffffffff = no select), +0x3e4 = register offset, +0x3e8 = mask, +0x3ec = value. The job parks on the poll if the condition never holds (parked PC in g2ctx word 26) */
+			const u32 grp = f3_rd(F3_HDR + 0x3e0), reg = f3_rd(F3_HDR + 0x3e4), mask = f3_rd(F3_HDR + 0x3e8), val = f3_rd(F3_HDR + 0x3ec);
+
+			if (grp != 0xffffffffu) {
+				useq[u++] = 0x8238204;
+				useq[u++] = grp;
+				pk += 2;
+			}
+			useq[u++] = (reg << 12) | 0xa;
+			useq[u++] = mask;
+			useq[u++] = val;
+			pk += 3;
+			memcpy(useq + u, f3_3dwait, sizeof(f3_3dwait)); u += 34;
+			memcpy(useq + u, te, sizeof(te)); u += 5;
+			memcpy(useq + u, f0, sizeof(f0));
+			useq[u + 17] = (u32)-(4 * (65 + pk));	/* the finish's back-offset to the sequence start counts the probe words */
+			u += 18;
+			useq[u++] = 0x40000017;
+			goto useq_done;
+		}
 		memcpy(useq + u, f3_3dwait, sizeof(f3_3dwait)); u += 34;
 		memcpy(useq + u, te, sizeof(te)); u += 5;
 		memcpy(useq + u, f0, sizeof(f0)); u += 18;
 		useq[u++] = 0x40000017;
+useq_done:;
 	}
-	for (i = 0; i < 84; i++)
+	for (i = 0; i < u; i++)
 		f3_g1_put(ch + 0xd00 + 4 * i, useq[i]);
 	/* command ahead of the record: CMD_WAIT {4, TA stamp address, 1, 1}, and the ring pair */
 	f3_g1_put(ch + 0x300 + 0, 4);
@@ -3365,6 +3386,50 @@ static int f3_g2evx(void)
 		f3.m2[i] = f3_rd(0x4d000 + 4 * (40 + 8 * g2evx_at + i));
 	g2evx_at = g2evx_at >= 3 ? 0 : g2evx_at + 1;
 	f3.m2sel = 88;
+	return 0;
+}
+
+/* g2wd (read only, request 72 rank 2, h107): the firmware watchdog's host-visible state. 8 words per call, 7 calls, then wraps: 0 = lockup block BLK28 (heap 0x2c000) words 0..7; 1 = its words 8, 9, then the 3D engine block (heap 0x29000) +0x730, +0x734 (busy), +0x738, +0x778, +0x77c (flag), +0x780; 2 = TA block (0x28000) +0x734, +0x77c, CL block (0x2a000) +0x734, +0x77c, 3D +0x724, +0x728, +0x72c, +0x73c; 3..6 = DM runner contexts 0..3 (0x177c8 + n * 0x2e8) words 0..7. m2sel 89, label mWD */
+static u32 g2wd_at;
+static int f3_g2wd(void)
+{
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	switch (g2wd_at) {
+	case 0:
+		for (i = 0; i < 8; i++)
+			f3.m2[i] = f3_rd(0x2c000 + 4 * i);
+		break;
+	case 1:
+		f3.m2[0] = f3_rd(0x2c000 + 0x20);
+		f3.m2[1] = f3_rd(0x2c000 + 0x24);
+		f3.m2[2] = f3_rd(0x29000 + 0x730);
+		f3.m2[3] = f3_rd(0x29000 + 0x734);
+		f3.m2[4] = f3_rd(0x29000 + 0x738);
+		f3.m2[5] = f3_rd(0x29000 + 0x778);
+		f3.m2[6] = f3_rd(0x29000 + 0x77c);
+		f3.m2[7] = f3_rd(0x29000 + 0x780);
+		break;
+	case 2:
+		f3.m2[0] = f3_rd(0x28000 + 0x734);
+		f3.m2[1] = f3_rd(0x28000 + 0x77c);
+		f3.m2[2] = f3_rd(0x2a000 + 0x734);
+		f3.m2[3] = f3_rd(0x2a000 + 0x77c);
+		f3.m2[4] = f3_rd(0x29000 + 0x724);
+		f3.m2[5] = f3_rd(0x29000 + 0x728);
+		f3.m2[6] = f3_rd(0x29000 + 0x72c);
+		f3.m2[7] = f3_rd(0x29000 + 0x73c);
+		break;
+	default:
+		for (i = 0; i < 8; i++)
+			f3.m2[i] = f3_rd(0x177c8 + 0x2e8 * (g2wd_at - 3) + 4 * i);
+		break;
+	}
+	g2wd_at = g2wd_at >= 6 ? 0 : g2wd_at + 1;
+	f3.m2sel = 89;
 	return 0;
 }
 
@@ -4303,6 +4368,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2rgd();
 	else if (sysfs_streq(buf, "g2evx"))
 		ret = f3_g2evx();
+	else if (sysfs_streq(buf, "g2wd"))
+		ret = f3_g2wd();
 	else if (sysfs_streq(buf, "g2sr"))
 		ret = f3_g2sr();
 	else if (sysfs_streq(buf, "g2rr"))
@@ -4511,8 +4578,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 88)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 89)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)

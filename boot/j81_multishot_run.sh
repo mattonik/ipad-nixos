@@ -41,10 +41,11 @@ g_steps() {
   s="$s g2pc g2ev g2ev2 g2kick g2pc g2ev g2p"; for i in $(seq 1 13); do s="$s g2s"; done
   if [ $x -ge 10 ]; then for i in $(seq 1 8); do s="$s g1mt"; done; s="$s g2evr"; fi   # ... and again at the stall, plus the event ring
   if [ $x -ge 11 ]; then s="$s g2mr"; for i in $(seq 1 5); do s="$s g2evd"; done; for i in $(seq 1 3); do s="$s g2rgd"; done; fi   # request 70: ISP macrotile registers, event ring words 0..39, region words 0..23 at the stall
-  if [ $x -ge 12 ]; then for i in $(seq 1 6); do s="$s g2sr"; done; s="$s g2rr"; fi   # request 71: the whole S record (PM +0x80..0x13f) and the PM catalogue/config registers at the stall
-  if [ $x -ge 13 ]; then s="$s g2p g2p g2p g2p g2p g2p g2p g2p g2p g2p g2p g2p"; fi   # request 71 rank 1: extra settle time at the stall for the firmware watchdog (lockup detector blob)
+  if [ $x -ge 12 ]; then for i in $(seq 1 6); do s="$s g2sr"; done; s="$s g2rr"; fi
+  if [ $x -ge 14 ]; then for i in $(seq 1 7); do s="$s g2wd"; done; fi   # request 72 rank 2: the watchdog's host-visible state (BLK28, 3D engine block, DM runner contexts) at the stall   # request 71: the whole S record (PM +0x80..0x13f) and the PM catalogue/config registers at the stall
+  if [ $x -eq 13 ] || [ $x -eq 15 ]; then s="$s g2p g2p g2p g2p g2p g2p g2p g2p g2p g2p g2p g2p"; fi   # request 71 rank 1: extra settle time at the stall for the firmware watchdog (lockup detector blob)
   s="$s g2r"; if [ $x -ge 3 ]; then for i in $(seq 1 128); do s="$s g2tgt"; done; fi; s="$s g2x g2x"; for i in $(seq 1 27); do s="$s g2t"; done
-  if [ $x -ge 13 ]; then s="$s g2evr"; for i in $(seq 1 5); do s="$s g2evd"; done; for i in $(seq 1 4); do s="$s g2evx"; done; fi   # request 71 rank 1: the event ring after the watchdog period (a type-4 locked-3D record)
+  if [ $x -eq 13 ] || [ $x -eq 15 ]; then s="$s g2evr"; for i in $(seq 1 5); do s="$s g2evd"; done; for i in $(seq 1 4); do s="$s g2evx"; done; if [ $x -eq 15 ]; then for i in $(seq 1 7); do s="$s g2wd"; done; fi; fi   # request 71 rank 1: the event ring after the watchdog period (a type-4 locked-3D record)
   s="$s g0r f3x1a f3x1c f3x1b f3ctl f3bif f3pc f3trc f3sum f3fltA f3fltB"
   if [ $x -eq 2 ]; then s="$s g2x4"; fi
   echo "$s"
@@ -62,6 +63,8 @@ for shot in "$@"; do
     h) body=$(g_steps $Q 1);;   # g + g2ctx (3D runner context, 5 ms and at the stall) + g2rgn (region/TPC diff), request 55
     x) body=$(g_steps $Q 2);;
     v) body=$(g_steps $Q 3);;
+    r) body=$(g_steps $Q 14);;   # q + g2wd x7 at the stall (request 72 rank 2); with a poll-probe blob (flag 0x2000) = request 72 rank 1
+    s) body=$(g_steps $Q 15);;   # e + g2wd x7 after the lockup record (request 72 rank 2, lockup detector blob, LAST shot of a boot)
     q) body=$(g_steps $Q 12);;   # p + g2sr x6 + g2rr at the stall (request 71 rank 2)
     e) body=$(g_steps $Q 13);;   # q + settle time + g2evr + g2evd x5 at the very end (request 71 rank 1: lockup detector blob, LAST shot of a boot)
     p) body=$(g_steps $Q 11);;   # n + g2mr + g2evd x5 + g2rgd x3 at the stall (request 70)

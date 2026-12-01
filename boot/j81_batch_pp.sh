@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch PP (module h107, request 72 ranks 1-2): 1 g5i:r = control with the watchdog state dump (g2wd) at the stall; 2..6 g5iQ0..Q4:r = poll-as-probe: a firmware-side poll of RGX 0x1040 (after selecting group 0 via 0x8238) with mask = value = 1, 2, 4, 8, 0x10 in front of the 0x201 wait. If the job parks on the poll instead of at 0x201 that bit never gets set (parked PC: g2ctx word 26; the 0x201 wait sits 5 words later than the poll's first op). The host never reads 0x1040.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h107} exec boot/j81_multishot_run.sh "$1" \
+  g5i_spin256prog:spin256prog:r g5iQ0_spin256prog:spin256prog:r g5iQ1_spin256prog:spin256prog:r g5iQ2_spin256prog:spin256prog:r g5iQ3_spin256prog:spin256prog:r g5iQ4_spin256prog:spin256prog:r
