@@ -860,3 +860,4 @@ channel init (`+0x0c` = 3, `+0x14` = 0x24, `+0x1c` = `+0x24` = `+0x38` = 1; `+0x
 gcroot-j81-gpu-h99): 1 compute-only control (kind c, no flag), 2 compute-only with
 the uncached window + useqpad (0x81), 3 3D clear with Apple's head words, 4 3D
 triangle with them, 5 3D clear with head words + window (0x180).
+Module h99 built: artifacts/live/gcroot-j81-gpu-h99.
