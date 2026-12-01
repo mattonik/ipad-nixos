@@ -1,0 +1,9 @@
+head word	Apple (3D channel, runs 24/26)	ours	reading	tag
++0x00/+0x04/+0x08	META addresses of B (control), C (pointer ring), D (stamp/TQ block)	fw + 0x100, fw + 0x200, fw + 0x1800	the channel's parts	orchard, capture
++0x08 with +0x0c	(D + 0xc, 0) in run 24; (D, 3) in run 26	(fw + 0x1800, 4)	a cursor and a count: the pointer advanced by 3 words while the count went 3 -> 0. Live queue state, not a constant (inferred). Copying 3 into our TA head left the TA one entry short of its queue, which fits "the TA never reaches stamp 1"	capture, inferred
++0x14	0x24	0	the same 0x24 as the channel object's 36-byte x 144 array: probably that array's entry size, live in Apple's layout (inferred)	capture, inferred
++0x18	0xffffffff	0xffffffff	as Orchard	orchard, capture
++0x1c, +0x24, +0x38	1, 1, 1	0	unknown; captured on the first job of a channel, after the kext set its own state	unknown
+which firmware code reads them	not found in this pass (two candidate readers decoded, neither is the channel head)	-	unknown	fwdis
+conclusion	do not copy the head snapshot; if tested at all, only +0x14/+0x1c/+0x24/+0x38 on the 3D channel, never +0x08/+0x0c	-	-	inferred
+uncached window breaking the TA	-	-	the firmware turns some META addresses into GPU VAs for the hardware (PM context store, stamps) with the cached-window rule; an uncached-window address handed on that way points elsewhere. Apple uses the uncached window only for the channel head, the pointer pair, the command and the record: apply it to those alone, never to the PM control block, the S record or the stamps (inferred)	inferred

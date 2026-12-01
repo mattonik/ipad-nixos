@@ -1068,3 +1068,19 @@ useqwait (mask 0x400, 3 words) + a pad of 50 start-timestamp ops; it passes both
 Still open: a kernel that actually runs for thousands of ticks beyond these (the CLK_STATUS sampler shows no USC-busy bit,
 so the wait op is a delay, not a gate): a longer-kernel test is needed before this is called the production fix.
 Compute side status: cut-off worked around (pad 300 PASS, wait + pad 50 PASS); 3D flag-0x8 stall unchanged; request 69 pending.
+
+### Request 69 result and module h102 (2026-12-01)
+
+Result in `research/2026-12-01-request69-nulls-result/`. Findings: an absorbed fault is now unlikely
+(firmware handler details; nothing proves the bank is cleared; the event ring in host RAM would show a type-4 record);
+Apple's head `+0x08/+0x0c` are live queue state (TQ, count), not constants: our 4-entry TA queue with 3 there is
+one entry short (inferred); the uncached window broke the TA because the firmware converts some META addresses to GPU VAs with
+the cached-window rule: Apple uses it only for the channel head, pointer pair, command and record. Ranked: 1 dump the macrotile array
+(aux page 0 words 0..63) after the TA and at the stall (the only input that can stall the ISP without a fault; never dumped),
+2 read the event ring, 3 check ZK's 0xf38 readback, 4 mirrored region ring (64 KiB, two mappings), 5 window on Apple's four objects only.
+Experiment 3 done from the log: g2x in batch ZK reads `0xf18 = 0x00040004` and `0xf38 = 0x0003700f` (Apple's ISP_CTL, PIPE_ENABLE = 7)
+in the shots with Apple's words, `0x0003500f` / `0x0003000f` in two others: the hardware took the value.
+h102 (building): `g1mt` (aux page 0 words 8 per call x 8, m2sel 81 label mMT), `g2evr` (event ring ctl 0x4c000 / buf 0x4d000:
+consumer, producer, non-zero count, first/last non-zero offset and value, ctl+0x14, m2sel 82 label mEV), kind `n` (g shot +
+g1mt x8 after the TA, g1mt x8 + g2evr at the stall), checker prints the two 64-word dumps and the event ring. Batch MT
+(`boot/j81_batch_mt.sh`): g2dbg (empty), g5i (triangle), g5i again.

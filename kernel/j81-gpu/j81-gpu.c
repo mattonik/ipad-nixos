@@ -2479,7 +2479,7 @@ static void f3_g1_put(u32 off, u32 v)
 }
 
 static u32 rgn0_snap[320], tpc0_snap[512];	/* g1rs (request 58): the region headers and TPC before the TA job */
-static u32 g1pd_at, g1rd_at, g1ax_at, g1rg_at, g1pf_at, g3clk_at;
+static u32 g1pd_at, g1rd_at, g1ax_at, g1rg_at, g1pf_at, g3clk_at, g1mt_at;
 
 static int f3_g1ta(void)
 {
@@ -3240,6 +3240,50 @@ static int f3_g3clkw(void)
 	f3.m2[3] = readl(core_regs + 0x0004);
 	f3.m2[4] = b;
 	f3.m2sel = 79;
+	return 0;
+}
+
+/* g1mt (read only, request 69 rank 1, h102): the macrotile array the PM shares between the TA and the 3D, aux page 0 (F3_PMAUX) words, 8 per call, 8 calls (words 0..63) then wraps. m2 = the 8 words. m2sel 81, label mMT */
+static int f3_g1mt(void)
+{
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = f3_rd(F3_PMAUX + 4 * (8 * g1mt_at + i));
+	g1mt_at = g1mt_at >= 7 ? 0 : g1mt_at + 1;
+	f3.m2sel = 81;
+	return 0;
+}
+
+/* g2evr (read only, request 69 rank 2, h102): the event ring in host RAM (control heap 0x4c000, buffer 0x4d000): m2 = consumer (ctl +0), producer (ctl +0x10), non-zero words in the 0x1000-byte buffer, first non-zero offset, its value, last non-zero offset, its value, ctl +0x14. A type-4 record there would mean the firmware's fault recovery fired. m2sel 82, label mEV */
+static int f3_g2evr(void)
+{
+	u32 i, n = 0, first = ~0u, fv = 0, last = ~0u, lv = 0, v;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 0x1000; i += 4) {
+		v = f3_rd(0x4d000 + i);
+		if (!v)
+			continue;
+		if (!n++) {
+			first = i;
+			fv = v;
+		}
+		last = i;
+		lv = v;
+	}
+	f3.m2[0] = f3_rd(0x4c000);
+	f3.m2[1] = f3_rd(0x4c000 + 0x10);
+	f3.m2[2] = n;
+	f3.m2[3] = first;
+	f3.m2[4] = fv;
+	f3.m2[5] = last;
+	f3.m2[6] = lv;
+	f3.m2[7] = f3_rd(0x4c000 + 0x14);
+	f3.m2sel = 82;
 	return 0;
 }
 
@@ -4139,6 +4183,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g3clkw();
 	else if (sysfs_streq(buf, "g3clkr"))
 		ret = f3_g3clkr();
+	else if (sysfs_streq(buf, "g1mt"))
+		ret = f3_g1mt();
+	else if (sysfs_streq(buf, "g2evr"))
+		ret = f3_g2evr();
 	else if (sysfs_streq(buf, "g1ax"))
 		ret = f3_g1ax();
 	else if (sysfs_streq(buf, "g1rg"))
@@ -4341,8 +4389,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 80)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 82)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)
