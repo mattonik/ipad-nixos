@@ -978,3 +978,20 @@ complete (one or more of the five words; `+0x0c` = 3 instead of our 4 is the lik
 was 3 or 0 depending on the job). Not isolated. Both rank 1 and rank 2 are out as 3D fixes
 (they break the TA). Remaining untested: skip-kick (0x20), S[1] (0x200). `boot/j81_batch_f3d3.sh`
 = g5isk, g2dbgS1, g5iS1, g2dbg, g5i (risky shots first is wrong, none left).
+
+### Batch F3D3 result (2026-12-01, module h101, log `j81-gpu-run-20261129-multi-f3d3`)
+
+Check output `research/2026-12-01-j81-batchF3D3-check.txt`; five shots completed, no fault, flags now really delivered.
+- Compute read-back in all shots: `8 of 520, 256 differ` (the usual cut-off of the unpadded kernel).
+- Shot 1 (g5isk: triangle + skip-kick word, flag 0x20): the flag reached the module (g2fr and g2p
+  word 3 = 1 instead of 0) but the 3D evidence is the same as the controls: target 0xdead0001 untouched,
+  `g2ev2` no hits, fault census all zero.
+- Shots 2/3 (g2dbgS1 / g5iS1: scene record S[1], flag 0x200): identical to the controls (shots 4/5).
+- Fault census (printed now), same in every shot: f3x1a = {EVENT_STATUS 0 (0x4000 in the clear shots), BIF bank0/bank1 request words 0,
+  BIF_MMU_STATUS 0x12d0 = 0, TEXAS 0x1430 = 0x1438 = 0}, f3x1c (high words) all zero; f3x1b = {0x1288 = 0, 0x1290 = 2,
+  0x13e0 = 0, 0xb50 = 0xc0000000, 0xb54 = 0x7e1, 0x1200 = 0x00e08000, 0x130, 0xb10 = 0x11}. (Caveat from request 68:
+  the firmware clears the fault bank after reading it.)
+Conclusion: every cheap experiment of requests 65-68 has now run with its flag delivered or been shown harmful:
+Apple's pixel words, table bases, skip-kick, S[1], the uncached window (stops the TA), head words (stop the TA):
+the 3D still parks on event flag 0x8 with nothing issued on the pixel side. New hypotheses needed (request 69).
+Compute cut-off (request 63): batch CW (h100 flags fixed) still to run.
