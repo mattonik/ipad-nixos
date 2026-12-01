@@ -1117,3 +1117,4 @@ Filed request 70 (2026-12-01): builder-mailbox/to-builder/2026-12-01-j81-researc
   (`F3_METAU`) in `g1ta` and `g2fr`; head words, microsequence arguments, PM control, S record and stamps stay cached (flag 0x80, the
   whole-channel window, broke the TA; request 69's reading: the firmware converts some of those addresses with the cached-window rule).
 Blobs `g5iR`, `g2dbgR` (0x400), `g5iW`, `g2dbgW` (0x800), `g5iRW` (0xc00). `boot/j81_batch_rr.sh` (MOD gcroot-j81-gpu-h103): g5iR, g2dbgR, g5i (control), then the window shots g5iW, g2dbgW, g5iRW (last: a TA that does not complete ends the run).
+Module h103 built: artifacts/live/gcroot-j81-gpu-h103.
