@@ -369,6 +369,56 @@ configuration and every boot component remain board-specific: a future
 J320x implementation must use its `j320x` boot images and retain its own
 memory settings rather than treating the two boards as binary-equivalent.
 
+### Stage 2 result: public T8027 scaffold audit against J320 (2026-12-02)
+
+This audit tests the hardware-location *claims* in l41ka's public T8027
+scaffold against the exact J320 public DeviceTree/iBEC above.  It does not
+run the scaffold, send DFU traffic, modify the iPad, or infer an exploit from
+an address match.
+
+#### What the public scaffold actually implements
+
+The source has a `T8027()` function which declares a payload location and a
+USB/DART offset record, then returns success immediately.  The public payload
+dispatcher and uploaded-payload-address selector have cases only for CPID
+`0x8020` and `0x8030`; `0x8027` reaches `NOT_SUPPORTED`.  Its separate device
+database does correctly identify J320 as `iPad8,5`, BDID `0x08`, CPID `0x8027`.
+
+So the database and the constants are a **scaffold**, not an executable T8027
+path.  In particular, there is no public T8027 payload preparation, transfer,
+control-flow handoff, or result report to qualify on hardware.
+
+Sources: [T8027 declaration and immediate return](https://github.com/0cyn/l41ka/blob/public/src/rom-patcher/iBootPatcherSetup.cpp#L189-L208),
+[public dispatcher](https://github.com/0cyn/l41ka/blob/public/src/rom-patcher/iBootPatcherSetup.cpp#L302-L337),
+and [J320 database entry](https://github.com/0cyn/l41ka/blob/public/src/control/AppleDeviceDatabase.cpp#L128-L139).
+
+#### Constant-by-constant evidence ledger
+
+| public scaffold claim | exact J320 public-artifact observation | disposition |
+|---|---|---|
+| USB DART at `0x25d028000` | The J320 `dart-usb0` register ranges include the corresponding bus window, and `defaults/pmap-io-ranges` contains a 16 KiB `TRADDART` protected-I/O range beginning exactly at physical `0x25d028000`. | **Verified as a J320 hardware range.** This does not verify the scaffold's programming sequence. |
+| USB complex at `0x25d000000` | J320 has `usb-drd0`, `usb3-phy`, and `dart-usb0` in the expected `0x25d…` physical region; the exposed USB-DRD subranges begin at `0x25d010000`. | **Compatible, not exact.** The public DeviceTree exposes children rather than a semantic `usb_complex` parent register. |
+| DART stream mask `0xf` | `dart-usb0` has `sids = 0x0f`. | **Numerically compatible only.** A DeviceTree SID value does not by itself prove the scaffold's TLB-mask interpretation. |
+| SRAM base `0x19c000000` | This 64-bit literal occurs five times in the recovered J320 iBEC, and also in the A12/D321 reference. | **Observed but unassigned.** Static occurrence is not proof that this is the required ROM-stage scratch/SRAM contract. |
+| USB clock location | The claimed clock literal occurs once in the J320 iBEC and once in the A12 reference. | **Observed but unassigned.** It is not tied to a named clock operation by this pass. |
+| USB PHY, DWC2, and payload locations | The exact literals are not present as whole 64-bit DeviceTree/iBEC values, aside from the USB-region evidence above. | **Unknown, not contradicted.** These belong to the pre-iBoot/ROM contract and may not be represented in an iBoot-supplied DeviceTree. |
+| T8027 delivery/control flow | The target function returns before using its record, and the public dispatcher rejects CPID `0x8027`. | **Contradicted as an executable-path claim.** It is not a runnable T8027 implementation. |
+
+#### Go/no-go conclusion
+
+The audit strengthens, but sharply bounds, the lead: at least the USB-DART
+location is independently correct for the user's exact board, and the board
+is correctly enumerated.  It does **not** reduce the central blocker.  The
+missing work is the target-specific SecureROM/DFU execution and a validated
+handoff contract; it cannot be supplied by a Linux device tree, iBoot strings,
+or by adding a J320 entry to a device database.
+
+The appropriate next software-only contribution is an upstream-facing
+evidence packet containing this ledger and the raw J320 provenance.  Do not
+turn the declared constants into an iPad test until an upstream-maintained
+T8027 execution path exists and its author specifies a safe qualification
+procedure.
+
 ### Inputs to collect
 
 Use one exact, publicly downloadable IPSW for the owned board and one known
