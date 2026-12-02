@@ -455,6 +455,52 @@ safe static ceiling is now clear: it can make a future T8027 researcher faster
 and prevent unsafe guesses, but a verified T8027 DFU execution result must
 come from new upstream security research, not from further IPSW inspection.
 
+### Stage 4 result: J320 cross-release platform stability (2026-12-02)
+
+To distinguish stable board facts from one-build configuration, the public
+J320 DeviceTree member was read from three Apple restore images:
+
+| iPadOS build | DeviceTree IM4P SHA-256 | parsed nodes |
+|---|---|---:|
+| 12.4.1 (`16G102`) | `abb5ff0b2252978a23175776acb7473613c504605a95d0fb2a010c2d46518ecb` | 236 |
+| 15.7 (`19H12`) | `04da6b47b3ad19d781c9cc4897d908223a5a84a9897eb343bc6d4ad804c06522` | 288 |
+| 18.6.2 (`22G100`) | `72436ab3e586af6a1479b3fb39e31f72eba886b6d1c20cda4e6b528b43df44df` | 305 |
+
+These independent public images agree on the following J320 facts:
+
+| platform fact | result across all three releases |
+|---|---|
+| Interrupt controller | `aic,1` |
+| PCIe controller | `apcie,t8027`, four ports, and byte-identical MSI address/vector-offset properties |
+| PCIe DART | `dart,t8020`; `page-size`, `vm-offset`, `vm-base`, `vm-size`, and `manual-availability` properties are byte-identical |
+| USB-DART physical mapping | `pmap-io-ranges` contains `0x25d028000` in every release |
+| Storage controller | `ans` remains `iop,ascwrap-v2` |
+| Wi-Fi board identity | `module-instance = pinocchioa` |
+| Bluetooth control | `bluetooth,n88`, transport encoding `7` |
+| Touch | `multi-touch,j320` plus `hid-transport,spi` |
+| Internal display | `displayport,t8027` |
+
+Two apparent changes are documentation traps rather than evidence of new
+hardware.  iOS 12's tree does not expose the later-named `usb3-phy`,
+`usb-drd0`, and `dart-usb0` nodes, yet it still carries the same USB-DART
+physical mapping.  And `sart-ans` changes compatible string from `sart,t8020`
+to `sart,coastguard` after iOS 12.  A future port must preserve stable
+register/topology evidence and treat a single OS version's node names as
+driver-interface detail, not silicon identity.
+
+The matching J320 iBEC members were also obtained without downloading full
+IPSWs.  Only the iOS 18 payload is directly recognizable as readable ARM64
+code (`iBoot-11881.140.96` after IM4P extraction).  The ordinary iOS 12 and
+iOS 15 extracted payloads are opaque rather than recognizable code or an
+identified compression stream, so this pass does **not** claim a cross-version
+iBoot-code comparison or attempt decryption.  That limitation is itself why
+the DeviceTree is the appropriate stable public evidence source.
+
+This considerably raises confidence in the J320 platform inventory and is
+useful to any later Linux port.  It does not alter the Gate 1 conclusion:
+stable post-SecureROM hardware mappings do not reveal or validate a T8027 DFU
+execution path.
+
 ### Inputs to collect
 
 Use one exact, publicly downloadable IPSW for the owned board and one known
