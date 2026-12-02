@@ -1483,3 +1483,11 @@ TA output comparison (LD1 shot 2 = 128, LD2 shot 1 = 160, from the check files):
 - 64 (LD1 shot 1) shows the normal 0x90 fingerprint too.
 - So 128 is NOT a clean control for a normal non-empty tile 0: its TA output differs (0xb0, no pool use), probably because the scaled triangle covers tile 0 differently. 64 is the real working case.
 - Conclusion: the break is between 64 (2x2 tiles) and 160 (5x5), and the first ladder's "128 works" is weaker than it looked. Untested: 96 (3x3 tiles) and a 128 with the triangle kept at the 64x64 size.
+
+## Batch LD4 (2026-12-02): 128 target with the 64x64 triangle, then 96 (module h119)
+
+Check output: `research/2026-12-02-j81-batchld4-check.txt`. Shot 1 (g5i128vp64LIN4: 128x128 target, tiling 0x3003, viewport 32.0, i.e. the working 64x64 triangle) **failed at g2fr with `g2fr-ta-not-done`** (TA stamp never came); the run ended, so the 96 shot did not run.
+- Same failure as LD3 shot 1 (160 with 0xfd8 = 5) and as the first 256 runs. In both failing shots the g1pb line reads PM+0x20 = 0x80, PM+0x24 = 0x7f, pool pages used 0 (the TA consumed nothing). In the passing LD1/LD2 shots the same line read 0x40 / 0x3f (after the TA).
+- Compared with LD1 shot 2 (128x128, viewport 64.0, TA completes): the only blob difference is the four viewport words (64.0 -> 32.0) and the name. So **with the same 128 target, the smaller triangle (tile 0 non-empty, flag 0x90 case) fails in the TA, and the larger triangle (tile 0 flag 0xb0) completes**. The target size alone is not the limit.
+- Together with the earlier ladder: 64x64 target + 64x64 triangle works; 128 target + big triangle completes the TA with an odd (empty-looking) tile 0; 128 target + small triangle: TA never completes; 160 + big triangle: TA completes, 3D context frozen; 160 + 0xfd8 = 5: TA never completes.
+- Working hypothesis: a non-empty tile 0 on a target with more than 2x2 tiles breaks the TA/3D handoff; what differs from 64x64 is the tiling words (TA W+0x3ac/0x3b0, TERMINATE0, REGION_CLIP) or the PBE clip/stride. Untested: 96 alone, and 64 with the viewport words of other sizes.
