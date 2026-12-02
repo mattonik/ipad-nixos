@@ -51,6 +51,27 @@ def k_blcopy(n, k):
     return t, 8
 
 
+def k_blfillcs(n, k):
+    """blfill with the row stride and the colour taken from the common store (request 82 t3/t4): two buffers bound: dst = dwords 0,1
+    (u64), dword 2 = colour, dword 3 = stride (bytes); thread count at dword 4. Per call only the blob copies of the argument table
+    (+0x240 dst, +0x248 colour, +0x24c stride) and the thread count (+0x280) change; rows = KERNEL3 + 1."""
+    st = 7
+    t = [("prologue, common-store form (thread count at dword 4)", kl.prologue(2, True)), (f"start the mask stack in r{st}", kl.push_init(st)),
+         ("r1 = threadgroup word 0 (workgroup ID x)", kl.tg_load(1)), ("wait for the load", kl.WAIT),
+         ("r2 = common dword 3 (row stride)", kl.mov_cs(2, 3)), ("r1 = r1 * r2 (row offset)", kl.alu2(kl.IMUL, 1, 1, 2)),
+         ("r3 = r0 << 2", kl.shift_imm(3, 0, 2)), ("r1 = r1 + r3 (byte offset)", kl.alu2(kl.IADD, 1, 1, 3)),
+         ("r3 = common dword 2 (colour)", kl.mov_cs(3, 2))]
+    if k > 1:
+        t.append((f"r2 = {4 * n:#x} (pixel step)", kl.mov_imm(2, 4 * n)))
+    t.append(("skip the stores when no lane is active", kl.JMP_NONE, 'epi'))
+    for j in range(k):
+        t += [*kl.address(4, 0, 1, f"dst + r1 (pixel {j})"), (f"store r3 -> [r4:r5] (pixel {j})", kl.mem(True, kl.U32, 3, 4))]
+        if j < k - 1:
+            t.append(("r1 = r1 + r2 (next pixel)", kl.alu2(kl.IADD, 1, 1, 2)))
+    t += ['epi', (f"epilogue: pop the mask stack r{st} (last-read)", kl.pop_final(st)), ("jump to the end word", kl.JMP, 'end')]
+    return t, 8
+
+
 def blend_ref(s, d):
     """Premultiplied src-over per word, two channels per 32-bit lane (0x00ff00ff), exactly the kernel's arithmetic."""
     m, bias = 0x00FF00FF, 0x00800080
@@ -109,6 +130,8 @@ add("blfill4x64k4", k_blfill, (64, 4, 1024, FILL_COLOUR), 1, True, 4, 64, (), ro
 add("blfill1x64k4", k_blfill, (64, 4, 1024, FILL_COLOUR), 1, True, 1, 64, (), rows(64, 4, 1, 1024), 264, "fill: one group, 64 lanes x 4 pixels")
 add("blfill4x256", k_blfill, (256, 1, 1024, FILL_COLOUR), 1, True, 4, 256, (), rows(256, 1, 4, 1024), 1024, "fill: 256 lanes per group (never run on J81; Apple's limit is 512)")
 add("blrows1024", k_blfill, (1, 1, 4, FILL_COLOUR), 1, True, 1024, 1, (), lambda i: FILL_COLOUR if i < 1024 else None, 1024, "fill: 1024 workgroups of one lane (group count above the proven 64)")
+add("blfillcs4x256", k_blfillcs, (256, 1), 2, True, 4, 256, ('o',), rows(256, 1, 4, 1024), 1024, "fill with stride and colour from the common store (request 82): 4 rows x 256 lanes on the output page", args=(kl.OUT_VA, FILL_COLOUR, 1024))
+add("blfbfill", k_blfillcs, (256, 1), 2, True, 256, 256, ('o',), lambda i: None, 8, "the framebuffer fill image (request 82): 256 rows x 256 lanes, dst/colour/stride/lanes/rows patched by f3fb; the output page stays the sentinel", args=(kl.OUT_VA, FILL_COLOUR, 1024))
 add("blcopy2x64k2", k_blcopy, (64, 2), 2, True, 2, 64, ('a',), lambda i: kl.a_val(i) if i < 256 else None, 264, "copy: 2 rows x 64 lanes x 2 pixels from the heap input A to the output page", src_words=256)
 add("blblend1x64", k_blblend, (), 2, False, 1, 64, ('a',), lambda i: blend_ref(blend_src(i), kl.SENTINEL) if i < 64 else None, 72, "premultiplied src-over of 64 src pixels over the sentinel destination", src_fn=blend_src)
 
@@ -118,6 +141,9 @@ def build(t):
     items, nregs = (t['fn'](*t['arg']) if isinstance(t['arg'], tuple) else t['fn'](t['arg']))
     b = kl.build(dict(t))
     img = bytearray(b['img'])
+    if t.get('args'):
+        dst, col, stride = t['args']
+        struct.pack_into("<QII", img, kl.OFF['args'], dst, col, stride)
     if t.get('src_words'):
         struct.pack_into(f"<{t['src_words']}I", img, kl.OFF['in_a'], *[kl.a_val(k) for k in range(t['src_words'])])
     if t.get('src_fn'):

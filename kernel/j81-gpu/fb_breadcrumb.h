@@ -27,6 +27,7 @@
 static struct {
 	void __iomem *base;
 	u32 width, height, stride;
+	u64 phys, size;		/* h109 (request 82): the framebuffer's physical window, for the GPU mapping */
 	unsigned int last;	/* highest mark drawn since the last clear: also reported in sysfs so userspace can redraw it on the /dev/fb0 layer (boot/gpu_show.py --marks) */
 	bool ok;
 } fb_crumb_dev;
@@ -52,6 +53,8 @@ static void fb_crumb_init(void)
 	fb_crumb_dev.base = ioremap_wc(res.start, resource_size(&res));
 	if (!fb_crumb_dev.base)
 		goto out;
+	fb_crumb_dev.phys = res.start;
+	fb_crumb_dev.size = resource_size(&res);
 	fb_crumb_dev.width = w;
 	fb_crumb_dev.height = h;
 	fb_crumb_dev.stride = s;

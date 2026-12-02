@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch FB (module h109, request 82): the display framebuffer mapped into the GPU (blob flag 0x20000: PC[1] -> PD 0x460000 -> PT 0x461000.., GPU VA 0x4000_0000), blfillcs kernel (stride and colour from the common store). 1 blfillcs4x256 = the new kernel on the output page (4 rows x 256 lanes, expected like blfill4x256), 2 blfbfill = f3fb: a 256 x 256 square of 0xff3366cc at (64, 64) on the panel, f3fbr reads the corners and the pixels just outside, 3 blfbband = f3fb: a 256-wide, 1024-row band of 0xff00cc66 at (512, 256) (store budget). Dashboard stopped. Look at the panel and photograph.
+cd "$(dirname "$0")/.." && STOPDASH=${STOPDASH-1} KEEPDASH=${KEEPDASH-} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h109} exec boot/j81_multishot_run.sh "$1" \
+  blfillcs4x256w:blfillcs4x256:c blfbfillw:blfbfill:b blfbbandw:blfbfill:b

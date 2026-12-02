@@ -751,6 +751,8 @@ static int step_at(void)
 #define F3_VDM		0x451000u	/* VDM control stream, VM VA 0x231000 */
 #define F3_TGT		0x452000u	/* render target 16 KiB, VM VA 0x240000 */
 #define F3_PROG		0x457000u	/* programs page, GPU VA 0x3_00001000 */
+#define F3_FBPD		0x460000u	/* h109 (request 82): PD for PC[1] (GPU VA 0x4000_0000 = the display framebuffer), PT pages at +0x1000.. (up to 8) */
+#define F3_FBPT		0x461000u
 #define F3_PC		0x108000u
 #define F3_PD		0x109000u
 #define F3_PT		0x10a000u
@@ -798,7 +800,8 @@ static struct {
 	bool job, payload, j2;
 	u64 pds_va;
 	u32 m2[8], m2sel, m2match, j2q, seq;
-	bool gfx;
+	bool gfx, fbmap;
+	u32 fbx, fby, fbw, fbh, fbc;	/* h109: the last f3fb rectangle */
 	u32 tq;
 	u32 early_ok;
 	u32 early[216];
@@ -989,6 +992,21 @@ static int f3_load(void)
 			writel(0xdead0001u, f3.cpu + F3_TGT + i);	/* sentinel (first page; the rest is filled by g1ta) */
 		f3.gfx = true;
 	}
+	f3.fbmap = false;
+	if ((f3_rd(F3_FLAGS) & 0x20000) && fb_crumb_dev.ok) {	/* h109 (request 82, blob flag bit 17): map the display framebuffer at GPU VA 0x4000_0000: PC[1] -> PD (F3_FBPD) -> PT pages, 4 KiB pages, valid + SLC bypass (wfl), built before the firmware starts */
+		u64 fbp = fb_crumb_dev.phys & ~0xfffULL;
+		u32 npg = (u32)(((fb_crumb_dev.phys & 0xfff) + fb_crumb_dev.size + 0xfff) >> 12), npt = (npg + 511) / 512;
+
+		if (npg && npg <= 4096 && fbp + ((u64)npg << 12) < (1ULL << 40)) {
+			memset(f3.cpu + F3_FBPD, 0, 0x1000 * (1 + npt));
+			for (i = 0; i < npt; i++)
+				f3_put64(F3_FBPD + 8 * i, (f3.dma + F3_FBPT + 0x1000ULL * i) | 1);
+			for (i = 0; i < npg; i++)
+				f3_put64(F3_FBPT + 8 * i, (fbp + 0x1000ULL * i) | wfl);
+			writel((((f3.dma + F3_FBPD) >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 1);
+			f3.fbmap = true;
+		}
+	}
 	if (f3_rd(hdr + 52) == 1)	/* X3 (request 28 run 81): the fault address read at 0x12c8 was 0xc000df80 (low word): the META-side address of heap offset 0xdf80 used as a GPU VA; alias the same heap PD at PC[3] (VA 0xc0000000..0xffffffff), so a GPU access at fwaddr works too */
 		writel(((pd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 3);
 	writel(((pd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * ((F3_GPU_VA >> 30) & 0x3ff));
@@ -1029,6 +1047,15 @@ static int f3_load(void)
 			goto walk_done;
 		f3.walk |= 16;
 	}
+	if (f3.fbmap) {
+		e = f3_rd(F3_PC + 4 * 1);
+		if (!(e & 1) || ((e >> 4) << 12) != f3.dma + F3_FBPD)
+			goto walk_done;
+		v = f3_get64(F3_FBPT);
+		if (!(v & 1) || (v & 0xfffffff000ULL) != (fb_crumb_dev.phys & ~0xfffULL))
+			goto walk_done;
+		f3.walk |= 32;
+	}
 walk_done:
 	for (i = 0; i < used; i += 4)
 		sum += f3_rd(i);
@@ -1048,7 +1075,7 @@ walk_done:
 		memcpy(f3.snap, f3.cpu, used);
 	f3.pw[0] = pc >> 32;
 	f3.pw[1] = (u32)pc;
-	f3.loaded = f3.walk == (7 | (f3.win ? 8 : 0) | (f3.objs ? 16 : 0));
+	f3.loaded = f3.walk == (7 | (f3.win ? 8 : 0) | (f3.objs ? 16 : 0) | (f3.fbmap ? 32 : 0));
 	return f3.loaded ? 0 : fail(-EIO, "f3-walk");
 }
 
@@ -3506,6 +3533,46 @@ static int f3_g2rr(void)
 	return 0;
 }
 
+/* f3fb (request 82 t4, h109): a GPU fill of a rectangle on the display framebuffer, mapped at GPU VA 0x4000_0000 by blob flag 0x20000. Parameters from the blob header: +0x3c0 x0, +0x3c4 y0, +0x3c8 colour, +0x3cc rows, +0x3d0 lanes (the number of pixels per row, at most the image's lane count 256). Patches the blob's argument table (+0x240 u64 dst, +0x248 colour, +0x24c stride), the thread count (+0x280) and stream word 10 (KERNEL3 = rows - 1), then runs f3_job(1) (blfillcs payload). No CPU framebuffer access in this call (run 6): read back with f3fbr in a later step. */
+static int f3_fb(void)
+{
+	u32 x0 = f3_rd(F3_HDR + 0x3c0), y0 = f3_rd(F3_HDR + 0x3c4), col = f3_rd(F3_HDR + 0x3c8), rows = f3_rd(F3_HDR + 0x3cc), lanes = f3_rd(F3_HDR + 0x3d0);
+	u32 stride = fb_crumb_dev.stride;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.fbmap || !fb_crumb_dev.ok)
+		return fail(-EBUSY, "f3fb-nomap");
+	if (!lanes || lanes > 256 || !rows || rows > 2048 || x0 + lanes > fb_crumb_dev.width || y0 + rows > fb_crumb_dev.height)
+		return fail(-EINVAL, "f3fb-rect");
+	f3_put64(F3_HDR + 0x1240, 0x40000000ULL + (fb_crumb_dev.phys & 0xfff) + (u64)y0 * stride + 4ULL * x0);
+	f3_g1_put(F3_HDR + 0x1248, col);
+	f3_g1_put(F3_HDR + 0x124c, stride);
+	f3_g1_put(F3_HDR + 0x1280, lanes | lanes << 16);
+	f3_g1_put(F3_HDR + F3_J2 + 0x40 + 4 * 10, rows - 1);
+	f3.fbx = x0; f3.fby = y0; f3.fbw = lanes; f3.fbh = rows; f3.fbc = col;
+	wmb();
+	return f3_job(1);
+}
+
+/* f3fbr (read only, CPU reads of the framebuffer through the write-combined mapping, request 82 t4): m2 = the rectangle's four corner pixels (TL, TR, BL, BR), then the pixel just right of, left of, below and above it. Label mFB (m2sel 91). Run in a step of its own after the job */
+static int f3_fbr(void)
+{
+	s64 x0 = f3.fbx, y0 = f3.fby, x1 = (s64)f3.fbx + f3.fbw - 1, y1 = (s64)f3.fby + f3.fbh - 1;
+	const s64 xs[8] = { x0, x1, x0, x1, x1 + 1, x0 - 1, x0, x0 }, ys[8] = { y0, y0, y1, y1, y0, y0, y1 + 1, y0 - 1 };
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !fb_crumb_dev.ok || !f3.fbw)
+		return -EBUSY;
+	for (i = 0; i < 8; i++) {
+		if (xs[i] < 0 || ys[i] < 0 || xs[i] >= fb_crumb_dev.width || ys[i] >= fb_crumb_dev.height) {
+			f3.m2[i] = 0xffffffffu;
+			continue;
+		}
+		f3.m2[i] = readl(fb_crumb_dev.base + (u64)ys[i] * fb_crumb_dev.stride + xs[i] * 4);
+	}
+	f3.m2sel = 91;
+	return 0;
+}
+
 /* g3clkr (read only, request 63): the g3clk job sampler's result. m2 = OR of CLK_STATUS, samples with bit 10, last sample with bit 10, samples with bit 23, last with bit 23, TIMER before, after, first sample. m2sel 80, label mCR */
 static int f3_g3clkr(void)
 {
@@ -4348,6 +4415,10 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_x1c();
 	else if (sysfs_streq(buf, "f3j0"))
 		ret = f3_j0();
+	else if (sysfs_streq(buf, "f3fb"))
+		ret = f3_fb();
+	else if (sysfs_streq(buf, "f3fbr"))
+		ret = f3_fbr();
 	else if (sysfs_streq(buf, "f3j1"))
 		ret = f3_j1();
 	else if (sysfs_streq(buf, "f3fltA"))
@@ -4624,8 +4695,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 90)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : f3.m2sel == 90 ? "PQ" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 91)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : f3.m2sel == 90 ? "PQ" : f3.m2sel == 91 ? "FB" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)
