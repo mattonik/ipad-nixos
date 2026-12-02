@@ -2413,6 +2413,40 @@ static int f3_jn(void)
 	return f3_job(f3.seq + 1);
 }
 
+/* f3draw3 (HOST WRITE to the display framebuffer, no GPU access, h117): the 32 x 32 LINEAR render target of the 3D job (F3_TGT, blob built with J81_RT_LINEAR=1, RGBA8 bytes R, G, B, A) scaled by an integer factor to the framebuffer at (x0, y0): header +0x3c0 x0, +0x3c4 y0, +0x3c8 scale (0 = 8 -> 256 x 256 at (64, 64) when x0 = y0 = 0). Run in a step of its own after ALL GPU steps (run 6) and after g2r (SLC flush). m2 = ok, x0, y0, width, height, pixels written, first target word, scale. Label mKj (m2sel 52). */
+static int f3_draw3(void)
+{
+	u32 x0 = f3_rd(F3_HDR + 0x3c0), y0 = f3_rd(F3_HDR + 0x3c4), sc = f3_rd(F3_HDR + 0x3c8), x, y, v, n = 0;
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx)
+		return -EBUSY;
+	if (!x0 && !y0)
+		x0 = y0 = 64;
+	if (!sc || sc > 16)
+		sc = 8;
+	memset(f3.m2, 0, sizeof(f3.m2));
+	f3.m2[1] = x0;
+	f3.m2[2] = y0;
+	f3.m2[3] = fb_crumb_dev.width;
+	f3.m2[4] = fb_crumb_dev.height;
+	f3.m2[6] = f3_rd(F3_TGT);
+	f3.m2[7] = sc;
+	f3.m2sel = 52;
+	if (!fb_crumb_dev.ok || fb_crumb_dev.width < x0 + 32 * sc || fb_crumb_dev.height < y0 + 32 * sc)
+		return 0;	/* no framebuffer or too small: report ok = 0 */
+	for (y = 0; y < 32 * sc; y++)
+		for (x = 0; x < 32 * sc; x++) {
+			v = f3_rd(F3_TGT + 4 * ((y / sc) * 32 + x / sc));
+			__raw_writel(0xff000000u | (v & 0xff) << 16 | (v & 0xff00) | (v >> 16 & 0xff),
+				     fb_crumb_dev.base + (u64)(y0 + y) * fb_crumb_dev.stride + (x0 + x) * 4);
+			n++;
+		}
+	wmb();
+	f3.m2[0] = 1;
+	f3.m2[5] = n;
+	return 0;
+}
+
 /* f3draw (request 40 t6, HOST WRITE to the loader framebuffer only, no GPU access): the Mandelbrot tile (output page words 0..1023 = 32 x 32 iteration counts) scaled 8x to 256 x 256 pixels at (64, 64) in the simple-framebuffer the breadcrumbs use. 32 = inside = black, else a ramp. Run it in a step of its own, after all GPU steps (run 6 hung with framebuffer writes in the same call as a Fender request). Writes only inside stride x height. m2 = ok, x0, y0, width, height, pixels written, first word, 0 (label mKj). */
 static int f3_draw(void)
 {
@@ -4678,6 +4712,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2pc();
 	else if (sysfs_streq(buf, "f3jn"))
 		ret = f3_jn();
+	else if (sysfs_streq(buf, "f3draw3"))
+		ret = f3_draw3();
 	else if (sysfs_streq(buf, "f3draw"))
 		ret = f3_draw();
 	else if (sysfs_streq(buf, "f3trc"))

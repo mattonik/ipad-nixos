@@ -75,6 +75,7 @@ for shot in "$@"; do
     bw) body=$(c_steps $Q); body=${body/ f3j1 / f3fbw f3fb }; body=${body/ f3j2z/ f3j2z f3fbr f3fbi};;   # framebuffer fill with a CPU pattern (and readback, which drains the write-combining buffer) first
     fr) body=$(c_steps $Q); body=${body/ f3j1 / f3fbi f3fbc }; body=${body/ f3j2z/ f3j2z f3fbi};;   # GPU read of the framebuffer WITHOUT a CPU pattern write (what the GPU left there)
     fc) body=$(c_steps $Q); body=${body/ f3j1 / f3fbi f3fbw f3fbc }; body=${body/ f3j2z/ f3j2z f3fbi};;   # framebuffer GPU read test (h110): f3fbi (mapping facts), f3fbw (CPU pattern into the framebuffer), f3fbc (the blcopy job reads it through the GPU mapping into the output page)
+    fd) body="$(g_steps $Q 16) f3draw3";;   # a 3D shot + f3draw3 as the very last step: the 32 x 32 linear target scaled to the panel at (64, 64) (use a blob built with J81_RT_LINEAR=1)
     fi) body=$(g_steps $Q 19);;   # fx + g2is x5 at the TA end, at the stall (twice: before and after g2ctx) and at the very end (request 89 rank 1: the ISP position and status registers)
     fx) body=$(g_steps $Q 18);;   # ff + g2pr at the TA end and at the stall (request 88: PM catalogue companions 0x1400..0x1428)
     ff) body=$(g_steps $Q 17);;   # f + g2pm x6 at the TA end and at the stall (request 85)
