@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch LADDER3 (module h119): batch LD2 showed 160 x 160 (5 x 5 tiles) already stalls like 256 (event ring producer 4, no firmware context change) while 128 x 128 (4 x 4 tiles) works. Hypothesis: the per-ISP tile-slot count RGX 0xfd8 (blob header +0x88, default 4) is too small for 5 tiles per axis. Shots, most informative first because LD2 ended after its first shot (reason unknown): 1-3 = 160 x 160 with 0xfd8 = 5, 6, 8; 4 = 128 x 128 control (0xfd8 = 4, must match LD1). The first shot with the 128 pattern (producer 3, firmware context words change) tells which value helps.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h119} exec boot/j81_multishot_run.sh "$1" \
+  g5i160LIN4fd5_spin256prog:spin256prog:ff g5i160LIN4fd6_spin256prog:spin256prog:ff g5i160LIN4fd8_spin256prog:spin256prog:ff g5i128LIN4_spin256prog:spin256prog:ff
