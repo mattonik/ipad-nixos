@@ -1,0 +1,27 @@
+place	word / field	ours (g5i, TA output or PPP source)	Orchard / Mesa A8 (apple_g4p) flat triangle	Orchard A9 / A10	verdict	note	tag
+pool+0x1f000 w0	block preamble	7f000000	written by the TA (not by software)	A10 capture 7f000000	right	TA-written; 7 PDS state words follow (inferred)	capture / orchard
+pool+0x1f004 w1	-	0	TA-written	A10 0	right (meaning unknown)	-	capture / orchard
+pool+0x1f008 w2	PDS SHADERBASE (PPP block 0x231110 w1)	0x1000 = fragment kick data {DOUTU 0x1200, temps 8}, code at 0x1020 (f4000002 d3000000)	fs_launch.data_offset: data {DOUTU(fs USC, fs_temps)}, code at data + 0x20 (one DOUT END, no HALT)	A10: 0x1c0, same kick form	right	identical to the PDS_BGRND0.shader_addr program that rendered the clear in PX (same bytes, same address)	code / capture
+pool+0x1f00c w3	PDS TEXUNICODEBASE (w2)	0x1040 = DOUTD c0:1, ctrl c2, END; HALT	fs_loader.code_offset (n DOUTDs + HALT) with uploads, else the device HALT code	A10 base: 0xc0 (HALT, no uploads)	right	same program as PDS_BGRND0.texunicode_addr, proven in PX	code / capture
+pool+0x1f010 w4	PDS SIZEINFO1 (w3)	0x00800000: pds_uniformsize 1 (4 dwords), texturestate 0, pds_varyingsize 0, usc_varyingsize 0, pds_tempsize 0	pds_uniformsize = ceil(4 x dmas / 4), 1 without uploads; varying sizes only with varyings	A10 base R3+0x2c 0x00800000	right	= the low half of PDS_BGRND3 0x0080000000800000, which works	code / orchard / capture
+pool+0x1f014 w5	PDS VARYINGBASE (w5)	0x1490 = the device HALT code (16 zero data bytes at 0x1480)	dp->halt.code_offset without varyings	A10 0x140 (HALT)	right	pds_varyingsize 0 means the coefficient program is not run (ppp.xml: a 0 size skips that program)	code
+pool+0x1f018 w6	PDS TEXTUREDATABASE	0 (ptr2 not sent)	not sent without textures	-	right	-	code
+pool+0x1f01c w7	PDS UNIFORMDATABASE (PPP block 0x231130)	0x1440 = {0x3_00001460, 0x90000004, 0, 0}; colour at 0x1460 = f32 (0, 1, 0, 1)	fs_uploads(): data {addr, ctrl} per DMA, same layout	A10 tex: 0x3c060	right	only difference from the background task: this data block (BGRND2 used 0x1060). Expected pixels 0xff00ff00	code
+pool+0x1f020 w8	PDS SIZEINFO2 (w4)	0x00800000: usc_sharedsize 1 (16 dwords), tri_merge_disable 0, batchnum 0	usc_sharedsize = ceil(common dwords / 16) with uploads, else 0	A10 base and tex 0x00800000	right (doubling not indicated)	= the high half of PDS_BGRND3, which works undoubled; the 0x628 doubling did not carry over to BGRND3 (PX), so it is not expected here (inferred); untested	code / capture / inferred
+pool+0x1f024 w9	ISPCTL	03c40000: upass 15, bpres 1, validid 0, scenable 0, dbenable 0, tagwritedisable 0	upass 15 (1x), bpres 1, scenable from scissor	A10 03c40000	right	-	code / orchard
+pool+0x1f028 w10	ISPA front	003e0f00: TRIANGLE, OPAQUE, dwritedisable, dfbztestenable, ALWAYS, linewidth 15	same fields (Mesa colour-only form)	A10 003e0f00	right	-	code / orchard
+pool+0x1f02c w11	ISPB front	0e000000: scmpmode ALWAYS	same	A10 0e000000	right	back words BA 00100f00 / BB 0 sent in PPP, not stored for a front-facing triangle (isp_state_size 3)	code / orchard
+pool+0x1f030 w12	COMPRESSION_SIZE_WORD	00200800: ISP table 0, TSP format 1 dword, TSP table 4 bytes, TSP vertex 0 bytes	TA-written	-	right (consistent with one RHW value)	TSP data = 1 format dword + one 4-byte unique value (the RHW) and no per-vertex bytes (inferred)	capture / code
+pool+0x1f034 w13 / 0x1f038 w14	ISP_COMPRESSION_WORD_0/1	00090090 / 00000200 (vertex_total 2 = 3 vertices)	TA-written	-	right	-	capture
+pool+0x1f03c w15	INDEX_DATA	00424140: 0,1,2, edges on, front	TA-written	-	right	-	capture
+pool+0x1f040..0x1f04c w16-w19	ISP vertex data	(8,8) (24,8) (8,24), z 0.5	TA-written	-	right	-	capture
+pool+0x1f050 w20	TSP format dword (inferred position)	00000000	TA-written	-	unknown	the last word dumped (g1pf); if it is the RHW format word, 0 may be a valid "constant" form	capture / inferred
+pool+0x1f054.. w21..	TSP table (RHW, expected 3f800000)	never dumped (g1pd stops at 0x1f024; g1pf at w20)	TA-written	-	missing (dump)	request 76's "w20..w63 all zero" rests on a scan that stopped before them; dump it (t3 rank 6)	capture
+PPP 0x231144	TA_OUTPUT_SEL	04010000: vtxsize 4, rhw_pres	vtxsize = VS outputs, rhw_pres always	A10 04010000	right	-	code / orchard
+PPP 0x231104	VARYING0-2	0, 0, 0 (header 001c0000)	static_vary: counts per interpolation, 0 for none	A10 base same header	right	-	code / orchard
+PPP 0x2311a4 / 0x2311a8	WCLAMP / PPP_CTRL	1e3ce508 / 000006a0	G5P_WCLAMP / A8 0x6a0 (drawclippededges)	A9 0x4a0, A10 4a0	right (A8 form)	-	code / orchard
+PPP 0x2311b4	ISPDBSC	0	scindex/dbindex of the render's default tables	-	right	-	code
+PPP 0x2311c4..cc	STREAM_OUT0-2	1, 0x11, 0x1480 (halt data)	1, A8 0x11, dp->halt.data_offset	A9 G5P_STREAM_OUT1	right (A8 form)	-	code
+3D W+0x60 / W+0x68 -> 0xfb0 / 0xfb8	scissor / depth-bias table bases	0 / 0 (VA 0 = our zero page, ZPAGE=1)	always a zeroed pool (G5P_SCISSOR_POOL_BYTES 0x4000, G5P_DBIAS_POOL_BYTES 0x3000)	A9 same pools	differs (inferred harmless)	scenable = dbenable = 0; the ZK test of real bases ran with 0x628 = 0x202, so it is not a valid negative any more	code / inferred
+3D W+0x3bc -> 0x628	EVENT_PIXEL_PDS_INFO	0x402 (g5iF)	A8 Mesa 0x202	A9 Mesa 0x402, A10 capture 0x402	right for J81 (PX capture)	shared by both scenes; the triangle still stalls with it	capture
+3D W+0xc8 -> 0x6b8	PDS_BGRND3	0x0080000000800000	same	A10 same	right (PX: clear renders)	-	capture
