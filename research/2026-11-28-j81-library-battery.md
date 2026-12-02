@@ -1455,3 +1455,10 @@ The first 256 x 256 run failed at g2fr with `g2fr-ta-not-done`: the TA job's lan
 ### Batch T256 second attempt (2026-12-02, module h119, log `j81-gpu-run-20261129-multi-t256b`): still `g2fr-ta-not-done` with 128 PM frames
 
 The 4-slice PM pool (PM +0x20 now reads 0x80 = 128 frames) did not help: the TA lane entry is consumed (cons = prod = 1) and the TA stamp stays 0 over the 12 polls; the run ends at g2fr. So the PM pool size was not the cause (or not the only one). Batch LADDER (prepared): 64 x 64 (2 x 2 tiles), 128 x 128 (4 x 4 tiles), 256 x 256 (8 x 8 tiles), each a full TA + 3D run, to find the size at which the TA stops completing. `boot/j81_gfx_resize.py` guesses (TERMINATE0 (tx - 1) << 18 | (ty - 1), REGION_CLIP0/1 low bits = tx - 1 / ty - 1, viewport size/2) come from request 91's a1 row for 256; the 32 x 32 payload's own TERMINATE0 was 0x001c0000 (clip_right 7 with one tile), so these clip words are the first suspects.
+
+## Batch LD1 (2026-12-02): size ladder 64, 128, 256 (module h119, blobs g5i64LIN4 / g5i128LIN4 / g5i256LIN4)
+
+Check output: `research/2026-12-02-j81-batchld1-check.txt`. All three shots ran g1ta and g2fr (no `g2fr-ta-not-done` this time; earlier 256 runs had it).
+- 64 and 128: identical firmware behaviour. Event ring producer 3, firmware context words change (pc c0144d00 -> c0144d68, the poll passed), the result buffer still holds the sentinel (compute read-back FAIL is expected for this kind).
+- 256: event ring producer 4 (21 non-zero words, last word 81810581), and **0 of 186 context words change** between 5 ms and the stall, so the firmware context never advances.
+- So the break is between 128x128 and 256x256, and the 256 case differs at the firmware-context level, not only in the TA output. Next: 192 (and 160/224) to pin the threshold, and compare the clip/tiling words (TERMINATE0, REGION_CLIP) at 256.
