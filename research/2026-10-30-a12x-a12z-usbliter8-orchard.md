@@ -38,12 +38,18 @@ A12X and A12Z iPad Pros use the T8027 SecureROM target, CPID `0x8027`, and the
 same listed SecureROM revision. This makes a shared exploit target plausible,
 while board support remains model-specific.
 
-Relevant 12.9-inch boards are:
+The public catalog lists the following retail iPad Pro boards on T8027. The
+Developer Transition Kit is also T8027, but is not an iPad target.
 
-| Generation | SoC | Models | Board IDs |
+| Generation | SoC | Models | Boards / DFU BDIDs |
 |---|---|---|---|
+| iPad Pro 11-inch (1st generation) | A12X | iPad8,1--iPad8,4 | J317 `0x0c`, J317x `0x1c`, J318 `0x0e`, J318x `0x1e` |
 | iPad Pro 12.9-inch (3rd generation) | A12X | iPad8,5 through iPad8,8 | J320/J320x/J321/J321x |
-| iPad Pro 12.9-inch (4th generation) | A12Z | iPad8,11 and iPad8,12 | J420/J421 |
+| iPad Pro 11-inch (2nd generation) | A12Z | iPad8,9 and iPad8,10 | J417 `0x3c`, J418 `0x3e` |
+| iPad Pro 12.9-inch (4th generation) | A12Z | iPad8,11 and iPad8,12 | J420 `0x38`, J421 `0x3a` |
+
+Source: public [ipsw.me device catalog](https://api.ipsw.me/v4/devices),
+queried 2026-12-02.
 
 The exact model and BDID should be captured from DFU before choosing a board
 device tree. The exploit layer should be developed for T8027 first; the first
@@ -251,6 +257,18 @@ This is a public-artifact, software-only contribution plan. It deliberately
 does not attempt live exploitation, signature bypass delivery, restoration,
 activation bypass, SEP work, or writes to an iPad. Its output is a dossier an
 upstream maintainer can use to decide whether T8027 enablement is tractable.
+
+### Stage 0 result: target inventory (2026-12-02)
+
+The first evidence pass corrected a gap in the earlier note: its table named
+only the 12.9-inch iPads, while the same T8027 target also covers the 11-inch
+A12X and A12Z models above. The local Orchard catalog has pinned public IPSW
+metadata for the six 12.9-inch boards, but does not yet inventory J317/J318 or
+J417/J418. It is therefore not sufficient to select the user's owned device.
+
+No board has been selected for the dossier yet. Identify the physical iPad's
+product type/board configuration before downloading or analysing a specific
+boot image; do not substitute a same-SoC sibling image.
 
 ### Inputs to collect
 
