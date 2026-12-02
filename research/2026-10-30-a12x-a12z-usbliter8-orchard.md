@@ -275,11 +275,11 @@ third-generation iPad Pro family.  That is enough to rule out cellular and
 | 64/256/512 GB | iPad8,5 | J320AP | `0x08` |
 | 1 TB | iPad8,6 | J320xAP | `0x18` |
 
-This pass records direct public-artifact findings for **J320 / iPad8,5**.  It
-is the correct target only if the iPad has less than 1 TB of storage.  Before
-any board-specific implementation work, record the capacity or the device's
-read-only `ProductType`; if it is 1 TB, repeat this pass against J320x rather
-than substituting J320 evidence.
+The user confirmed their A1876 is the **256 GB Wi-Fi model**.  The target is
+therefore exactly **J320 / iPad8,5 / J320AP / BDID `0x08`**, not J320x.  The
+J320 findings below are now board-matched evidence for the owned iPad.  Keep
+J320x separate for any future 1-TB model rather than treating the two boards
+as binary-equivalent.
 
 ### Stage 1 result: J320 public-boot-image and platform inventory (2026-12-02)
 
