@@ -1405,3 +1405,16 @@ row 22: ........#.......................
 | F5 | odd PIPE_NUM ISP_CTL 0x0023100f | stalls |
 | F6 | Apple's set on the empty-scene clear | renders (control) |
 So the missing piece for the non-empty path was in Apple's A8X pixel words: since F3 (0x4070 = 0x1fc, 0xfd8 = 0, 0xe080 = 0) and F4 (0xe080 = 0) stall, the key is **ISP_CTL = 0x0003700f (eight pipes, PIPE 7) and/or 0xfd8 = 4**. This ran before only under 0x202 (batch ZK), where the end-of-tile size stalled everything. Batch PG (prepared) bisects: ISP_CTL alone, 0xfd8 alone, both, + 0x4070, + 0xe080 repeat.
+
+### Batch PG result (2026-12-02, module h116, log `j81-gpu-run-20261129-multi-pg1`): ONE WORD: RGX 0xfd8 = 4
+
+Check `research/2026-12-02-j81-batchPG-check.txt`. Bisect of Apple's A8X pixel-output words on the triangle (0x628 = 0x402):
+| shot | words changed from ours | result |
+|---|---|---|
+| H1x | ISP_CTL 0x0003700f only | stalls |
+| **H2x** | **0xfd8 = 4 only** | **RENDERS the triangle (120 pixels of 0xff00ff00)** |
+| **H3x** | ISP_CTL + 0xfd8 = 4 | **renders** |
+| H4x | ISP_CTL + 0x4070 = 0x1fc | stalls |
+| **H5x** | ISP_CTL + 0xfd8 + 0x4070 (0xe080 left at 0x3c3) | **renders** |
+| **H6x** | Apple's full set again | **renders** (repeatable) |
+**The single missing piece for non-empty tiles is RGX 0xfd8 = 4 (3D record W+0x3c8, blob GFX header +0x88): ours was 8 (Orchard's A9 value); the A8 uses 0.** ISP_CTL 0x0003700f, 0x4070 = 0x1fc and the per-cluster 0xe080 = 0 words are not needed. So with EVENT_PIXEL_PDS_INFO 0x628 = 0x402 and 0xfd8 = 4 the 3D renders both the clear and a non-empty tile (the first triangle). Batch PF2's F3 (0xfd8 = 0) stalled and F5 (ISP_CTL odd only) stalled, consistent: 4 is the A8X value; 0 and 8 stall.
