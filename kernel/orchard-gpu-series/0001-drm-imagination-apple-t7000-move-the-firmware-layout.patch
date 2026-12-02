@@ -1,8 +1,8 @@
 From 1d20ae2e02efd58db8d6664da832d38cf326a09d Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Wed, 2 Dec 2026 15:58:49 +0100
-Subject: [PATCH] drm/imagination: apple: t7000: move the firmware layout into
- a table
+Subject: [PATCH 1/2] drm/imagination: apple: t7000: move the firmware layout
+ into a table
 
 The A8 path writes the firmware's boot objects (INIT, PLATFORM, CONTROL)
 at offsets that were literals in t7000_init_build(). They belong to one
@@ -228,8 +228,6 @@ index f8d2a076e7902..f1cc341451fdb 100644
  	.page_size = SZ_4K,
  	.image_size = T7000_IMAGE_SIZE,
  	.root_size = T7000_ROOT_SIZE,
-
-base-commit: 9eebaa9993c0cab757199458ec6b9ea6984535f2
 -- 
 2.56.1
 

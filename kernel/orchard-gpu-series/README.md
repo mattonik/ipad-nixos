@@ -6,9 +6,10 @@ Work tree: `~/Work/Sandbox/orchardlinux/linux-main-gpu` (a sparse worktree of `~
 
 | # | patch | status |
 |---|---|---|
-| 1 | move the firmware layout into a table (`struct t7000_fw_layout`, entry `t7000_fw_g4p_b0`) | written, NOT compiled; review requested from the researcher (request 92) |
-| 2-14 | see t4-patch-series.md | not started |
+| 1 | move the firmware layout into a table (`struct t7000_fw_layout`, entry `t7000_fw_g4p_b0`) | written, COMPILES (Orchard `orchard build --device j81 --kernel`, powervr.ko built); review requested (request 92) |
+| 2 | select the layout by the LDR file's SHA-256 (A8 entry lists the 4 hashes of Orchard's recipes: n102/n56, n61, j96/j97, A7 j71; an unlisted file still gets the A8 layout with a warning; later entries without that default refuse with -ENODEV) | written, COMPILES after fixing a member name clash (`fw` -> `fwlay`) and a forward declaration |
+| 3-14 | see t4-patch-series.md | not started |
 
 Finding while writing patch 1: the J81 (19H394) INIT/CONTROL/POLICY offsets equal those of the A9 builder `s8003_init_build()` (INIT +0x64/+0x44c/+0x480, CONTROL +0x24/+0x30/+0x1044/+0x1048, POLICY +0x38/+0x8f8); only PLATFORM differs. Request 92 asks whether the J81 entry should reuse the A9 writers.
 
-Compile check: Orchard builds kernels with Podman (`orchard build`); this Mac has docker but no Podman. Open.
+Compile check (working, 2026-12-02): Podman 6.2.1 + a machine (6 CPUs, 8 GB, 30 GB sparse), `orchard` 0.3.14 in ~/.local/bin, then from `~/Work/Sandbox/orchardlinux/orchard-gpu` (upstream OrchardLinux/orchard main): `PATH=$HOME/.local/bin:$PATH bin/orchard build --device j81 --kernel ~/Work/Sandbox/orchardlinux/linux-main-gpu minimal-boot` (a full tree, branch j81-gpu-series; do not edit the tree while it builds: 'kernel source changed during build; refusing result'). The output payload is `orchard-gpu/examples/minimal-boot/out/apple-4k/` (linux.bin, initramfs, pongo.bin).
