@@ -465,6 +465,7 @@ J320 DeviceTree member was read from three Apple restore images:
 | 12.4.1 (`16G102`) | `abb5ff0b2252978a23175776acb7473613c504605a95d0fb2a010c2d46518ecb` | 236 |
 | 15.7 (`19H12`) | `04da6b47b3ad19d781c9cc4897d908223a5a84a9897eb343bc6d4ad804c06522` | 288 |
 | 18.6.2 (`22G100`) | `72436ab3e586af6a1479b3fb39e31f72eba886b6d1c20cda4e6b528b43df44df` | 305 |
+| 26.7.3 (`23H131`, currently signed) | `5ae180c8dc6689963299dc31dafb4c5998f555f4be871e17f5dfb48f4336bc9c` | 316 |
 
 These independent public images agree on the following J320 facts:
 
@@ -497,9 +498,11 @@ iBoot-code comparison or attempt decryption.  That limitation is itself why
 the DeviceTree is the appropriate stable public evidence source.
 
 This considerably raises confidence in the J320 platform inventory and is
-useful to any later Linux port.  It does not alter the Gate 1 conclusion:
-stable post-SecureROM hardware mappings do not reveal or validate a T8027 DFU
-execution path.
+useful to any later Linux port.  The currently signed iPadOS 26 image grows
+the tree to 316 nodes but preserves every board-critical property in the
+table; it was read by a 0.1 MB range request, without downloading the IPSW.
+This does not alter the Gate 1 conclusion: stable post-SecureROM hardware
+mappings do not reveal or validate a T8027 DFU execution path.
 
 ### Inputs to collect
 
