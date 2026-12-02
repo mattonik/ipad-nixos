@@ -1,0 +1,23 @@
+offset (VCE VA, pool+0x1f000+)	ours (g5iF)	ours, rhw off (g5iFR)	Orchard (A10 capture / Mesa ipf.xml / ppp.xml)	meaning	verdict	tag
+-	control stream pool+0xc000: 2c070000 00000009 c0000000	2c070000 00000007 c0000000	A10: 2c070000 00000009 c0000000 (identical)	PRIM: isp_state_read 1, isp_state_size 3, 1 primitive, mask FULL, base present; PRIMITIVE_BASE = byte 0x24 (0x1c with rhw off); TERMINATE	right	capture, orchard
+0x00	7f000000	(absent)	A10: 7f000000	TSP data, 4-byte table = the RHW, shared by all 3 vertices: 1.0f with the sign bit dropped (0x3f800000 << 1 = 0x7f000000). Request 76 called it a PDS-word mask; that was wrong	right	capture, orchard, inferred
+0x04	00000000	(absent)	A10: 00000000	TSP data, 1 format dword: all lanes UNIQUE_1 (format 0). Which of the two words is the table and which the format is inferred from w12's sizes	right	capture, orchard, inferred
+0x08	00001000	00001000 (offset 0x00)	A10: 000001c0	PDS SHADERBASE (fragment kick, as the clear's)	right	capture, orchard
+0x0c	00001040	00001040	A10: 000000c0	PDS TEXUNICODEBASE (uniform DMA)	right	capture, orchard
+0x10	00800000	00800000	A10: 00800000	PDS SIZEINFO1: pds_uniformsize 1	right	capture, orchard
+0x14	00001490	00001490	A10: 00000140	PDS VARYINGBASE: our HALT (Mesa's A8 without varyings); A10 a coefficient program	right (Orchard A8 form)	capture, orchard, code
+0x18	00000000	00000000	unknown (cut off)	PDS TEXTUREDATABASE	right	capture
+0x1c	00001440	00001440	unknown	PDS UNIFORMDATABASE (green colour block)	right	capture, code
+0x20	00800000	00800000	unknown	PDS SIZEINFO2: usc_sharedsize 1	right	capture
+0x24 = PRIMITIVE_BASE	03c40000	03c40000 (at 0x1c = base)	ppp.xml ISPCTL; Orchard A8 emits the same	ISPCTL: validid 0, upass 15, bpres, no scissor, no bias	right	capture, orchard
+0x28	003e0f00	003e0f00	Orchard A8 the same	ISPA front: TRIANGLE, OPAQUE, dwritedisable, dfbztestenable, ALWAYS, line width 15	right	capture, orchard
+0x2c	0e000000	0e000000	Orchard A8 the same	ISPB front: scmp ALWAYS (isp_state_size 3: no back words stored)	right	capture, orchard
+0x30	00200800	00000000	ipf.xml COMPRESSION_SIZE_WORD	isp_comp_table_size 0 B; tsp_comp_format_size 1 dword; tsp_comp_table_size 4 B; tsp_comp_vertex_size 0 B. Its TSP sizes (2 words) are exactly the two words that sit before the PDS state, and they vanish together with them when rhw is off: the TSP data comes BEFORE the PDS state, not after the vertices	right	capture, orchard
+0x34	00090090	00090090	ipf.xml ISP_COMPRESSION_WORD_0	byte-lane formats: x1, y1 UNIQUE_2 (9); x0, x2, y0, y2, z0, z1 UNIQUE_1 (0)	right	capture, orchard
+0x38	00000200	00000200	ipf.xml ISP_COMPRESSION_WORD_1	vertex_total 2 (3 vertices); z2, z3 UNIQUE_1; no MSAA, no prim id, not clipped	right	capture, orchard
+0x3c	00424140	00424140	ipf.xml INDEX_DATA	triangle 0 = vertices 0, 1, 2; edges ab, bc, ca visible; front facing	right	capture, orchard
+0x40	10180800	10180800	-	X lane values: 00 | 08 18 | 10	right	capture, inferred
+0x44	10180800	10180800	-	Y lane values, the same	right	capture, inferred
+0x48	3f000000	3f000000	-	Z lanes: z = 0.5	right	capture, inferred
+0x4c	00000024	00000024	-	UNIQUE_2 selects (v0x v0y v1x v1y v2x v2y = 0 0 1 0 0 1): (8,8) (24,8) (8,24), the g5i input	right	capture, code, inferred
+0x50..0xff	all 0	all 0	-	nothing after the vertex data: the block ends at 0x50. No word count or end marker is stored; the length follows from the size and format words (ISP: 3 state + 3 format + 1 index + 4 vertex words; TSP: format + table + 0 B per vertex)	right (no missing data)	capture, inferred
