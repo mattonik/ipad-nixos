@@ -1230,3 +1230,16 @@ Six shots on g5iF, all ran (`research/2026-12-02-j81-batchPY-check.txt`). **None
 ## Request 79 result and batch BL (prepared 2026-12-02, not yet run): compute 2D blit
 
 Request 79 (compute-blit): a compute-only 2D path (fill, copy-rect, premultiplied blend) is feasible with forms proven on J81; missing plumbing = a framebuffer mapping and a constants/row-count patch step; the risk is the compute cut-off (useqwait + pad 50 is a fixed delay). `boot/j81_blit_library.py` (new, built on the request 48 library's encoders) generates six payloads in `artifacts/live/private/lib36/payloads/`: blfill1x64k4, blfill4x64k4, blcopy2x64k2, blblend1x64, blfill4x256, blrows1024. All six match their expected output in the request 41 emulator (emu.py, 0 mismatches over 1024 words); the blend reference reproduces the request's example (0x80402010 over 0xdead0001 = 0xef962010). Blobs `...lib-<name>w` (flags 0x9 + pad 50 + STATE+0 = 1). `boot/j81_batch_bl.sh` runs them in risk order (256 lanes and 1024 groups last).
+
+### Batch BL result (2026-12-02, module h107, log `j81-gpu-run-20261129-multi-bl1`): compute 2D blit, ALL SIX PASS
+
+Check `research/2026-12-02-j81-batchBL-check.txt`; six shots, no hang, useqwait + pad 50:
+| shot | kernel | result |
+|---|---|---|
+| 1 | blfill1x64k4 (1 group, 64 lanes x 4 pixels) | PASS 264/264 |
+| 2 | blfill4x64k4 (4 rows, whole output page) | PASS 1024/1024 |
+| 3 | blcopy2x64k2 (load + store from the heap input) | PASS 264/264 |
+| 4 | blblend1x64 (premultiplied src-over over the sentinel) | PASS 72/72 |
+| 5 | blfill4x256 (256 lanes per group, never run before) | PASS 1024/1024 |
+| 6 | blrows1024 (1024 workgroups x 1 lane) | PASS 1024/1024 |
+Fill, copy and blend kernels work on the A8X exactly as the emulator predicted; 256 lanes per group and 1024 workgroups both run (previous proven limits were 64 lanes and 64 groups). Remaining for a real framebuffer blit: the store-budget/cut-off measurement on larger work and the module h108 framebuffer mapping (request 79 t4 steps 5, 7, 8).

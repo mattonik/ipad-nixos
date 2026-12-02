@@ -1,0 +1,13 @@
+6 shot(s) seen in the log, 6 asked for
+--- shot 1: blfill1x64k4w / blfill1x64k4 / kind c
+  compute read-back 1: PASS: 264 of 264 words right, 256 differ from the sentinel
+--- shot 2: blfill4x64k4w / blfill4x64k4 / kind c
+  compute read-back 1: PASS: 1024 of 1024 words right, 1024 differ from the sentinel
+--- shot 3: blcopy2x64k2w / blcopy2x64k2 / kind c
+  compute read-back 1: PASS: 264 of 264 words right, 256 differ from the sentinel
+--- shot 4: blblend1x64w / blblend1x64 / kind c
+  compute read-back 1: PASS: 72 of 72 words right, 64 differ from the sentinel
+--- shot 5: blfill4x256w / blfill4x256 / kind c
+  compute read-back 1: PASS: 1024 of 1024 words right, 1024 differ from the sentinel
+--- shot 6: blrows1024w / blrows1024 / kind c
+  compute read-back 1: PASS: 1024 of 1024 words right, 1024 differ from the sentinel
