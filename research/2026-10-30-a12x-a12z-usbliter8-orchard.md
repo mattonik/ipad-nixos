@@ -232,3 +232,112 @@ Two repositories found during the search were not treated as evidence:
 
 These may contain ideas worth independently checking, but they do not change
 any gate above.
+
+## December 2026 update: a bounded contributor brief
+
+A fresh public check still finds no demonstrated T8027 pwned-DFU state or
+custom-OS boot. The original usbliter8 code continues to list A12X/A12Z as
+theoretical rather than implemented. A newer third-party iBoot patchfinder
+does contain A12X/A12Z offsets for specific iPadOS builds. That is useful
+static post-exploit work, but it does not provide the missing SecureROM entry
+primitive or a hardware boot report.
+
+Sources: [usbliter8 mirror](https://github.com/TequilaDash/usbliter8-backup),
+[A12X/A12Z iBoot offsets](https://github.com/Trussh/usbliter8/blob/main/OFFSETS.md).
+
+### Scope
+
+This is a public-artifact, software-only contribution plan. It deliberately
+does not attempt live exploitation, signature bypass delivery, restoration,
+activation bypass, SEP work, or writes to an iPad. Its output is a dossier an
+upstream maintainer can use to decide whether T8027 enablement is tractable.
+
+### Inputs to collect
+
+Use one exact, publicly downloadable IPSW for the owned board and one known
+T8020 or T8030 reference IPSW from the same iPadOS generation. Record only
+public metadata and hashes:
+
+| Artifact | Record | Do not include |
+|---|---|---|
+| IPSW | URL, build number, product type, SHA-256 | Apple account material or device tickets |
+| BuildManifest | component names, board configuration, chip/board identifiers | ECID or activation material |
+| iBSS/iBEC/iBoot | filename, encrypted/plain status, file hash, load address and public symbol/offset findings | patched boot images or signing bypasses |
+| DeviceTree | public node names, compatibles, `reg`, interrupt and clock records | a copied sibling tree presented as T8027 evidence |
+| Kernelcache | version, hash, kext inventory relevant to USB, DART, AIC, storage, display and Wi-Fi | decrypted private assets |
+
+### Dossier template
+
+Fill the following for one board only. `Unknown` is a valid result; do not
+infer a value from a different iPad board.
+
+```text
+# T8027 target dossier — <product type / board config / IPSW build>
+
+## Provenance
+- IPSW URL:
+- Build number:
+- Product type and board config:
+- Source-file SHA-256 values:
+
+## Identity
+- CPID (expected 0x8027):
+- BDID / board config source:
+- SecureROM version string (if publicly visible):
+- Connector / DFU transport observations:
+
+## Boot images
+| image | filename | encrypted? | load address | SHA-256 | analysis status |
+|---|---|---:|---:|---|---|
+
+## Static iBoot comparison
+| capability | T8020/T8030 reference | T8027 finding | evidence | confidence |
+|---|---|---|---|---|
+| image verification path | | | | |
+| device-tree handoff | | | | |
+| restore-kernel handoff | | | | |
+| DART setup | | | | |
+| boot-argument parser | | | | |
+
+## Platform inventory
+| block | T8027 / board evidence | closest A12 reference | porting implication |
+|---|---|---|---|
+| CPUs / memory | | | |
+| AIC | | | |
+| USB | | | |
+| DART / SART | | | |
+| ANS / NVMe | | | |
+| display | | | |
+| touch | | | |
+| Wi-Fi / Bluetooth | | | |
+
+## Open questions and stop conditions
+-
+```
+
+### Work order
+
+1. **Reproduce the claimed iBoot offsets offline.** Confirm each candidate
+   against the exact public binary and label it direct, inferred or rejected.
+   A mismatch is valuable; do not paper over it with a nearby offset.
+2. **Make the board-specific ADT/platform inventory.** Compare each record
+   with badapple's T8020 references, but preserve the T8027 values as the
+   source of truth.
+3. **Write a target-difference report.** The report should say exactly which
+   inputs a future pre-boot maintainer still needs: SecureROM layout, USB/DART
+   assumptions, payload placement, and a hardware reliability report. It must
+   not claim that an iBoot offset establishes exploitability.
+4. **Send the concise evidence packet upstream.** Prefer a documentation or
+   analysis pull request to the existing l41ka/usbliter8 work over a new
+   exploit fork. Ask maintainers which missing target facts are actionable.
+
+### Definition of done
+
+The offline dossier is complete when it lets another researcher identify the
+exact A12X/Z board/build, reproduce every claimed iBoot offset, and see the
+platform differences from its A12 reference without owning the device. It is
+not a claim that T8027 code execution exists.
+
+Only an upstream-maintained, repeatable pwned-DFU result on a sacrificial,
+backed-up T8027 device opens Gate 2. Until then, stop at documentation and
+static comparison; kernel/Orchard packaging has no executable target.
