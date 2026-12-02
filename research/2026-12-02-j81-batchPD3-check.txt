@@ -1,0 +1,5 @@
+2 shot(s) seen in the log, 2 asked for
+--- shot 1: g5iLIN_spin256prog / spin256prog / kind fd
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel
+--- shot 2: g5iLIN2_spin256prog / spin256prog / kind fd
+  compute read-back 1: FAIL: 8 of 520 words right, 256 differ from the sentinel

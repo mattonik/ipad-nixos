@@ -1433,3 +1433,7 @@ Builder: `J81_RT_LINEAR=1` (new) writes the linear PBE words for the payload's r
 ## Batch PD3 prepared (2026-12-02, module h117): the triangle on the panel
 
 Module h117 = h116 + `f3draw3` (HOST WRITE to the display framebuffer, CPU only): the 32 x 32 linear 3D target (F3_TGT, RGBA8 bytes) scaled by an integer factor to the framebuffer at (x0, y0) (blob header +0x3c0/+0x3c4/+0x3c8; default (64, 64) x8); runner kind `fd` = a 3D shot (level 16) + f3draw3 as the last step. Blobs `g5iLIN` (x8 at (64, 64)) and `g5iLIN2` (x12 at (400, 400)) are g5i with the builder defaults (0x628 = 0x402, 0xfd8 = 4) and `J81_RT_LINEAR=1`. The GPU renders into our own memory and the CPU copies (the GPU cannot write the display framebuffer: batch FB5). `boot/j81_batch_pd3.sh`: dashboard stopped, photograph the panel.
+
+### Batch PD3 result (2026-12-02, module h117, log `j81-gpu-run-20261129-multi-pd31`): the 3D triangle drawn to the panel
+
+Check `research/2026-12-02-j81-batchPD3-check.txt`. Both shots rendered on the GPU (g2r: 0x388 clear words + 0x78 = 120 triangle words 0xff00ff00, first triangle word at index 0x108 = row 8, x 8: the LINEAR target) and the CPU step f3draw3 reported ok = 1: shot 1 wrote 0x10000 pixels (256 x 256, x8) at (64, 64), shot 2 wrote 0x24000 pixels (384 x 384, x12) at (400, 400) in the 1536 x 2048 framebuffer (first target word 0xff0000ff, the red clear). The GPU renders into our own memory, the CPU copies (the GPU cannot write the display). The panel should show a red square with a green right triangle at both places (photograph).
