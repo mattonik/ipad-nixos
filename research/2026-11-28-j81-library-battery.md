@@ -1285,3 +1285,13 @@ Check `research/2026-12-02-j81-batchPA-check.txt`; six shots, no hang, g5iF (0x6
 | **Z3** | terminate-only stream + TE1 zeroed (PM+0xb0/0xb4) | stalls; **TEXAS 0x1430 = 0x0000d001 (zero in every other shot): the TE1 read happens and faults**, but the 3D still parks (no render) |
 | Z4 | triangle + ALIST1 zeroed | stalls, no fault |
 **Reading:** zeroing ALIST1 changes nothing and raises no fault: the PM's ALIST walk / page return is not reached in the stalled non-empty case (or ALIST1 is latched earlier); the TE1 read does happen. The PM set is untouched during the stall (no free-list or block-list change); in the completed empty-tile render only PM control word +0 flips to 1. So the stall is between "TE1 control-stream read" and "end of macrotile": something the ISP does for a non-empty tile after reading its stream.
+
+### Batch BU result (2026-12-02, module h111, log `j81-gpu-run-20261129-multi-bu1`): the compute store budget is large; all PASS
+
+Check `research/2026-12-02-j81-batchBU-check.txt`; six shots, no hang. blfillrepR = 4R workgroups x 256 lanes, workgroup g stores g >> 2 into quarter (g & 3) of the output page; every word R - 1 = all workgroups ran to the end:
+| R | workgroups | threads | useqwait + pad 50 (0x9) | pad 300 alone (0x1) |
+|---|---|---|---|---|
+| 16 | 64 | 16 K | PASS 1024/1024 | PASS 1024/1024 |
+| 256 | 1024 | 262 K | PASS 1024/1024 | PASS 1024/1024 |
+| 2048 | 8192 | 2.1 M | PASS 1024/1024 | PASS 1024/1024 |
+Every word equals R - 1 in all six shots (the last workgroups completed): 8192 workgroups of 256 lanes finish inside the existing delay recipes, including pad 300 alone (about 0.5-0.84 ms), as the multi-wave model of request 83 predicts (only the last wave must fit). A full frame (1536 x 2048) is 2048 row-workgroups of 256 lanes x 6 pixels, well inside the tested size. The remaining blocker for on-screen GPU 2D is the display memory access (request 86), not the cut-off.
