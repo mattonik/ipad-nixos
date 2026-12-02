@@ -72,6 +72,21 @@ def k_blfillcs(n, k):
     return t, 8
 
 
+def k_blfillrep(n, r):
+    """Store-budget kernel (request 83 J3): 4 r workgroups of n lanes; workgroup g stores (g >> 2) into quarter (g & 3) of the output page at word lane + 256 * (g & 3)
+    (n = 256: the whole page). If every workgroup runs, all words end up r - 1 (the last wave to run decides which value, so the count of words equal to r - 1 and the
+    maximum value show how many workgroups completed before the cut-off)."""
+    st = 7
+    t = [("prologue, common-store form (thread count at dword 2)", kl.prologue(1, True)), (f"start the mask stack in r{st}", kl.push_init(st)),
+         ("r1 = threadgroup word 0 (workgroup ID x)", kl.tg_load(1)), ("wait for the load", kl.WAIT),
+         ("r3 = 3", kl.mov_imm(3, 3)), ("r2 = r1 & 3 (quarter)", kl.alu2(kl.AND, 2, 1, 3)), ("r1 = r1 >> 2 (repetition)", kl.shift_imm(1, 1, 2, right=True)),
+         ("r2 = r2 << 10 (quarter * 1024 bytes)", kl.shift_imm(2, 2, 10)), ("r3 = r0 << 2", kl.shift_imm(3, 0, 2)), ("r2 = r2 + r3 (byte offset)", kl.alu2(kl.IADD, 2, 2, 3)),
+         ("skip when no lane is active", kl.JMP_NONE, 'epi'),
+         *kl.address(4, 0, 2, "out + r2"), ("store r1 (repetition) -> [r4:r5]", kl.mem(True, kl.U32, 1, 4)),
+         'epi', (f"epilogue: pop the mask stack r{st} (last-read)", kl.pop_final(st)), ("jump to the end word", kl.JMP, 'end')]
+    return t, 8
+
+
 def blend_ref(s, d):
     """Premultiplied src-over per word, two channels per 32-bit lane (0x00ff00ff), exactly the kernel's arithmetic."""
     m, bias = 0x00FF00FF, 0x00800080
@@ -132,6 +147,8 @@ add("blfill4x256", k_blfill, (256, 1, 1024, FILL_COLOUR), 1, True, 4, 256, (), r
 add("blrows1024", k_blfill, (1, 1, 4, FILL_COLOUR), 1, True, 1024, 1, (), lambda i: FILL_COLOUR if i < 1024 else None, 1024, "fill: 1024 workgroups of one lane (group count above the proven 64)")
 add("blfillcs4x256", k_blfillcs, (256, 1), 2, True, 4, 256, ('o',), rows(256, 1, 4, 1024), 1024, "fill with stride and colour from the common store (request 82): 4 rows x 256 lanes on the output page", args=(kl.OUT_VA, FILL_COLOUR, 1024))
 add("blfbfill", k_blfillcs, (256, 1), 2, True, 256, 256, ('o',), lambda i: None, 8, "the framebuffer fill image (request 82): 256 rows x 256 lanes, dst/colour/stride/lanes/rows patched by f3fb; the output page stays the sentinel", args=(kl.OUT_VA, FILL_COLOUR, 1024))
+for _r in (16, 256, 2048):
+    add(f"blfillrep{_r}", k_blfillrep, (256, _r), 1, True, 4 * _r, 256, (), (lambda r: lambda i: r - 1 if i < 1024 else None)(_r), 1024, f"store budget: {4 * _r} workgroups x 256 lanes, every word r - 1 = {_r - 1} when all complete")
 add("blcopy2x64k2", k_blcopy, (64, 2), 2, True, 2, 64, ('a',), lambda i: kl.a_val(i) if i < 256 else None, 264, "copy: 2 rows x 64 lanes x 2 pixels from the heap input A to the output page", src_words=256)
 add("blblend1x64", k_blblend, (), 2, False, 1, 64, ('a',), lambda i: blend_ref(blend_src(i), kl.SENTINEL) if i < 64 else None, 72, "premultiplied src-over of 64 src pixels over the sentinel destination", src_fn=blend_src)
 

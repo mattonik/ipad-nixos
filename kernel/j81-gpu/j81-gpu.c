@@ -2888,7 +2888,7 @@ useq_done:;
 		rgn_snap[i] = f3_rd(F3_RGN + 4 * i);
 	for (i = 0; i < 512; i++)
 		tpc_snap[i] = f3_rd(F3_TPC + 4 * i);
-	if (f3_rd(F3_FLAGS) & 0x1c000) {	/* h108 (request 81 ranks 3-5, blob flags bits 14/15/16): host patches of the TA's output before the 3D kick, then an SLC flush + invalidate */
+	if (f3_rd(F3_FLAGS) & 0xdc000) {	/* h108 (request 81 ranks 3-5, blob flags bits 14/15/16): host patches of the TA's output before the 3D kick, then an SLC flush + invalidate */
 		u32 fl = f3_rd(F3_FLAGS), v, k;
 
 		if (fl & 0x4000) {	/* tile 0's region flag 0x90 -> 0xb0 (the empty-tile flag): the 3D should then behave like the empty scene */
@@ -2901,6 +2901,14 @@ useq_done:;
 			for (k = 0; k < 0x100; k += 4)
 				f3_g1_put(F3_PMPOOL + 0x1e000 + k, f3_rd(F3_PMPOOL + 0x1f000 + k));
 			f3_g1_put(F3_PMPOOL + 0xc004, 0x409);
+		}
+		if (fl & 0x40000) {	/* h111 (request 85 rank 3, blob flag bit 18): ALIST1 source zeroed: PM control + 0x110/0x114 (= S + 0x90, register 0x1280) */
+			f3_g1_put(F3_PMSET + 0x110, 0);
+			f3_g1_put(F3_PMSET + 0x114, 0);
+		}
+		if (fl & 0x80000) {	/* h111 (request 85 rank 4, blob flag bit 19): TE1 zeroed: PM control + 0xb0/0xb4 (= S + 0x30, register 0x1270) */
+			f3_g1_put(F3_PMSET + 0xb0, 0);
+			f3_g1_put(F3_PMSET + 0xb4, 0);
 		}
 		wmb();
 		writel(1, core_regs + 0x3818);
@@ -3501,6 +3509,21 @@ static int f3_g2pq(void)
 		f3.m2[i] = f3_rd(base + 32 * (g2pq_at & 1) + 4 * i);
 	g2pq_at = g2pq_at >= 3 ? 0 : g2pq_at + 1;
 	f3.m2sel = 90;
+	return 0;
+}
+
+/* g2pm (read only, request 85 rank 1, h111): the PM set: control +0..+0x3f, block list +0x4000..+0x403f, free list +0x8000..+0x803f, 8 words per call, 6 calls, then wraps. m2sel 93, label mPM */
+static u32 g2pm_at;
+static int f3_g2pm(void)
+{
+	u32 i, base = F3_PMSET + (g2pm_at < 2 ? 0 : g2pm_at < 4 ? 0x4000 : 0x8000) + 32 * (g2pm_at & 1);
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = f3_rd(base + 4 * i);
+	g2pm_at = g2pm_at >= 5 ? 0 : g2pm_at + 1;
+	f3.m2sel = 93;
 	return 0;
 }
 
@@ -4537,6 +4560,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2wd();
 	else if (sysfs_streq(buf, "g2pq"))
 		ret = f3_g2pq();
+	else if (sysfs_streq(buf, "g2pm"))
+		ret = f3_g2pm();
 	else if (sysfs_streq(buf, "g2sr"))
 		ret = f3_g2sr();
 	else if (sysfs_streq(buf, "g2rr"))
@@ -4745,8 +4770,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 92)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : f3.m2sel == 90 ? "PQ" : f3.m2sel == 91 ? "FB" : f3.m2sel == 92 ? "FI" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 93)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : f3.m2sel == 90 ? "PQ" : f3.m2sel == 91 ? "FB" : f3.m2sel == 92 ? "FI" : f3.m2sel == 93 ? "PM" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)

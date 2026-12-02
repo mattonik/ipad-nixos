@@ -27,11 +27,11 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
             if m: got += [int(x, 16) for x in m.group(1).split(",")]
     failed = [l for l in lines if l.startswith("stage=failed")]
     print(f"--- shot {n}: {blob} / {cn} / kind {kind}")
-    for k, blk in enumerate((got[:rw], got[rw:2 * rw]), 1) if kind in ("g", "h", "x", "v", "w", "y", "z", "u", "k", "l", "n", "p", "q", "e", "r", "s", "f") else [(1, got[:rw])]:
+    for k, blk in enumerate((got[:rw], got[rw:2 * rw]), 1) if kind in ("g", "h", "x", "v", "w", "y", "z", "u", "k", "l", "n", "p", "q", "e", "r", "s", "f", "ff") else [(1, got[:rw])]:
         if len(blk) < rw: print(f"  compute read-back {k}: only {len(blk)} of {rw} words"); continue
         bad = [i for i in range(rw) if blk[i] != want[i]]
         print(f"  compute read-back {k}: {'PASS' if not bad else 'FAIL'}: {rw - len(bad)} of {rw} words right, {sum(1 for w in blk if w != 0xdead0001)} differ from the sentinel")
-    if kind in ("g", "h", "x", "v", "w", "y", "z", "u", "k", "l", "n", "p", "q", "e", "r", "s", "f"):
+    if kind in ("g", "h", "x", "v", "w", "y", "z", "u", "k", "l", "n", "p", "q", "e", "r", "s", "f", "ff"):
         for st, title in (("f3x1a", "f3x1a (0x130, BIF bank0 0x12b0/0x12b8, bank1 0x12c0/0x12c8, BIF_MMU_STATUS 0x12d0, TEXAS 0x1430/0x1438)"), ("f3x1c", "f3x1c (high words 0x12b4 0x12bc 0x12c4 0x12cc 0x12d4 0x1434 0x143c 0x1294)"), ("f3x1b", "f3x1b (0x1288 0x1290 0x13e0 0xb50 0xb54 0x1200 0x130 0xb10)")):
             last = None
             for l in lines:
@@ -39,7 +39,7 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
                     m = re.search(r" mX.=([0-9a-f,]+)", l)
                     if m: last = m.group(1)
             if last: print(f"  {title}: {last}")
-    if kind in ("n", "p", "q", "e", "r", "s", "f"):
+    if kind in ("n", "p", "q", "e", "r", "s", "f", "ff"):
         mt = []
         for l in lines:
             m = re.search(r" mMT=([0-9a-f,]+)", l)
@@ -56,17 +56,17 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
             m = re.search(r" mEV=([0-9a-f,]+)", l)
             if m: ev = m.group(1)
         if ev: print("  g2evr (consumer, producer, nz words, first nz off/value, last nz off/value, ctl+0x14):", ev)
-    if kind in ("p", "q", "e", "r", "s", "f"):
+    if kind in ("p", "q", "e", "r", "s", "f", "ff"):
         for key, title in (("mMR", "g2mr (0xf20 0xf24 0xf28 0xf18 0xc38 0xc40 0x130 0x138 at the stall)"),):
             for l in lines:
                 m = re.search(r" " + key + r"=([0-9a-f,]+)", l)
                 if m: print(f"  {title}: {m.group(1)}")
-        for key, title in (("mSR", "S record PM+0x80..0x13f"), ("mEX", "event ring words 40..71"), ("mPQ", "pool+0x3f000 w0-15 | pool+0x5000 w0-15"), ("mWD", "watchdog state (BLK28 w0-7 | BLK28 w8,9 + 3D 0x730,0x734,0x738,0x778,0x77c,0x780 | TA/CL busy,flag + 3D 0x724,0x728,0x72c,0x73c | DM ctx0..3 w0-7)"), ("mRR", "regs 0x1268 0x1270 0x1280 0x2e0 0x230 0x218 0x398 0x130")):
+        for key, title in (("mSR", "S record PM+0x80..0x13f"), ("mEX", "event ring words 40..71"), ("mPQ", "pool+0x3f000 w0-15 | pool+0x5000 w0-15"), ("mPM", "PM set: control +0/+0x20, block list +0x4000/+0x4020, free list +0x8000/+0x8020 (first 6: TA end, last 6: stall)"), ("mWD", "watchdog state (BLK28 w0-7 | BLK28 w8,9 + 3D 0x730,0x734,0x738,0x778,0x77c,0x780 | TA/CL busy,flag + 3D 0x724,0x728,0x72c,0x73c | DM ctx0..3 w0-7)"), ("mRR", "regs 0x1268 0x1270 0x1280 0x2e0 0x230 0x218 0x398 0x130")):
             parts = []
             for l in lines:
                 m = re.search(r" " + key + r"=([0-9a-f,]+)", l)
                 if m: parts.append(m.group(1))
-            if parts: print(f"  {title} (8 per line): " + " | ".join(parts[-6 if key == 'mSR' else -4 if key == 'mEX' else -7 if key == 'mWD' else -4 if key == 'mPQ' else -1:]))
+            if parts: print(f"  {title} (8 per line): " + " | ".join(parts[-6 if key == 'mSR' else -4 if key == 'mEX' else -7 if key == 'mWD' else -4 if key == 'mPQ' else -12 if key == 'mPM' else -1:]))
         for key, title in (("mED", "event ring buffer words"), ("mRH", "region header words")):
             parts = []
             for l in lines:
@@ -77,7 +77,7 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
         for l in lines:
             m = re.search(r" mCR=([0-9a-f,]+)", l)
             if m: print("  g3clkr (OR of CLK_STATUS, n bit10, last bit10, n bit23, last bit23, TIMER t0, t1, first):", m.group(1))
-    if kind in ("g", "h", "x", "v", "w", "y", "z", "u", "k", "l", "n", "p", "q", "e", "r", "s", "f"):
+    if kind in ("g", "h", "x", "v", "w", "y", "z", "u", "k", "l", "n", "p", "q", "e", "r", "s", "f", "ff"):
         for key, title in (("mKo", "g2fr"), ("mKp", "g2p last"), ("mKq", "g2r (good, sentinel, other, first bad idx, its value, word0, last word, word1)"), ("mKx", "g2ev2 (hits, then offset/next word pairs)")):
             v = []
             for l in lines:
@@ -86,7 +86,7 @@ for n, ((blob, cn, kind), lines) in enumerate(zip(shots, parts), 1):
                     if m: v.append(m.group(1))
             if v and key in ("mPD", "mRD", "mAX", "mRG", "mPF", "mCK", "mCW"): print(f"  {title}: " + " | ".join(v))
             elif v: print(f"  {title}: {v[-1]}")
-    if kind in ("h", "x", "v", "w", "y", "z", "u", "k", "l", "n", "p", "q", "e", "r", "s", "f"):
+    if kind in ("h", "x", "v", "w", "y", "z", "u", "k", "l", "n", "p", "q", "e", "r", "s", "f", "ff"):
         ctx = []
         for l in lines:
             if l.startswith("stage=after-write-g2ctx"):
