@@ -1470,3 +1470,16 @@ Check output: `research/2026-12-02-j81-batchld2-check.txt`. Only shot 1 (160x160
 - The tile size is 32 px, so 129..160 px are all 5x5 tiles. The break is therefore between **4x4 tiles (128) and 5x5 tiles (160)**, not a byte-size or pool limit (160x160x4 = 100 KiB).
 - Hypothesis (untested): the per-ISP tile-slot count RGX 0xfd8 = 4 (blob header +0x88) that fixed the 32x32 case; with more than 4 tiles per axis the value 4 may be too small. Earlier: 1-5 render, 0 and 8 stall (threshold 6-8) on the 1-tile case, so it needs re-testing with 5x5 tiles.
 - Next: 160x160 with 0xfd8 = 5, 6, 8 (one boot, three shots), and a 128 control.
+
+## Batch LD3 (2026-12-02) and the 128 vs 160 comparison
+
+LD3 (160x160, 0xfd8 = 5/6/8, then a 128 control): shot 1 (0xfd8 = 5) failed at g2fr with `g2fr-ta-not-done` (the TA stamp never came) and the run ended; 0xfd8 = 6 and 8 did not run. So 0xfd8 = 5 does not help at 160 and makes the TA fail earlier than the plain 160 run (which reached the 3D stall). The tile-slot hypothesis is not ruled out for 6/8 but looks unlikely.
+
+Blob diff 128 -> 160 (21 words): only the size-dependent words changed, all as the resize formulas predict: rt_w/h (0x80 -> 0xa0), size 0x4000 -> 0x6400, scale floats, clip (0x7f -> 0x9f), PBE linestride (0xfc -> 0x13c), TA tiling 0x3003 -> 0x4004, TERMINATE0 0xc0003 -> 0x100004, REGION_CLIP 3 -> 4, viewport 64.0 -> 80.0. The macrotile grid (0xf18 = 0x00040004), region headers, TPC and ISP_RGN are identical by design.
+
+TA output comparison (LD1 shot 2 = 128, LD2 shot 1 = 160, from the check files):
+- 128: tile-0 flag byte 0xb0, pool pages used 0, S record +0x80 region differs; event ring producer 3, firmware context advances.
+- 160: tile-0 flag 0x90, 21 pool words, producer 4 (extra ring entry, last word 0x81810581), firmware context frozen. This TA output equals the 32x32 working fingerprint (0x90 / 0x15 / producer 3) except for the extra ring entry.
+- 64 (LD1 shot 1) shows the normal 0x90 fingerprint too.
+- So 128 is NOT a clean control for a normal non-empty tile 0: its TA output differs (0xb0, no pool use), probably because the scaled triangle covers tile 0 differently. 64 is the real working case.
+- Conclusion: the break is between 64 (2x2 tiles) and 160 (5x5), and the first ladder's "128 works" is weaker than it looked. Untested: 96 (3x3 tiles) and a 128 with the triangle kept at the 64x64 size.
