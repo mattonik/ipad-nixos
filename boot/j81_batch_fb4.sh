@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch FB4 (module h112): batch FB3 showed (a) the GPU READS the framebuffer fine at rows 0 and 700 and from normal kernel/coherent pages once the CPU has read its pattern back (the FB2 zeros were the CPU's write-combining writes not yet visible to the GPU), (b) row 2047 reads zeros. FB4: 1 blfbfillw = CPU pattern + readback, GPU fill 256 x 256 at (64, 64) 0xff3366cc, f3fbr CPU readback; 2 blcopyfbR64 = GPU read at (64, 64) WITHOUT a CPU pattern: does the GPU's fill persist (expected 0xff3366cc x 256)?; 3-5 blcopyfbR17/R18/R19 = pattern + GPU read at rows 1700, 1850, 1950 (where does the readable range end?); 6 blcopyfbR2 row 2047 again.
+cd "$(dirname "$0")/.." && STOPDASH=${STOPDASH-1} KEEPDASH=${KEEPDASH-} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h112} exec boot/j81_multishot_run.sh "$1" \
+  blfbfillw:blfbfill:bw blcopyfbR64:blcopy2x64k2:fr blcopyfbR17:blcopy2x64k2:fc blcopyfbR18:blcopy2x64k2:fc blcopyfbR19:blcopy2x64k2:fc blcopyfbR2:blcopy2x64k2:fc

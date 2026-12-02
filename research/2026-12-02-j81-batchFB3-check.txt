@@ -1,0 +1,11 @@
+5 shot(s) seen in the log, 5 asked for
+--- shot 1: blcopyfbw / blcopy2x64k2 / kind fc
+  compute read-back 1: PASS: 264 of 264 words right, 256 differ from the sentinel
+--- shot 2: blcopyfbN / blcopy2x64k2 / kind fc
+  compute read-back 1: PASS: 264 of 264 words right, 256 differ from the sentinel
+--- shot 3: blcopyfbC / blcopy2x64k2 / kind fc
+  compute read-back 1: PASS: 264 of 264 words right, 256 differ from the sentinel
+--- shot 4: blcopyfbR0 / blcopy2x64k2 / kind fc
+  compute read-back 1: PASS: 264 of 264 words right, 256 differ from the sentinel
+--- shot 5: blcopyfbR2 / blcopy2x64k2 / kind fc
+  compute read-back 1: FAIL: 8 of 264 words right, 256 differ from the sentinel

@@ -1299,3 +1299,15 @@ Every word equals R - 1 in all six shots (the last workgroups completed): 8192 w
 ## Request 86 result and batch FB3 (prepared 2026-12-02, not yet run)
 
 Request 86: the GPU probably cannot access iBoot's display carve-out (memory-side block, not proven; translation, MMU and coherency do not fit: the VA translated, no fault, the job completed, reads zero, writes vanish; our own region works both ways with the same flags and barriers). The node's reg is the scanned buffer (CPU writes show). No public source for pre-M1 per-master carve-outs (PongoOS tz.c TZ0/TZ1 at gIOBase + 0x480, m1n1 mcc.c M1+ only). Workaround W1: the GPU renders into memory we own and the CPU copies damage rectangles to the framebuffer in a separate step (full frame 12 MiB about 3-6 ms from a cacheable source; a 256 x 256 rectangle about 0.1 ms; Orchard's A10 does the same); W2 scanout of a GPU buffer through disp0/ADBE needs eDP board nodes and approval; W3 (lifting TZ/MCC in Pongo) not recommended. Module h112 (h111 + f3fbw CPU readback + blob flags 0x100000/0x200000 replacing PTE 0 of the framebuffer mapping by a test page: a normal kernel page / a second dma_alloc_coherent page) and batch FB3 (kind fc): CPU readback of its own pattern, GPU read of a normal kernel page, GPU read of a second coherent page, framebuffer rows 0 and 2047.
+
+### Batch FB3 result (2026-12-02, module h112, log `j81-gpu-run-20261129-multi-fb3`): the GPU CAN read the framebuffer
+
+Check `research/2026-12-02-j81-batchFB3-check.txt`. f3fbw now reads the CPU's own pattern back (mFB = 10008000, 1000801f, 1000803e, ...: the CPU write lands).
+| shot | GPU read test (256 words through VA 0x4000_0000) | result |
+|---|---|---|
+| 1 blcopyfbw (framebuffer (64, 700), same as FB2 but with the CPU readback) | **PASS 264/264** (FB2: zeros) |
+| 2 N (PTE 0 = a normal kernel page, get_zeroed_page + dma_map_single) | PASS |
+| 3 C (a second dma_alloc_coherent page) | PASS |
+| 4 R0 (framebuffer row 0) | **PASS** |
+| 5 R2 (framebuffer row 2047) | FAIL (zeros) |
+So (a) the FB2 zeros were the CPU's write-combining writes not yet visible to the GPU: reading the pattern back from the CPU (which drains the write buffer) makes the GPU see it; wmb/DSB alone was not enough for the ioremap_wc mapping; (b) the GPU reaches normal RAM outside our region; (c) the framebuffer is GPU-readable at rows 0 and 700 but row 2047 (offset 0xBFE800, near the top of the 12 MiB buffer, phys 0x8_7dcdc800) reads zeros: a sub-range (the top, near 0x8_7dc00000?) may be protected, or the last row/page mapping is wrong. The FB fills (batch FB) wrote at (64, 64) and (512, 256) but the CPU read zeros and the panel stayed unchanged: whether GPU WRITES reach the framebuffer is not yet established (FB4: GPU fill with the CPU pattern/readback first, then a GPU read of the same area without a CPU pattern, plus rows 1700, 1850, 1950).

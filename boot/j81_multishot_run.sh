@@ -67,6 +67,8 @@ for shot in "$@"; do
     x) body=$(g_steps $Q 2);;
     v) body=$(g_steps $Q 3);;
     b) body=$(c_steps $Q); body=${body/ f3j1 / f3fb }; body=${body/ f3j2z/ f3j2z f3fbr f3fbi};;   # framebuffer fill (request 82): f3fb replaces f3j1 (GPU fill of the rectangle in the blob header), f3fbr reads the corners back in a step of its own
+    bw) body=$(c_steps $Q); body=${body/ f3j1 / f3fbw f3fb }; body=${body/ f3j2z/ f3j2z f3fbr f3fbi};;   # framebuffer fill with a CPU pattern (and readback, which drains the write-combining buffer) first
+    fr) body=$(c_steps $Q); body=${body/ f3j1 / f3fbi f3fbc }; body=${body/ f3j2z/ f3j2z f3fbi};;   # GPU read of the framebuffer WITHOUT a CPU pattern write (what the GPU left there)
     fc) body=$(c_steps $Q); body=${body/ f3j1 / f3fbi f3fbw f3fbc }; body=${body/ f3j2z/ f3j2z f3fbi};;   # framebuffer GPU read test (h110): f3fbi (mapping facts), f3fbw (CPU pattern into the framebuffer), f3fbc (the blcopy job reads it through the GPU mapping into the output page)
     ff) body=$(g_steps $Q 17);;   # f + g2pm x6 at the TA end and at the stall (request 85)
     f) body=$(g_steps $Q 16);;   # r + g2pq x4 at the stall (request 81: host patches blob flags 0x4000/0x8000/0x10000, probe write mode, EOR poll)
