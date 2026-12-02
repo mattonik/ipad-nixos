@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch PD (module h115, request 88 ranks 1-3): the one TE-side scene field the 3D reloads from S that the triangle never fills: S+0x70 (PM control + 0xf0, register 0x1420) reads 0 in both scenes while its VCE companion S+0x50 = 0xc000. Kind fx = ff + g2pr (RGX 0x1400..0x1428 and PM+0x4040/0x4044) at the TA end and at the stall. 1 g5iF control + reads, 2 S1 = S+0x70 <- 0x4000, 3 S2 = S+0x70 <- 0xc000, 4 S3 = S+0x98 <- 0x4000, 5 S4 = S+0x70 and S+0x98 <- 0xc000, 6 S5 = H0 (tile 0 empty, renders): the same registers after a completed render.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h115} exec boot/j81_multishot_run.sh "$1" \
+  g5iF_spin256prog:spin256prog:fx g5iFS1_spin256prog:spin256prog:fx g5iFS2_spin256prog:spin256prog:fx g5iFS3_spin256prog:spin256prog:fx g5iFS4_spin256prog:spin256prog:fx g5iFS5_spin256prog:spin256prog:fx

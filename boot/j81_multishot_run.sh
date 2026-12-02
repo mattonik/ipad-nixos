@@ -26,6 +26,7 @@ g_steps() {
   s="$s f3j2r"; for i in $(seq 1 $q); do s="$s f3j2q"; done
   s="$s g1pm g1ta"; for i in $(seq 1 12); do s="$s g1p"; done
   if [ $x -ge 17 ]; then for i in $(seq 1 6); do s="$s g2pm"; done; fi   # ... and at the TA end
+  if [ $x -ge 18 ]; then s="$s g2pr"; fi   # request 88
   if [ $x -ge 10 ]; then for i in $(seq 1 8); do s="$s g1mt"; done; fi   # request 69 rank 1: the macrotile array after the TA (aux page 0, 64 words)
   if [ $x -ge 4 ]; then s="$s g1mk g1pb"; fi
   if [ $x -ge 7 ]; then for i in $(seq 1 8); do s="$s g1pf"; done; fi   # request 61: the first primitive block
@@ -45,6 +46,7 @@ g_steps() {
   if [ $x -ge 12 ]; then for i in $(seq 1 6); do s="$s g2sr"; done; s="$s g2rr"; fi
   if [ $x -ge 14 ]; then for i in $(seq 1 7); do s="$s g2wd"; done; fi
   if [ $x -ge 17 ]; then for i in $(seq 1 6); do s="$s g2pm"; done; fi   # request 85 rank 1: the PM set (control, block list, free list) at the stall
+  if [ $x -ge 18 ]; then s="$s g2pr"; fi
   if [ $x -ge 16 ]; then for i in $(seq 1 4); do s="$s g2pq"; done; fi   # request 81 rank 2: pool + 0x3f000 (ALIST leaf) and pool + 0x5000 words 0..15 at the stall   # request 72 rank 2: the watchdog's host-visible state (BLK28, 3D engine block, DM runner contexts) at the stall   # request 71: the whole S record (PM +0x80..0x13f) and the PM catalogue/config registers at the stall
   if [ $x -eq 13 ] || [ $x -eq 15 ]; then s="$s g2p g2p g2p g2p g2p g2p g2p g2p g2p g2p g2p g2p"; fi   # request 71 rank 1: extra settle time at the stall for the firmware watchdog (lockup detector blob)
   s="$s g2r"; if [ $x -ge 3 ]; then for i in $(seq 1 128); do s="$s g2tgt"; done; fi; s="$s g2x g2x"; for i in $(seq 1 27); do s="$s g2t"; done
@@ -70,6 +72,7 @@ for shot in "$@"; do
     bw) body=$(c_steps $Q); body=${body/ f3j1 / f3fbw f3fb }; body=${body/ f3j2z/ f3j2z f3fbr f3fbi};;   # framebuffer fill with a CPU pattern (and readback, which drains the write-combining buffer) first
     fr) body=$(c_steps $Q); body=${body/ f3j1 / f3fbi f3fbc }; body=${body/ f3j2z/ f3j2z f3fbi};;   # GPU read of the framebuffer WITHOUT a CPU pattern write (what the GPU left there)
     fc) body=$(c_steps $Q); body=${body/ f3j1 / f3fbi f3fbw f3fbc }; body=${body/ f3j2z/ f3j2z f3fbi};;   # framebuffer GPU read test (h110): f3fbi (mapping facts), f3fbw (CPU pattern into the framebuffer), f3fbc (the blcopy job reads it through the GPU mapping into the output page)
+    fx) body=$(g_steps $Q 18);;   # ff + g2pr at the TA end and at the stall (request 88: PM catalogue companions 0x1400..0x1428)
     ff) body=$(g_steps $Q 17);;   # f + g2pm x6 at the TA end and at the stall (request 85)
     f) body=$(g_steps $Q 16);;   # r + g2pq x4 at the stall (request 81: host patches blob flags 0x4000/0x8000/0x10000, probe write mode, EOR poll)
     r) body=$(g_steps $Q 14);;   # q + g2wd x7 at the stall (request 72 rank 2); with a poll-probe blob (flag 0x2000) = request 72 rank 1

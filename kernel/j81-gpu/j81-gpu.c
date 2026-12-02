@@ -2916,7 +2916,7 @@ useq_done:;
 		rgn_snap[i] = f3_rd(F3_RGN + 4 * i);
 	for (i = 0; i < 512; i++)
 		tpc_snap[i] = f3_rd(F3_TPC + 4 * i);
-	if (f3_rd(F3_FLAGS) & 0x1cdc000) {	/* h108 (request 81 ranks 3-5, blob flags bits 14/15/16): host patches of the TA's output before the 3D kick, then an SLC flush + invalidate */
+	if (f3_rd(F3_FLAGS) & 0x7cdc000) {	/* h108 (request 81 ranks 3-5, blob flags bits 14/15/16): host patches of the TA's output before the 3D kick, then an SLC flush + invalidate */
 		u32 fl = f3_rd(F3_FLAGS), v, k;
 
 		if (fl & 0x4000) {	/* tile 0's region flag 0x90 -> 0xb0 (the empty-tile flag): the 3D should then behave like the empty scene */
@@ -2942,6 +2942,10 @@ useq_done:;
 			f3_g1_put(F3_PMAUX, 0x80000000u);
 		if (fl & 0x1000000)	/* h114 (request 87 rank 8, bit 24): PM control +0 <- 1 as after a completed render */
 			f3_g1_put(F3_PMSET, 1);
+		if (fl & 0x2000000)	/* h115 (request 88 rank 2, blob flag bit 25): S + 0x70 (PM control + 0xf0, the TE catalogue's companion, register 0x1420) <- header +0x3dc */
+			f3_g1_put(F3_PMSET + 0xf0, f3_rd(F3_HDR + 0x3dc));
+		if (fl & 0x4000000)	/* h115 (request 88 rank 3, bit 26): S + 0x98 (PM control + 0x118, register 0x1428) <- header +0x3d4 */
+			f3_g1_put(F3_PMSET + 0x118, f3_rd(F3_HDR + 0x3d4));
 		if (fl & 0x40000) {	/* h111 (request 85 rank 3, blob flag bit 18): ALIST1 source zeroed: PM control + 0x110/0x114 (= S + 0x90, register 0x1280) */
 			f3_g1_put(F3_PMSET + 0x110, 0);
 			f3_g1_put(F3_PMSET + 0x114, 0);
@@ -3564,6 +3568,22 @@ static int f3_g2pm(void)
 		f3.m2[i] = f3_rd(base + 4 * i);
 	g2pm_at = g2pm_at >= 5 ? 0 : g2pm_at + 1;
 	f3.m2sel = 93;
+	return 0;
+}
+
+/* g2pr (read only, request 88 rank 1, h115): RGX 0x1400, 0x1408, 0x1410, 0x1418, 0x1420, 0x1428 (the PM catalogue companions the scene load reloads from S) and the PM feedback words F3_PMSET + 0x4040/0x4044. m2sel 94, label mPR */
+static int f3_g2pr(void)
+{
+	static const u16 off[6] = { 0x1400, 0x1408, 0x1410, 0x1418, 0x1420, 0x1428 };
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 6; i++)
+		f3.m2[i] = readl(core_regs + off[i]);
+	f3.m2[6] = f3_rd(F3_PMSET + 0x4040);
+	f3.m2[7] = f3_rd(F3_PMSET + 0x4044);
+	f3.m2sel = 94;
 	return 0;
 }
 
@@ -4611,6 +4631,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2pq();
 	else if (sysfs_streq(buf, "g2pm"))
 		ret = f3_g2pm();
+	else if (sysfs_streq(buf, "g2pr"))
+		ret = f3_g2pr();
 	else if (sysfs_streq(buf, "g2sr"))
 		ret = f3_g2sr();
 	else if (sysfs_streq(buf, "g2rr"))
@@ -4819,8 +4841,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 93)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : f3.m2sel == 90 ? "PQ" : f3.m2sel == 91 ? "FB" : f3.m2sel == 92 ? "FI" : f3.m2sel == 93 ? "PM" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 94)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : f3.m2sel == 90 ? "PQ" : f3.m2sel == 91 ? "FB" : f3.m2sel == 92 ? "FI" : f3.m2sel == 93 ? "PM" : f3.m2sel == 94 ? "PR" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)
