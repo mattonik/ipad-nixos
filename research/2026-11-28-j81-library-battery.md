@@ -1319,3 +1319,13 @@ Check `research/2026-12-02-j81-batchFB4-check.txt`.
 - **Shot 1 (CPU pattern + readback at (64, 64), then the GPU fill of 256 x 256 with colour 0xff3366cc, then the CPU readback):** the CPU reads ZERO at all eight sample points after the job (corners and outside).
 - **Shot 2 (GPU read of (64, 64) without a CPU pattern):** the output page words differ from the sentinel and the CPU view is 0 as well: memory at (64, 64) holds zeros after the fill job. The pattern the CPU wrote there before the job is gone, so **the GPU fill WRITES, but the value written is 0, not 0xff3366cc**: the colour (common dword 2) or its patch (f3fb patches the blob copy at F3_HDR + 0x1248; f3_job copies the image from hdr + 0x1000) does not reach the kernel, or the stride/dst words are patched wrong. A black block at (64, 64) and a black band at (512, 256) may now be on the panel (user: the dashboard looks more readable).
 - Next: check how the colour reaches the kernel (the blfillcs output-page test passed with the colour in the image directly; the f3fb path patches it afterwards), and drain the CPU WC writes properly.
+
+### Batch FB5 result (2026-12-02, module h113, log `j81-gpu-run-20261129-multi-fb5`): the GPU can READ but not WRITE the display framebuffer
+
+Check `research/2026-12-02-j81-batchFB5-check.txt`. f3fb (GPU fill through the mapping at VA 0x4000_0000), the CPU reading the target directly:
+| shot | target | colour | CPU readback (TL, TR, BL, BR) |
+|---|---|---|---|
+| T1 | a second dma_alloc_coherent TEST page (PTE 0 replaced) | 0xff3366cc | **ff3366cc x 4** (outside pixel 0) |
+| T2 | a normal kernel page (get_zeroed_page + dma_map_single) | 0xff00cc66 | **ff00cc66 x 4** |
+| V1 | the REAL framebuffer, 256 x 200 block at (512, 1024) | 0xffff0000 | **0 x 8** (nothing written) |
+So the GPU fill and the colour patch work (the FB4 zeros were not the colour parameter), writes into ordinary RAM (our coherent page and a normal kernel page) are visible to the CPU, but **writes into the iBoot display framebuffer through the same mapping and flags never appear**, while GPU READS of it work (FB3/FB4, all rows). The display carve-out is readable but write-protected for the GPU (a memory-side write block; no fault). The dashboard 'sharper' look was not the GPU. Design: W1 (request 86): the GPU renders into memory we own, the CPU copies the damage rectangles to the framebuffer in a separate step. Remaining: the CPU write-visibility drain (a sparse readback is not always enough), the copy speed, and whether the user saw a red block on the panel (the CPU readback says no).

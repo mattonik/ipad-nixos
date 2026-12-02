@@ -1,0 +1,7 @@
+3 shot(s) seen in the log, 3 asked for
+--- shot 1: blfbT1 / blfbfill / kind b
+  compute read-back 1: PASS: 8 of 8 words right, 0 differ from the sentinel
+--- shot 2: blfbT2 / blfbfill / kind b
+  compute read-back 1: PASS: 8 of 8 words right, 0 differ from the sentinel
+--- shot 3: blfbV1 / blfbfill / kind b
+  compute read-back 1: PASS: 8 of 8 words right, 0 differ from the sentinel
