@@ -419,6 +419,42 @@ turn the declared constants into an iPad test until an upstream-maintained
 T8027 execution path exists and its author specifies a safe qualification
 procedure.
 
+### Stage 3 result: bounded safe static search (2026-12-02)
+
+The static search continued after the scaffold audit.  Its scope was public,
+read-only material only: Apple IPSW members, public source trees and public
+SecureROM-reference collections.  It did not execute an image, communicate
+with the iPad, or look for a way to bypass verified boot.
+
+| question | result | confidence and limit |
+|---|---|---|
+| Has a visible l41ka fork added an executable T8027 path? | **No visible evidence.** All 17 forks returned by GitHub's public fork API had the same SHA-256 (`d58943a…2c3f140`) for `src/rom-patcher/iBootPatcherSetup.cpp` as upstream.  None had a `case 0x8027` in its public dispatcher. | Strong for that file on each fork's default `public` branch at the time checked.  It says nothing about private, deleted or unpushed work. |
+| Is a public T8027 SecureROM dump available in the searched reference collections? | **Not found.** The public SecureROM collection found in the search lists A11, A10, A8X and older ROMs, not T8027. | Bounded negative result, not a claim that no copy exists anywhere.  Search terms were `T8027 SecureROM dump`, `T8027 bootrom`, and A12X/J320 GitHub variants. |
+| Can public J320 IPSW files substitute for a SecureROM dump? | **No.** They provide iBSS/iBEC and the iBoot-supplied DeviceTree, which execute *after* SecureROM. | Direct artifact-boundary observation.  They are valuable for board mapping but cannot reveal ROM-only heap/DFU control flow or a ROM vulnerability. |
+| Is the USB-DART evidence independently corroborated? | **Yes, at the location level only.** A public T8027 iBoot/fsboot log also names its USB bulk DART at `0x25d028000`, matching the J320 DeviceTree result. | Corroborates a hardware mapping; it does not demonstrate T8027 code execution. |
+
+Sources: [public SecureROM collection inventory](https://github.com/userlandkernel/ios-unstripped-kexts),
+[public T8027 fsboot log](https://gist.github.com/networkextension/44d8b9d12b66a18f3f1475a822f12c3d), and
+[l41ka fork network](https://github.com/0cyn/l41ka/network/members).
+
+#### What remains useful without touching hardware
+
+There is still productive static work, but it has a different purpose from
+finding an exploit:
+
+1. Compare J320 iBoot/DeviceTree across several public iPadOS releases to
+   separate stable SoC facts from build-specific configuration.
+2. Make the J320 evidence packet reproducible (artifact URLs, hashes,
+   extraction commands and the limited conclusions above) for an upstream
+   maintainer.
+3. Re-run this bounded fork/artifact survey when a relevant public T8027
+   update appears.
+
+None of those steps can answer the ROM-only questions that block Gate 1.  The
+safe static ceiling is now clear: it can make a future T8027 researcher faster
+and prevent unsafe guesses, but a verified T8027 DFU execution result must
+come from new upstream security research, not from further IPSW inspection.
+
 ### Inputs to collect
 
 Use one exact, publicly downloadable IPSW for the owned board and one known
