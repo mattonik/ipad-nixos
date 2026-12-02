@@ -352,6 +352,23 @@ register addresses, or SecureROM behaviour.  The T8027 image has explicit
 `t8027`, `j320`, and `j320x` identifiers where the A12 reference names
 `t8020` and `d321`; every such machine-specific value remains T8027 work.
 
+#### J320 versus J320x scope check
+
+The A1876 model number spans J320 and the 1-TB J320x, so both board
+DeviceTrees from the same `22G100` IPSW were compared as raw property maps.
+The result is unusually clean: both have **305 node paths**, with no
+node-only-on-one-board case, and only **10** properties differ.  The changes
+are the root identity (`J320AP`/`iPad8,5` versus `J320xAP`/`iPad8,6`), build
+timestamp/product identifier, PMP DRAM capacity, and memory-related XNU
+defaults (`kern.max_task_pmem`, `kern.maxvnodes`, and
+`device-perf-memory-class`).
+
+Therefore the Stage 1 USB, PCIe, DART, ANS, radio, touch, and display
+*topology* above applies to either capacity variant for this image.  Memory
+configuration and every boot component remain board-specific: a future
+J320x implementation must use its `j320x` boot images and retain its own
+memory settings rather than treating the two boards as binary-equivalent.
+
 ### Inputs to collect
 
 Use one exact, publicly downloadable IPSW for the owned board and one known
