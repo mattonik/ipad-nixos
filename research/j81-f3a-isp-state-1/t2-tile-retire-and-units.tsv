@@ -1,0 +1,34 @@
+section	item	empty tile (0xb0, renders)	non-empty tile, terminate-only stream (stalls)	triangle (stalls)	evidence / reading	tag
+retire step	1. region walk by the IPF (region header, flag byte)	yes	yes	yes	EOR sets in every case, even with TE1 zeroed (PB1 Q1): EOR only means the walk ended	capture
+retire step	2. control-stream fetch through TE1 (PM-virtual)	no	yes (TEXAS 0x1430 = 0xd001 when TE1 is zeroed)	yes	the one step the empty tile skips that the terminate-only tile does; its result does not matter (a faulting read stalls the same way)	capture
+retire step	3. primitive-block fetch through VCE1, primitive decode	no	no	yes	not the blocker (terminate-only stalls)	capture
+retire step	4. rasterisation / HSR, tags into the tag buffer	no	no	yes (no survivors with depth NEVER)	not the blocker	capture
+retire step	5. background object for the tile	yes	yes (inferred)	yes (inferred)	the empty clear proves the background path with our PDS_BGRND words	capture; inferred
+retire step	6. tag flush ISP -> TSP/TPF -> PDS pixel tasks -> USC	unknown whether an empty tile takes a fast path that skips it	unknown (zero tags, but a flush message may still be sent)	yes	the first candidate: a step the non-empty path needs regardless of content, with no memory traffic. ISP_TPF / ISP_PDS / TFPU checksums (D2) separate it	inferred
+retire step	7. ZLS (depth/stencil store or the ZLS stage with no image)	yes (ZLS_FINISHED latched in empty scenes)	never latched	never latched	the tile never reaches its end-of-tile stage in the stalled cases	capture; inferred
+retire step	8. end-of-tile PDS task -> USC -> PBE emit, PBE tile done	yes (the target is written)	no	no	the EOT path itself works (empty render); PBE_CHECKSUM / ISP_PDS_CHECKSUM say whether it is ever started for tile 0	capture
+retire step	9. ISP_END_MACROTILE (EVENT_STATUS bit 4)	latches (PA shot M)	never	never	follows from 7 and 8	capture
+retire step	10. PM 3D-side release of the macrotile's TE/VCE pages, PM_3D_MEM_FREE (bit 8), ALIST walk	nothing to release	never started (ALIST1 zeroed: no fault)	never started (0x398 = 12 pages pending)	downstream of 9 on Rogue (inferred), so a consequence, not the cause; 0x398 after an H0 triangle-shot render would confirm what 'returned' looks like	capture; inferred
+retire step	11. PIXELBE_END_RENDER, PM feedback PM+0x4040 = 0x11	yes	no	no	consequence of completion	capture
+units	second raster unit (0x8238 = 1)	-	-	PP2 (pre-0x402): unit 1 0x1040 = 0x1f, i.e. done or no work	the firmware hard-codes two units (hw-config +4 = 2) and polls both; nothing shows unit 0 waiting for unit 1. Not tested: whether unit 1 finishes NON-EMPTY tiles (P4 on the all-16-tiles shot), and unit 1's ISP_STATUS	fwdis; capture
+units	cluster group 1 (clusters 4..7)	-	-	-	compute and the empty render run; whether clusters 4..7 run pixel tasks is unknown (request 77's cmask 0xf0 compute test is still open)	inferred
+units	ISP pipes (ISP_CTL bits 15:12, PIPE_ENABLE upstream / PIPE_NUM in Mesa's XML)	ours 0 (one pipe) works for the empty render	stalls	Apple's 0x0003700f (PIPE 7, bit 21 clear) still stalls (PY I, under 0x402)	a wait for a non-existent pipe is unlikely: one-pipe and eight-pipe both stall. Mesa's note says even values 'should never be used on an 8 USC system': our 0 is even, Apple's 7 is odd. Odd-only 0x0023100f is untested	code; capture
+units	per-cluster select 0x8000 (0xe020 / 0xe080, 8 entries) and 0xfd8 / 0x4070	ours: 0xe020 = 0, 0xe080 = 0x3c3 x8, 0xfd8 = 8, 0x4070 = 0x408 (Orchard A9 values)	same	same	the second candidate: if these words assign tile/pixel work to output partitions or pipes the A8X does not have, a non-empty tile's work (step 6) can wait forever with no traffic while the background/EOT path still works (inferred). Apple's full A8X set was only tested before 0x402 (batch ZK), when every render stalled	code; capture; inferred
+apple vs ours	W+0x3a0 -> 0xf18 (padded macrotiles)	ours 0x00040004			Apple: unknown (no iPadOS 3D record captured)	capture
+apple vs ours	W+0x3a4 -> 0xf80 ISP_BGOBJDEPTH	ours 0x3f800000			Apple unknown; Orchard A8/A9 same form	orchard
+apple vs ours	W+0x3a8 -> 0xf88 ISP_BGOBJVALS	ours 0x300			Apple unknown; Orchard A9 0x300	orchard
+apple vs ours	W+0x3b0 -> 0x6d0	ours 0x1f			Orchard A9 0x1f, A8 0x1f (+0x3b8)	orchard
+apple vs ours	W+0x3b4/0x3b8/0x3bc -> 0x618/0x620/0x628 end-of-tile	ours 0x10e0 / 0x10c0 / 0x402			0x402 is the A9/A10 rule and makes the clear render; Apple's A8X value unknown	capture
+apple vs ours	W+0x3c0 -> 0xf38 ISP_CTL	ours 0x0023000f			Apple A8X 0x0003700f (kext pixel words, request 62); Orchard A8 0x0003700f; Orchard A9 0x0023000f. Apple's tested alone under 0x402: stall	code; capture
+apple vs ours	W+0x3c4 -> 0x4070	ours 0x408			Apple A8X 0x1fc; Orchard A8 0x1fc; Orchard A9 0x408; the firmware's init value 0x7fd (seg0 0x10019784). Not tested under 0x402	code; fwdis; orchard
+apple vs ours	W+0x3c8 -> 0xfd8	ours 8			Apple A8X 4 (3 for f=5); Orchard A8 0 (not written); Orchard A9 8. Not tested under 0x402	code; orchard
+apple vs ours	W+0x3cc (not read by the 3D loader)	ours 0xf8			Orchard A9 0xf8 | width code; Orchard A8 +0x3d4 = 0x1200 at its offsets; consumer on the A8X unknown	orchard; unknown
+apple vs ours	W+0x118..0x150 -> 0xe080 x8 (select 0x8000)	ours 0x3c3 each			Apple A8X: left zero; Orchard A9: 0x3c3 x6; Orchard A8: no partition words (that area holds PBE words at A8 offsets). Not tested under 0x402	code; orchard
+apple vs ours	W+0xd8..0x110 -> 0xe020 x8	ours 0			Orchard: 0 except fill_output; Apple unknown	orchard
+apple vs ours	W+0x58 -> 0xfa8 sample positions	ours 0x88			Orchard rt->positions; Apple unknown	orchard
+apple vs ours	W+0x60 / 0x68 -> 0xfb0 / 0xfb8 scissor / depth-bias bases	ours 0			Apple: real table bases (tested in ZK, pre-0x402); a non-empty tile may read them even when the empty tile does not (inferred); untested under 0x402	capture; inferred
+apple vs ours	W+0x70 / 0x78 -> 0xfc0 per group (0x8388 = 0/1)	ours 0 / 0			Orchard same value twice; Apple unknown	orchard
+apple vs ours	W+0x80..0xa0 -> 0xf48..0xf68 ZLS	ours 0			no ZLS image; Apple unknown for a no-depth clear	capture
+apple vs ours	W+0xa8 -> 0xf28 region	ours 0x14			Orchard rt->region >> 2	orchard
+apple vs ours	W+0xd0 -> 0xf30	ours 0			Orchard: MSAA state, else 0	orchard
+apple vs ours	loader-written constants 0xf08 = 0, 0x298 = 0, 0x1c8 = 0	same (firmware)			same firmware in both boots	fwdis
