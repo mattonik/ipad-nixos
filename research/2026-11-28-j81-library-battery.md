@@ -1462,3 +1462,11 @@ Check output: `research/2026-12-02-j81-batchld1-check.txt`. All three shots ran 
 - 64 and 128: identical firmware behaviour. Event ring producer 3, firmware context words change (pc c0144d00 -> c0144d68, the poll passed), the result buffer still holds the sentinel (compute read-back FAIL is expected for this kind).
 - 256: event ring producer 4 (21 non-zero words, last word 81810581), and **0 of 186 context words change** between 5 ms and the stall, so the firmware context never advances.
 - So the break is between 128x128 and 256x256, and the 256 case differs at the firmware-context level, not only in the TA output. Next: 192 (and 160/224) to pin the threshold, and compare the clip/tiling words (TERMINATE0, REGION_CLIP) at 256.
+
+## Batch LD2 (2026-12-02): 160 / 192 / 224 (module h119)
+
+Check output: `research/2026-12-02-j81-batchld2-check.txt`. Only shot 1 (160x160) appears in the log (1 of 3 shots seen, run ended rc=0 afterwards); the 192 and 224 shots did not run.
+- **160x160 already shows the 256 pattern**: event ring producer 4 (21 non-zero words, last 81810581) and 0 of 186 firmware context words changed. 64 and 128 showed producer 3 and context changes.
+- The tile size is 32 px, so 129..160 px are all 5x5 tiles. The break is therefore between **4x4 tiles (128) and 5x5 tiles (160)**, not a byte-size or pool limit (160x160x4 = 100 KiB).
+- Hypothesis (untested): the per-ISP tile-slot count RGX 0xfd8 = 4 (blob header +0x88) that fixed the 32x32 case; with more than 4 tiles per axis the value 4 may be too small. Earlier: 1-5 render, 0 and 8 stall (threshold 6-8) on the 1-tile case, so it needs re-testing with 5x5 tiles.
+- Next: 160x160 with 0xfd8 = 5, 6, 8 (one boot, three shots), and a 128 control.
