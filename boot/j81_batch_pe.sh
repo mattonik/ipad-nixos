@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch PE (module h116, request 89 ranks 1, 5, 9, 10): read-only ISP state. Kind fi = fx + g2is x5 at the TA end, at the stall and at the very end (RGX 0x1038, 0x3f8, 0x360, 0x370, 0x298, 0x1c8, ..., see mIS). 1 E1 control, 2 E2 = H0 (tile 0 empty, renders: the completed-render reference), 3 E3 = H1 (terminate-only), 4 E4 = firmware poll unit 1 ISP_STATUS ACTIVE clear?, 5 E5 = firmware poll 0x3f8 & 0xc2 == 0xc2 (the context-store ready bits), 6 E6 = H0 + unit 0 0x1040 bit 0 set after a completed render.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h116} exec boot/j81_multishot_run.sh "$1" \
+  g5iFE1_spin256prog:spin256prog:fi g5iFE2_spin256prog:spin256prog:fi g5iFE3_spin256prog:spin256prog:fi g5iFE4_spin256prog:spin256prog:fi g5iFE5_spin256prog:spin256prog:fi g5iFE6_spin256prog:spin256prog:fi

@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch PF2 (module h116, request 89 ranks 11-14): the pixel-output record words Apple's kext writes (0x4070 = 0x1fc, 0xfd8 = 4, 0xe080 = 0 for all 8 clusters, ISP_CTL 0x0003700f) versus ours (Orchard A9: 0x408, 8, 0x3c3, 0x0023000f); batch ZK ran Apple's set before the 0x402 fix. 1 F1 = Apple's full set on the triangle, 2 F2 = Apple's set + terminate-only stream, 3 F3 = Orchard's A8 set (0x1fc, 0xfd8 = 0, 0xe080 = 0, ISP_CTL unchanged), 4 F4 = 0xe080 = 0 alone, 5 F5 = odd PIPE_NUM (ISP_CTL 0x0023100f), 6 F6 = Apple's set on the empty-scene clear (must still render).
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h116} exec boot/j81_multishot_run.sh "$1" \
+  g5iFF1_spin256prog:spin256prog:ff g5iFF2_spin256prog:spin256prog:ff g5iFF3_spin256prog:spin256prog:ff g5iFF4_spin256prog:spin256prog:ff g5iFF5_spin256prog:spin256prog:ff g5iFF6_spin256prog:spin256prog:ff

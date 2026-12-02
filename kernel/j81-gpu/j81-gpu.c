@@ -3587,6 +3587,27 @@ static int f3_g2pr(void)
 	return 0;
 }
 
+/* g2is (read only, request 89 rank 1, h116): 40 host reads of RGX registers inside core_regs (< 0x4000), 8 per call, 5 calls, then wraps: the ISP position (0x360/0x370/0x298/0x1c8, ready bits 0x3f8), ISP_STATUS, the PM page counters, the DM-stop handshake, ISP/render registers, BIF/SLC status and the ISP word registers. m2sel 95, label mIS */
+static u32 g2is_at;
+static int f3_g2is(void)
+{
+	static const u16 off[40] = {
+		0x1038, 0x03f8, 0x0360, 0x0370, 0x0298, 0x01c8, 0x0388, 0x0380,
+		0x0218, 0x0230, 0x0398, 0x0688, 0x0348, 0x0350, 0x03a0, 0x03a8,
+		0x0f00, 0x0f08, 0x0f10, 0x0008, 0x2000, 0x2008, 0x0130, 0x1040,
+		0x12d0, 0x1358, 0x0b08, 0x0b10, 0x3898, 0x1430, 0x1438, 0x03c8,
+		0x0f18, 0x0f20, 0x0f28, 0x0f30, 0x0f38, 0x0f80, 0x0f88, 0x0fa8 };
+	u32 i;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = readl(core_regs + off[8 * g2is_at + i]);
+	g2is_at = g2is_at >= 4 ? 0 : g2is_at + 1;
+	f3.m2sel = 95;
+	return 0;
+}
+
 /* g2sr (read only, request 71 rank 2, h105): the whole S record, PM control +0x80..+0x13f (48 words), 8 per call, 6 calls, then wraps. m2sel 86, label mSR */
 static u32 g2sr_at;
 static int f3_g2sr(void)
@@ -4633,6 +4654,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2pm();
 	else if (sysfs_streq(buf, "g2pr"))
 		ret = f3_g2pr();
+	else if (sysfs_streq(buf, "g2is"))
+		ret = f3_g2is();
 	else if (sysfs_streq(buf, "g2sr"))
 		ret = f3_g2sr();
 	else if (sysfs_streq(buf, "g2rr"))
@@ -4841,8 +4864,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 94)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : f3.m2sel == 90 ? "PQ" : f3.m2sel == 91 ? "FB" : f3.m2sel == 92 ? "FI" : f3.m2sel == 93 ? "PM" : f3.m2sel == 94 ? "PR" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 95)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : f3.m2sel == 90 ? "PQ" : f3.m2sel == 91 ? "FB" : f3.m2sel == 92 ? "FI" : f3.m2sel == 93 ? "PM" : f3.m2sel == 94 ? "PR" : f3.m2sel == 95 ? "IS" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)
