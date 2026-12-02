@@ -1,0 +1,46 @@
+field	value (19H394)	source	status	expressed as (option B)
+build	"g4g 19H394"	-	label only	field
+init_objects	0x64	j81_f3a_build.py:106-107; A9 pvr_apple_s8003.c:912	proven (the channels are found)	A9 code (s8003_init_build); field unused, leave 0 or drop from patch 1
+init_tail	0x44c	build:108-112; A9 914	proven	A9 code
+init_coremem	0x480 (u32 fwaddr), 0x484 (u64 VA), 0x48c (u32 size)	build:113-115; A9 924-927	offsets proven; values come from the private layout table (build:73-75): unknown here	A9 code + v->coremem/v->coremem_size (T7001_IMAGE_COREMEM*, values TBD in patch 4)
+plat_border	0x1b8	build:150; kext slot 0x920 (t2-fwif-map)	builder (the table is left zero in our runs)	field
+plat_pio	0x1c0, 4 x {u64 phys, u32 META addr, u32 size}, the A8's sizes	build:129-134	proven (run 54)	field (the A8 pio[] unchanged)
+plat_chip_info	absent (0)	build:127 (+0x300 is the image VA); candidate +0x290..+0x29b (u64 + u32, t2-fwif-map row "+0x290..+0x29b") unresolved	unknown	0 = not written (guard)
+plat_perf_hi	0x29c = 4	build:138; kext 0x66875c0 (t3-perf-fields)	builder (E2)	field + soc->perf_states = 4
+plat_perf_count	0x2a0 = 16	build:139; kext 0x666e504	builder (E2); the A8 also writes 16 (t7000_soc_a8.perf_count, pvr_apple_s8003.c:3813)	field + soc->perf_count = 16
+plat_mhz	0x2a4: 0, 365, 450, 500, 550, 182, 225, 250, 275 (then 0 to row 15)	build:140-141; kext 0x6689ecc	builder (E2)	field + soc->mhz, soc->nr_mhz = 9
+plat_mv	absent (0)	build:137-141 (no mV table; +0x2e4 follows the 16 MHz rows)	absent	0 = not written (guard)
+plat_irq	0x2e4 (word 0x10), 0x2e8 (bit 0x400), 0x2ec (0x20)	build:125; t2-fwif-map ("+0x2e4/+0x2e8 match; AIC 138"); the formula at pvr_apple_s8003.c:3999-4001 with s->irq = 138 (s8003_parse_dt 3142-3151) and AIC_TIME 0x1020 (104) gives exactly 0x10, 0x400, 0x20	values proven (boots); the firmware raising the IRQ on the J81 is untested (we poll)	field: NOT absent (request 64 said unknown)
+plat_thread	0x2f0 pc, 0x2f4 sp (= u64 sp << 32 | pc, 0x8000b3c8_20000000)	build:128; request 64 t2 row "thread 1 entry"; t2-fwif-map (pc 0x20000000, sp 0x8000b3c8)	proven (run 54)	field: the two put32s (4002-4003) give the same bytes as the u64; no delta
+plat_fence	0x2f8	build:151; kext slot 0x928	builder	field
+plat_image_va	0x300 = 0xe1c0000000	build:127	proven	field
+plat_vm_ptr	0x308 (u64 0x7_00000000: +0x308 = 0, +0x30c = 7)	build:125 (+0x30c = 7); t2-fwif-map row "+0x308/+0x30c ... J81 = A8"	builder; the equivalence is inferred from the decode	field: the "+0x30c = 7 constant" is this word
+ctl_temp	0x24 = 0x78	build:118; A9 966	builder	A9 code
+ctl_power	0x1028 = 3348	build:160; A9 846	builder; 3348 is the A9's value (J81's unknown)	A9 code (s8003_init_pins)
+ctl_floor	0x102c = 100 x q	build:161; A9 847	builder (GOV)	A9 code
+ctl_ceiling	no A8-meaning word: +0x1030 = 100 x N, +0x1038 = 100 x N, +0x1040 = 100 x q	build:161-162; A9 848-850	builder (GOV)	A9 code
+ctl_tag_host	0x1044	build:120; A9 968	proven (slot loads, run 87)	A9 code
+ctl_mmu_root	0x1048	build:121; A9 969	proven	A9 code
+plat_flags (new)	{0x250,1} {0x258,1} {0x26c,1} {0x270,1} {0x274,1} {0x288,1}	build:125	values from the builder; names inferred (A8 -8 pattern, t2-fwif-map) or unknown	field: list
+PLATFORM +0x254 gpu_lockup_detection	0 in the builder; 1 tested (the type-4 record, batch LD, brief)	build:125 (absent); overnight brief	choice for Martin	add {0x254, 1} to the list if wanted
+PLATFORM timer period (A8 +0x280 = 24000)	none	t3-perf-fields: no 24000 constant and no +0x278..+0x280 store in the 19H394 kext	absent	not in the list
+PLATFORM +0x00..+0x28 heap bases	5, 6, 1, 1, 3, 3 (x 2^32)	build:123-124; A8 3960-3965	same as the A8	the A8 code as is
+PLATFORM +0x30 YUV CSC object	0x8_00000000	build:149; A8 4040	same as the A8	the A8 code as is
+PLATFORM +0x38.. CSC coefficients	absent (Apple data, 2 x 0xc0)	t2-fwif-map; not written by the builder	absent; needed for YUV: unknown	soc->platform_38 = NULL (guard)
+PLATFORM +0x2e4/+0x2e8/+0x2ec/+0x30c "small constants"	the IRQ triple and the vm_ptr high word	see plat_irq and plat_vm_ptr	resolved	fields; no new mechanism
+16-entry perf table + counts	+0x29c/+0x2a0/+0x2a4	see above	same shape as the A8 (A8: 16 MHz rows +0x314..+0x353, mV after them)	2 soc fields (perf_states, nr_mhz)
+object 0x4c	{BRN44455 VA, FenceBuffer VA}, 0x10 bytes	build:152-153; kext slot 0x990 returns 0x10 (t2-fwif-map)	builder	the A8 code (in t7000_platform_build)
+CHANNEL+1 +0x778	0xffffffff	build:167; A9 922	builder	A9 code
+CONTROL +0x30	1	build:119; A9 967	builder ("inferred")	A9 code
+CONTROL +0x4a (A8 4022) / +0xd16 (A8 4029) / +0x104c (A9 970)	not written	the builder writes none; no 19H394 +0x104c store (j81-f3a-orchard-reference-1 t1)	absent	+0x104c moved into the A9 hook
+CONTROL +0 debug	0 (1 = job records, 3 = also events)	build:117	optional	not written
+POLICY +0x08 u64	0x4_00000000	build:157; A9 960	builder (GOV)	A9 code
+POLICY +0x10 / +0x28 / +0x38	1.0f / 0x1_00000001 / 100	build:143-145; kext 0x6689d24-0x6689d3c	builder	A9 code
+POLICY +0x688/+0x68c, +0x6f0/+0x6f4	100 x N (400), 100 x q	build:158-159; A9 851-854	builder (GOV)	A9 code (s8003_init_pins)
+POLICY +0x6fc/+0x7cc	100 x N (400)	build:146-147; kext 0x6689e68 (fw +0x57c x 100)	builder (E3)	t7001_init_chip()
+POLICY +0x8f8	the timebase now	j81-gpu.c:1097-1101 (u32); A9 964 (u64 arch timer)	builder; the same clock is inferred	A9 code
+POLICY +0x20	1 only with CTL20	build:154-155	the production value is unknown	not written
+MMU_ROOT slot 0	the kernel VM's page catalogue	j81-gpu.c:1105; A9 971	builder (stamp flag)	A9 code
+object sizes	INIT 0x1490, CH 0x990/0x8e0/0x8c0, POLICY 0x938, 0x4b 0x28, 0x4c 0x10, PLATFORM 0x318, 0x4e 0x84, CONTROL 0x2058, TAG_SEEN/TAG_HOST 0x20, MMU_ROOT 0x40	t2-fwif-map	fwdis	s8003_objects_a8x (variant)
+ring lane size	0x20 or 0x30	request 64 t2 says 0x30; t2-fwif-map says 0x20; j81-gpu.c:1116 says unmeasured	unknown	T7001_RING_CTL_SIZE (TBD)
+image size, segments, handover	-	private layout table (j81_meta_ldr_layout.py output)	unknown here	patches 3-4 (T7001_IMAGE_SIZE TBD)

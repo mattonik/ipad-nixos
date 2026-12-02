@@ -1,0 +1,51 @@
+file:line	finding	kind	fix
+context/orchard-driver/pvr_apple_s8003.c (whole file)	The context's pvr_apple_s8003.c is already the patch-1 tree: patch --dry-run reports "Reversed (or previously applied)"; patch -R applies all 11 hunks at their stated base lines with no offset or fuzz; git's blob id of the file is f1cc341, the patch's post-image index f1cc341451fdb. All line numbers here are of that file (code).	ok	none
+patch:78-109; pvr_apple_s8003.c:3777-3800	All 21 entry values equal the old literals. Check (code): substitute each fw->X and fw->X + N in t7000_init_build() (3899-4047) with the entry's value and compare with the reconstructed base function. Identical apart from comments and whitespace.	ok	none
+pvr_apple_s8003.c:3947-3949 (patch:130-133)	init_coremem: put32 at +0 (old 0x4a4), put64 at +4 (old 0x4a8). Same widths and values.	ok	none
+pvr_apple_s8003.c:3969 (patch:141)	plat_pio: the entry base only; the put64/put32/put32 at +0/+8/+12 are unchanged (3971-3973).	ok	none
+pvr_apple_s8003.c:3990-3996 (patch:150-158)	chip info at +0/+4/+8, perf_hi, perf_count, MHz[i], mV[i]: all put32, as before.	ok	none
+pvr_apple_s8003.c:3999-4005 (patch:160-170)	irq +0/+4/+8 (old 0x494/0x498/0x49c), thread +0/+4 (old 0x4a0/0x4a4): put32. image_va 0x4b0 and vm_ptr 0x4b8: put64, as before.	ok	none
+pvr_apple_s8003.c:4021-4028 (patch:186-197)	CONTROL temp/power/floor/ceiling/tag_host/mmu_root: put32 at the old offsets.	ok	none
+pvr_apple_s8003.c:4041, 4044 (patch:208-211)	border and fence: put64 at 0x188/0x4a8, as before.	ok	none
+pvr_apple_s8003.c:6545, 6590 (patch:219, 227)	The A8 and A7 variants both get .fw = &t7000_fw_g4p_b0. The A9 variant (6503-6540) has no .fw and never runs t7000_init_build() (its .init_build is s8003_init_build, 6523).	ok	none
+pvr_apple_s8003.c:3927; pvr_apple_s8003.c:553, 3681, 3307	A naming clash: the new local and variant member "fw" (the layout) versus struct pvr_apple_s8003::fw (518, the image's GPU memory, used at 3681 and 3307). "s->fw" and "s->v->fw" are different things.	nit	rename the member to fw_layout (or fwl)
+pvr_apple_s8003.c:3947-3948 (patch:130-131)	The new line is 104 columns, and its continuation (3948) is no longer aligned with the open parenthesis.	nit	split after "fw->init_coremem," and realign
+pvr_apple_s8003.c:4044 (patch:211)	The new line is 102 columns.	nit	wrap
+patch:1-22	There is no Signed-off-by (DCO); the only trailer is Co-Authored-By. Whether Orchard accepts an AI trailer is its policy (unknown).	nit (process)	add Signed-off-by: Martin
+pvr_apple_s8003.c:284 (patch:38), 3776	The comment says t7000_fw_g4p_b0 "is the A8's", but the A7 uses it too (6590). Its firmware is AGXG3 from 16H88 (gfx-s5l8960x.bin, 6788): the same layout per the t7000_soc comment (240-245), but a different build.	nit	say "the A8's AGXG4P 133.6 and the A7's AGXG3 16H88 (same layout)"
+patch:9-11; pvr_apple_s8003.c:281-283	"Same rings, events, slots and MMU" is claimed for the A8X. The ring-lane size for 19H394 is not settled: request 64 t2 says 0x30, the j81-orchard-a8-gpu t2 says 0x20, and j81-gpu.c:1116 says the lane stride is unmeasured.	nit	drop "rings" or say "ring entries"
+pvr_apple_s8003.c:286-311	There is no convention for a word a build lacks. The J81 needs "0 = none" for chip info and mV; PLATFORM +0 is the heap base, so 0 can never be a real offset for those two.	j81field	document "0: none" on plat_chip_info and plat_mv, and guard both
+pvr_apple_s8003.c:3960-3965	The heap bases +0x00..+0x28 are literals. J81 has the same six values (j81_f3a_build.py:123-124; t2-fwif-map).	ok	none
+pvr_apple_s8003.c:3966-3967	The CSC block +0x38 (30 words) is written from soc->platform_38 for every SoC. The J81 has none to give: 2 x 0xc0 bytes of Apple data at +0x38..+0x1b7 (t2-fwif-map), which our builder leaves zero.	j81field	if (soc->platform_38); the J81 SoC sets it NULL
+pvr_apple_s8003.c:3975-3987	The PLATFORM flag literals. J81's set is different (j81_f3a_build.py:125). The A8's +0x29c=1, +0x2b4=0x1f and +0x2dc=1 fall inside J81's perf table (+0x29c count; MHz +0x2a4..+0x2e3). +0x2dc (MHz[14]) would stay 1 after the MHz loop.	j81field (bug if J81 ran this code)	a per-layout {offset, value} list (plat_flags)
+pvr_apple_s8003.c:4006-4008	agf_gtp_ks/frg_ks/compute_ks at +0x4c8..+0x4d0 lie beyond the J81's 0x318-byte PLATFORM. They would land in the next object (0x4e in the A8 packing order, 3538-3539).	j81field (bug if J81 ran this code)	move them into the g4p_b0 plat_flags list
+pvr_apple_s8003.c:3992	The highest perf state is the literal 3. The J81 has 4 (builder 138).	j81field	soc->perf_states
+pvr_apple_s8003.c:3994	The MHz/mV loop bound is ARRAY_SIZE(t7000_mhz) = 7 whatever the SoC. The J81 has 9 nonzero rows (builder 140).	j81field	soc->nr_mhz
+pvr_apple_s8003.c:3996	The mV table is always written. The J81 has none (+0x2e4 is the IRQ word).	j81field	skip when plat_mv == 0
+pvr_apple_s8003.c:3989-3991	Chip info is always written. On the J81, +0x300 is the image VA (builder 127).	j81field	skip when plat_chip_info == 0
+pvr_apple_s8003.c:3946-3949	"No core memory": the image end with size 0, and no size word. The J81 needs {fwaddr, VA, size} at +0x480/+0x484/+0x48c (builder 113-115).	j81field	option B: the A9 writer (924-927); option A: a coremem flag and a size word at init_coremem + 0xc (patch 4)
+pvr_apple_s8003.c:3950-3956	There is no CHANNEL+1 +0x778 = 0xffffffff. The J81 writes it (builder 167), as the A9 does (922).	j81field	option B: the A9 writer
+pvr_apple_s8003.c:4010-4013	POLICY +0x04 = 0x10, +0x10, +0x28, +0x3c = 100. J81 follows the A9: u64 +0x08 = 0x4_00000000, +0x10, +0x28, +0x38 = 100 (builder 143-145, 157; A9 960-963).	j81field	option B: the A9 writer
+pvr_apple_s8003.c:4014-4017; 3738-3757	t7000_policy_40 and t7000_policy_gov are A8 governor constants. The J81 builder writes none of them (only the pins).	j81field	not written on the J81
+pvr_apple_s8003.c:4018	The POLICY +0x1008 timestamp lies beyond the J81's 0x938-byte POLICY and would land in object 0x4b. The J81 stamps +0x8f8 (j81-gpu.c:1097-1101; A9 964).	j81field (bug if J81 ran this code)	option B: the A9 writer
+pvr_apple_s8003.c:4020	CONTROL +0x28 = 1. The J81 writes +0x30 = 1 (builder 119; A9 967).	j81field	option B
+pvr_apple_s8003.c:4022	CONTROL +0x4a = 1. No J81 store is known (unknown).	j81field	not written on the J81
+pvr_apple_s8003.c:4023	The power target is the literal 1867. The J81 uses the A9's +0x1028 = 3348 (builder 160 says the J81's own value is unknown).	j81field	option B: s8003_init_pins()
+pvr_apple_s8003.c:4024-4026	floor = 100*pmin, ceiling = 100*pmax (A8 meaning). J81/A9 have 4 words: +0x102c pin, +0x1030 top, +0x1038 top, +0x1040 pin (builder 161-162; A9 847-850).	j81field	option B: s8003_init_pins()
+pvr_apple_s8003.c:4029	CONTROL +0xd16 = 1. The A9 analog +0x104c (970) has no J81 kext store (j81-f3a-orchard-reference-1 t1; t2-fwif-map).	j81field	not written on the J81
+pvr_apple_s8003.c:4040	PLATFORM +0x30 YUV is a literal; the J81 has the same offset (builder 149).	ok	none
+--- outside t7000_init_build() ---			
+pvr_apple_s8003.c:3466, 3643-3645	t7000_image_configure(): the handover at image +0xff8. The J81's location is in the private layout table (unknown here).	j81field	fw->handover (patch 3)
+pvr_apple_s8003.c:3564-3571, 3579-3585, 3622-3637	t7000_segments[] is read by t7000_ldr_mem() and t7000_image_configure(). The J81's seg0 is larger than 0x1e000 (request 64 t2: PC 0x100228d0).	j81field	fw->segments (patch 3)
+pvr_apple_s8003.c:3580	t7000_ldr_mem() refuses core memory (0x80000080..0x8000bfff, and any address with bits 27-30 clear).	j81field	accept it when the layout has core memory (patch 4)
+pvr_apple_s8003.c:3681	t7000_map() maps the image with T7000_IMAGE_SIZE, not v->image_size (3239 allocates v->image_size, 3307 copies v->image_size).	nit now; bug once a layout has another image size	use s->v->image_size
+pvr_apple_s8003.c:4084-4114	t7000_channels_init(): the A8 render-channel header with CONTROL + 0xc as its knob (4104), and a 0x144-entry ring. The J81 uses s8003_channel_init() for TA/3D/CL (j81-gpu.c:2624-2643: +0x08 = tq 0x1800, 16 entries).	j81field	J81 variant: .channels_init = s8003_channels_init
+pvr_apple_s8003.c:4763-4791	t7000_publish(): the render watermark at T7000_RCH_CTL + 0x40 (4772, 4784) and entry +12 = 1 (4781-4782). The J81 uses the A9 form (watermark at +0x140, j81-gpu.c:2375-2376).	j81field	patch 11
+pvr_apple_s8003.c:4793; 5307-5308; 4856; 5321; 5363; 5463; 5500	The A8 record sizes are CU 0x298, TA 0x568 and 3D 0x8b0, with their fillers and writers. The J81 runs the A9 forms 0x290/0x560/0x8c0 (request 64 t2).	j81field	patch 11
+pvr_apple_s8003.c:5041-5100 (5077-5090)	t7000_pm_build() writes the A8 PM-control offsets. The J81 uses the A9 PM-control form (request 64 t2).	j81field	patch 11
+pvr_apple_s8003.c:6007-6018	t7000_report_pm() reads the TA object at the A8's +0x728/+0x72c/+0x828... (the J81 module reads +0x724/+0x72c, j81-gpu.c:2587). Its comment says "INIT +0x88".	nit (diagnostics)	per layout later, or leave
+pvr_apple_s8003.c:3383, 6667	pvr_apple_s8003_max_power_state() reads PLATFORM +0x710 (A9). Only the A9 chip sets it; pvr_apple_chip_t7000 (6727-) does not.	ok	a T7001 chip must not set .max_power_state
+pvr_apple_s8003.c:3086	s8003_first_command() writes CONTROL +0x1020 = 0 (A9 offset; the A7 uses it, 6618). The J81's CONTROL has the A9 layout, so the offset would fit (inferred).	ok	none
+pvr_apple_s8003.c:3878-3888	t7000_perf_range(): A8 floor/ceiling semantics and module parameters. The J81 is pinned the A9 way.	j81field	option B: s8003_init_pins()
+pvr_apple_s8003.c:3468	OUTA1 data master 7 = PLATFORM +0x4bc = 7. On the J81, +0x30c = 7 is the same word (the high half of vm_ptr at +0x308).	ok	none
+pvr_apple_s8003.c:3510-3516, 3689-3691	Hardware-object VAs 0x8_00000000 + {0, 0x4000, 0x8000, 0x10000}: the same objects on the J81 (builder 148-153).	ok	none

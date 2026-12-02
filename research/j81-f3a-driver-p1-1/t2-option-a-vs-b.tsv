@@ -1,0 +1,26 @@
+item	A9 (pvr_apple_s8003.c)	J81 19H394 (source)	match	option A (more fields in t7000_init_build)	option B (A9 writers + J81 PLATFORM hook)
+INIT ring table +0x00..+0x3c	910	j81_f3a_build.py:101-105	yes (same order)	already the same code (3940-3941)	A9 code as is
+INIT object list +0x64	912 (0x64)	build:106-107	yes	init_objects = 0x64 (patch 1 field)	A9 code as is
+INIT tail +0x44c {0x4e, 0x4c, PLATFORM, 0x85, 0x4f}	914, list 884	build:108-112 (BLK84, BLK218, CONFIG, BLK3F8, LOG2)	yes	init_tail = 0x44c	A9 code as is
+INIT core memory +0x480 fwaddr / +0x484 VA / +0x48c size	924-927 (S8003_IMAGE_COREMEM 0x24000, size 0x55dc)	build:113-115 (values from the private layout table)	offsets yes; values J81-specific	new: a coremem flag, a size word, the image offset (+10 lines)	v->coremem, v->coremem_size (A9 gets its constants)
+CHANNEL+1 +0x778 = 0xffffffff	922	build:167	yes	new flag (+2)	A9 code as is
+CONTROL +0x24 = 0x78	966	build:118 (120)	yes	ctl_temp = 0x24	A9 code as is
+CONTROL +0x30 = 1	967	build:119 ("inferred")	yes	new field (A8 +0x28 at 4020)	A9 code as is
+CONTROL +0x1044 TAG_HOST / +0x1048 MMU_ROOT	968-969	build:120-121	yes	ctl_tag_host/ctl_mmu_root	A9 code as is
+CONTROL +0x104c = 1	970	not written (no 19H394 kext store: j81-f3a-orchard-reference-1 t1)	NO	A8's +0xd16 (4029) becomes an absent field	moved into the A9 hook s8003_init_chip()
+CONTROL +0x1028 3348 / +0x102c pin / +0x1030 top / +0x1038 top / +0x1040 pin	846-850 (s8003_init_perf)	build:160-162 (GOV; 3348 is "the A9's envelope, J81's unknown")	yes (top 400 = 100 x 4 states on both)	A8 has power/floor/ceiling only (4023-4026, other meaning): 2 more fields + a value field + new pin code	s8003_init_pins() with v->perf_states
+POLICY +0x08 u64 0x4_00000000 (+0x0c = 4)	960	build:157 (GOV)	yes	replace the A8 literals (4010-4013) with per-layout lists	A9 code as is
+POLICY +0x10 1.0f / +0x28 0x1_00000001 / +0x38 100	961-963	build:143-145	yes	same	A9 code as is
+POLICY +0x8f8 timestamp	964 (u64 arch timer)	j81-gpu.c:1097-1101 (u32 AIC timebase +0x20)	offset yes; same clock: inferred	new stamp-offset field (A8 +0x1008 at 4018 overflows a 0x938 POLICY)	A9 code as is
+POLICY +0x688/+0x68c top, +0x6f0/+0x6f4 pin	851-854	build:158-159	yes	new pin code in the A8 path	s8003_init_pins()
+POLICY +0x6fc/+0x7cc = 100 x states	none	build:146-147; kext 0x6689e68 (fw +0x57c x 100; t3-perf-fields)	J81 only	2 list entries	2 lines in t7001_init_chip()
+A8 governor tables t7000_policy_40 / _gov	-	not written	J81 = A9	per-layout table pointers, NULL for J81	not reached (J81 never runs t7000_init_build)
+PLATFORM	929-957, 842-845 (+0x630 PIO, +0x6c0.., +0x704 chip info, +0x710 perf, +0x758 irq, +0x764 thread, +0x774 VA)	build:123-153 (+0x1c0 PIO, +0x250.., +0x29c perf, +0x2e4 irq, +0x2f0 thread, +0x300 VA)	NO: J81 = A8 shape shifted	patch-1 fields + plat_flags + 3 guards	the same fields and guards, in t7000_platform_build() (split out of t7000_init_build)
+channels (TA/3D/CL header, ring 16 entries)	s8003_channels_init 1489-1498	j81-gpu.c:2624-2643 (tq 0x1800, +0x150 = 16)	J81 = A9	variant .channels_init = s8003_channels_init (either option)	same
+records (CU 0x290, TA 0x560, 3D 0x8c0) / PM control	S8003_*_W_SIZE 1421-1427; s8003_pm_build 2048	request 64 t2; j81-gpu.c:2587	J81 = A9	patch 11: an enum in the A8 fillers	patch 11: same choice; B's direction (A9 interface, A8 SoC) matches
+diff size (this request's diff)	-	-	-	estimate +300/-30 (entry 35, objects and variant 90, flags list 45, about 15 new fields and their branches 60, POLICY/CONTROL lists and pins 50); not written	measured +338/-140 (diff-j81-entry.patch.txt); about 120 of those lines are moves
+risk to the A9	-	-	-	none (A9 untouched)	low: pure moves plus 3 variant fields; checked mechanically (every write statement of s8003_init_build+init_perf is in the new init_build+init_pins+init_chip, only the planned renames differ); needs one A9 boot
+risk to the A8/A7	-	-	-	low-medium: about 15 new conditionals inside t7000_init_build, each a chance to change the A8	low: PLATFORM block moved as is; the flag literals become a table; perf_hi/MHz bound become soc fields equal to 3 and 7; checked mechanically
+duplicated firmware knowledge	-	-	-	yes: the A9's INIT/CONTROL/POLICY/pin words written a second time in the A8 path, as data	no
+patch 1 after the choice	-	-	-	all fields used	INIT and CONTROL fields stay g4p_b0-only (dead generality): drop them from patch 1, or keep them harmlessly
+recommendation	-	-	-	-	B
