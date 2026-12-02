@@ -8,7 +8,8 @@ Work tree: `~/Work/Sandbox/orchardlinux/linux-main-gpu` (a sparse worktree of `~
 |---|---|---|
 | 1 | move the firmware layout into a table (`struct t7000_fw_layout`, entry `t7000_fw_g4p_b0`) | written, COMPILES (Orchard `orchard build --device j81 --kernel`, powervr.ko built); review requested (request 92) |
 | 2 | select the layout by the LDR file's SHA-256 (A8 entry lists the 4 hashes of Orchard's recipes: n102/n56, n61, j96/j97, A7 j71; an unlisted file still gets the A8 layout with a warning; later entries without that default refuse with -ENODEV) | written, COMPILES after fixing a member name clash (`fw` -> `fwlay`) and a forward declaration |
-| 3-14 | see t4-patch-series.md | not started |
+| WIP | option B (request 92): the J81 on the A9's INIT/CONTROL/POLICY writers with an A8-shaped PLATFORM hook, the 19H394 layout entry, `s8003_variant_a8x`, a provisional `t7000_soc_a8x` (branch `j81-optb`, on top of patch 1; file `WIP-optb-j81-on-a9-writers-compiles.patch`) | COMPILES (only the expected unused-const warning for `s8003_variant_a8x`); placeholders: T7001 image size/core memory/ring size = 0; A9 code motion is statically checked only (no A9 hardware) |
+| 3-14 | see t4-patch-series.md (patch 3: segment table + image size + handover into the layout; patch 12 obsolete; hash verifies, the compatible selects the variant) | not started; split the WIP and re-apply patch 2's hash check on top |
 
 Finding while writing patch 1: the J81 (19H394) INIT/CONTROL/POLICY offsets equal those of the A9 builder `s8003_init_build()` (INIT +0x64/+0x44c/+0x480, CONTROL +0x24/+0x30/+0x1044/+0x1048, POLICY +0x38/+0x8f8); only PLATFORM differs. Request 92 asks whether the J81 entry should reuse the A9 writers.
 
