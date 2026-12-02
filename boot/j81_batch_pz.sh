@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch PZ (module h108, request 81 t3): the triangle under 0x628 = 0x402 (g5iF). 1 control + dumps (g2pq: pool+0x3f000 ALIST leaf, pool+0x5000; g2wd; g2rr regs 0x398/0x230...), 2 E = firmware poll EOR (0x1038 mask 1 value 1: did the IPF fetches return?), 3 H0 = tile 0 region flag 0x90 -> 0xb0 (host patch + SLC flush: renders = the stall needs tile 0's work), 4 H1 = control stream word -> c0000000 (non-empty tile, no primitive), 5 H2 = block copied to pool+0x1e000 with PRIMITIVE_BASE 0x409, 6 D = register write ISP_RENDER 0xf08 <- 0x20 (DISABLE_EOMT, tests the end-of-macrotile handshake). Success = the target leaves 0xdead0001.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h108} exec boot/j81_multishot_run.sh "$1" \
+  g5iF_spin256prog:spin256prog:f g5iFE_spin256prog:spin256prog:f g5iFH0_spin256prog:spin256prog:f g5iFH1_spin256prog:spin256prog:f g5iFH2_spin256prog:spin256prog:f g5iFD_spin256prog:spin256prog:f

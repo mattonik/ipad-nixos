@@ -2807,6 +2807,11 @@ static int f3_g2fr(void)
 		if (f3_rd(F3_FLAGS) & 0x2000) {	/* h107 poll-as-probe (request 72 rank 1, blob flag bit 13): a firmware-side register poll in front of the 0x201 wait. Header +0x3e0 = group (written to RGX 0x8238 first, 0xffffffff = no select), +0x3e4 = register offset, +0x3e8 = mask, +0x3ec = value. The job parks on the poll if the condition never holds (parked PC in g2ctx word 26) */
 			const u32 grp = f3_rd(F3_HDR + 0x3e0), reg = f3_rd(F3_HDR + 0x3e4), mask = f3_rd(F3_HDR + 0x3e8), val = f3_rd(F3_HDR + 0x3ec);
 
+			if (grp == 0xfffffffeu) {	/* h108 (request 81 rank 6): a register WRITE {reg << 12 | 0x204, value} (value = header +0x3e8) instead of a poll, e.g. ISP_RENDER 0xf08 <- 0x20 (DISABLE_EOMT) */
+				useq[u++] = (reg << 12) | 0x204;
+				useq[u++] = mask;
+				pk += 2;
+			} else {
 			if (grp != 0xffffffffu) {
 				useq[u++] = 0x8238204;
 				useq[u++] = grp;
@@ -2816,6 +2821,7 @@ static int f3_g2fr(void)
 			useq[u++] = mask;
 			useq[u++] = val;
 			pk += 3;
+			}
 			memcpy(useq + u, f3_3dwait, sizeof(f3_3dwait)); u += 34;
 			memcpy(useq + u, te, sizeof(te)); u += 5;
 			memcpy(useq + u, f0, sizeof(f0));
@@ -2855,6 +2861,29 @@ useq_done:;
 		rgn_snap[i] = f3_rd(F3_RGN + 4 * i);
 	for (i = 0; i < 512; i++)
 		tpc_snap[i] = f3_rd(F3_TPC + 4 * i);
+	if (f3_rd(F3_FLAGS) & 0x1c000) {	/* h108 (request 81 ranks 3-5, blob flags bits 14/15/16): host patches of the TA's output before the 3D kick, then an SLC flush + invalidate */
+		u32 fl = f3_rd(F3_FLAGS), v, k;
+
+		if (fl & 0x4000) {	/* tile 0's region flag 0x90 -> 0xb0 (the empty-tile flag): the 3D should then behave like the empty scene */
+			v = f3_rd(F3_RGN);
+			f3_g1_put(F3_RGN, (v & ~0xffu) | 0xb0);
+		}
+		if (fl & 0x8000)	/* the control stream's first word 2c070000 (one primitive) -> c0000000 (non-empty tile, no primitive): separates TE1 from VCE1 and the processing */
+			f3_g1_put(F3_PMPOOL + 0xc000, 0xc0000000);
+		if (fl & 0x10000) {	/* a copy of the primitive block at pool + 0x1e000 and PRIMITIVE_BASE 0x409 (VCE page 1, word 9) */
+			for (k = 0; k < 0x100; k += 4)
+				f3_g1_put(F3_PMPOOL + 0x1e000 + k, f3_rd(F3_PMPOOL + 0x1f000 + k));
+			f3_g1_put(F3_PMPOOL + 0xc004, 0x409);
+		}
+		wmb();
+		writel(1, core_regs + 0x3818);
+		mb();
+		for (k = 0; k < 200; k++) {
+			if ((readl(core_regs + 0x3898) & 0xff) == 0xff)
+				break;
+			msleep(1);
+		}
+	}
 	f3_dc_kick(0x11);
 	/* g2t5 (request 51): snapshot the last 24 firmware trace records about 5 ms after the kick */
 	msleep(5);
@@ -3430,6 +3459,21 @@ static int f3_g2wd(void)
 	}
 	g2wd_at = g2wd_at >= 6 ? 0 : g2wd_at + 1;
 	f3.m2sel = 89;
+	return 0;
+}
+
+/* g2pq (read only, request 81 rank 2, h108): pool + 0x3f000 (the ALIST leaf) words 0..15 and pool + 0x5000 words 0..15, 8 per call, 4 calls, then wraps. m2sel 90, label mPQ */
+static u32 g2pq_at;
+static int f3_g2pq(void)
+{
+	u32 i, base = g2pq_at < 2 ? F3_PMPOOL + 0x3f000 : F3_PMPOOL + 0x5000;
+
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	for (i = 0; i < 8; i++)
+		f3.m2[i] = f3_rd(base + 32 * (g2pq_at & 1) + 4 * i);
+	g2pq_at = g2pq_at >= 3 ? 0 : g2pq_at + 1;
+	f3.m2sel = 90;
 	return 0;
 }
 
@@ -4370,6 +4414,8 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_g2evx();
 	else if (sysfs_streq(buf, "g2wd"))
 		ret = f3_g2wd();
+	else if (sysfs_streq(buf, "g2pq"))
+		ret = f3_g2pq();
 	else if (sysfs_streq(buf, "g2sr"))
 		ret = f3_g2sr();
 	else if (sysfs_streq(buf, "g2rr"))
@@ -4578,8 +4624,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 89)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 90)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : f3.m2sel == 90 ? "PQ" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)

@@ -1,0 +1,16 @@
+order	unit	step for one primitive (Rogue-derived 3D, our scene)	needs from the TA output	ours	empty scene runs it?	ruled out by	tag
+1	firmware / PM	3D scene load: VCE1 0x1268, TE1 0x1270, ALIST1 0x1280, macrotile array 0xf20, MList 0x2e0, 3D free stack 0x218/0x230/0x398	S record roots and counts	loaded, read back right (0x398 = 0xc only with the triangle: meaning unknown)	partly (VCE1 only; 0x398 = 0)	LD/PY register reads	capture, fwdis
+2	IPF	macrotile array walk	16 entries, last bit	right	yes	request 70	capture
+3	IPF	region array fetch per macrotile (ISP_RGN 0x14 dwords)	5-byte headers	right	yes	-	capture
+4	IPF	region header decode: empty bit 5, last tile bit 7 (inferred), control-stream pointer	tile 0 = 90 + TE VA 0	right; no per-tile count field visible (unknown bits 4 and 6)	yes (it takes the empty path)	-	capture, inferred
+5	IPF via BIF, PM requester TE1	control-stream read at TE VA 0 (-> pool+0xc000)	PRIM word, BASE, TERMINATE; a LINK for longer lists	3 words, terminated	NO	EOR set (PP3, 0x202): the IPF reached the end of the render, so this read returned (inferred)	capture, orchard, inferred
+6	IPF via BIF, PM requester VCE1	primitive-block read at VCE VA base (0x24): isp_state_size words, then the size/format words, index, vertex lanes	cs_isp_state_size, the format words	complete (t2)	NO	same EOR argument (inferred); the rhw-off block (base 7) stalls too	capture, inferred
+7	ISP	state decode: ISPCTL validid against ISP_CTL valid_id 0, upass against upass_start 15, ISPA/ISPB	3 state words	the same words as Orchard's A8	NO	PY N/I: depth NEVER and Apple ISP_CTL still stall	capture, orchard
+8	ISP	scissor / depth-bias entry (ISPDBSC index 0) at 0xfb0/0xfb8	only with scenable/dbenable	both 0: no lookup expected	NO	unknown on this core (no fault was seen)	inferred
+9	ISP	vertex decompression, edge setup, raster at sample positions 0xfa8	vertex lanes and selects	(8,8) (24,8) (8,24)	NO	-	capture, inferred
+10	ISP	depth/stencil test, tag write	ISPA/ISPB	with NEVER nothing survives	NO	PY N: still stalls, so not the tag flush	capture
+11	ISP -> TSP/TPF	end of tile: visible tags -> TPF reads the TSP data (RHW) and the PDS words from the block start -> pixel task	TSP data at the block start, PDS state	present (t2)	the background only	PY N (no tags) and R (no TSP data) still stall	capture
+12	ISP -> pixel	background + end-of-tile tasks	0x628 = 0x402, PDS_BGRND	proven	yes, it renders	PX	capture
+13	ISP / PM	end of macrotile: hand macrotile 0's TE pages (ALIST/MList) back to the PM (EVENT_STATUS bit 4 END_MACROTILE, bit 8 PM_3D_MEM_FREE)	ALIST1 tree, ALIST entries pool+0x5000, MList 9 entries	present; never latches bit 4	NO (no TE/ALIST pages)	open: the leading triangle-only step left (inferred)	capture, orchard, inferred
+14	ISP -> ZLS	end of render -> ZLS_FINISHED	-	never latches	yes	-	capture
+15	PBE	END_RENDER	-	never	yes	-	capture
