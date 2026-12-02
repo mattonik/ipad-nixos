@@ -1,0 +1,15 @@
+field	real driver after a TA (Orchard / Apple)	ours (TA end = stall)	meaning / verdict	tag
+free list (A9: set page 2; ours F3_PMSET+0x8000)	rebuilt by the firmware from the block list on a tag-6 TA (A9 J2); never rewritten by the host between TA and 3D	00801120 00801121 .. (block 1 first), identical at TA end and stall	the firmware's rebuild happened, as on the A9	capture, orchard
+block list slices (list +0x80..)	host-built; the firmware reads them for the rebuild; not changed by a TA	f3_g1pm's slices (the PA dump covered only +0x4000..+0x403f, where the slices do not start yet)	normal; dump +0x4080..+0x40c7 to confirm	code, capture
+list +0x40..+0x4c / +0x60 (feedback, taken)	firmware: high-water pages, margin, -, request after a scene; it clears both when it starts a scene (A8 10008150); host sets +0x60 = 1 once taken	+0x60 = 1 from the build; +0x40.. never dumped	the only firmware write to the lists expected per scene; written at the scene's END (unknown whether TA end or 3D end) (inferred)	orchard, code
+PM control +0x00	not written by Orchard; firmware	0 (TA end, stall); 1 after a completed render	written at the 3D's retirement (finalize carries the control address) (inferred); consequence	capture, code, inferred
+PM control +0x08 / +0x0c	A8: +0x08 = PM id, firmware-written	1 / 1 after the TA	as expected (firmware wrote them)	capture, orchard
+PM control +0x20 / +0x24 (pages / top)	host-built. A8: the firmware saves the running set back to the control block only when a job names another PM id (0x10007fd8)	0x40 / 0x3f, unchanged	unchanged is expected with one PM id (inferred); the live stack is in the PM (0x220 TA, 0x230 3D)	orchard, capture, inferred
+PM control +0x38 / +0x3c	-	0 / 0	OR'ed into 0x398 by the 3D-side load; 0x398 = 0xc comes from the TA-side copy instead	fwdis
+S+0x00 / +0x08	firmware/PM context store at the TA end	2 / 9 (empty 0 / 3)	ALIST entries / MList entries (inferred); reloaded by the 3D scene load into two registers (unresolved targets)	capture, fwdis, inferred
+S+0x10 / +0x30 / +0x90	PM context store	VCE / TE / ALIST roots	-> 0x1268 / 0x1270 / 0x1280; right	capture, fwdis
+S+0x50 / +0x70 / +0x98	PM context store (Orchard writes nothing there)	0xc000 / 0 / 0 in BOTH scenes	-> 0x1418 / 0x1420 / 0x1428, the 3D-side companions of the VCE / TE / ALIST catalogues (TA side 0x1400 / 0x1408 / 0x1410). The TE companion is 0 although the triangle's TA allocated TE pages. Meaning unknown; the one TE-side field the empty and non-empty scenes do NOT differ in (t3 ranks 2-3)	capture, fwdis, inferred
+S+0xa0 / +0xa8 / +0xb0 / +0xb8	host (Orchard: the record is "otherwise empty")	aux+0x80, aux, aux+0x10080, list+0x40	right	code, orchard
+S+0xbc	-	0 at the stall; 0x11 after a completed render	written at completion	capture
+3D record W+0x14	A9: 3D channel dep object; A8: the TA channel's dep object	3D channel dep (A9 form)	an A8 difference that links the 3D to its TA (t3 rank 5)	orchard, code
+TA record pr_ch / pr_index	A8 only (partial render: the 3D ring entry)	absent (A9 form)	needed only for a partial render (inferred)	orchard
