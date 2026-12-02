@@ -242,6 +242,10 @@ def main() -> int:
                 assert len(ws) == n, (key, len(ws))
                 for i, w in enumerate(ws):
                     struct.pack_into(fmt, img, HDR + 0x2000 + off + 4 * i, w)
+                if key == "td_block32_at_W+0x3a0" and os.environ.get("J81_3D_DEFAULTS", "1") != "0":
+                    # 2026-12-02 (batches PX, PG): the two words that make the A8X 3D render: W+0x3bc (EVENT_PIXEL_PDS_INFO, RGX 0x628) = 0x402 (this core counts the shared size at twice the documented unit; 0x202 stalls even the clear) and W+0x3c8 (RGX 0xfd8) = 4 (Apple's A8X value; 0 and 8 stall every non-empty tile). J81_3D_DEFAULTS=0 keeps the payload's own words.
+                    struct.pack_into("<I", img, HDR + 0x2000 + off + 4 * 7, 0x402)
+                    struct.pack_into("<I", img, HDR + 0x2000 + off + 4 * 10, 4)
         for line in gfxfile.read_text().splitlines():
             parts = line.split()
             if parts and parts[0] == "td_block64_at_W+0x58":
