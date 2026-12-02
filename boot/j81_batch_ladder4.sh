@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch LADDER4 (module h119): LD1-LD3 showed 64 x 64 (2 x 2 tiles) works with the normal non-empty tile-0 fingerprint (flag 0x90, 21 pool words), 128 x 128 produces a different TA output (tile-0 flag 0xb0, no pool pages: the triangle is scaled with the target, so tile 0 is covered differently), and 160 x 160 (5 x 5 tiles) stalls at the firmware context (producer 4, no context change). Shots: 1 = 128 x 128 with the triangle kept at the 64 x 64 size (viewport 32.0): same triangle as the working 64 case, but a 4 x 4-tile target; 2 = 96 x 96 (3 x 3 tiles, triangle scaled with the target). Kind ff includes the g2tgt read (the first 1024 target words = the top rows) for the pixel check. A failing step ends the run.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h119} exec boot/j81_multishot_run.sh "$1" \
+  g5i128vp64LIN4_spin256prog:spin256prog:ff g5i96LIN4_spin256prog:spin256prog:ff
