@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch PB2 (module h114, request 87 ranks 5-7): host patches between the TA and the kick on H1 (terminate-only stream, tile 0 flag 0x90). 1 P1 = flag byte 0x80 (bit 4 cleared), 2 P2 = 0x10 (bit 7 cleared), 3 P3 = 0xd0 (bit 6 set), 4 P4 = all 16 tiles of macrotile 0 non-empty (0x00 x15, 0x90 last, pointers 0), 5 P5 = macrotile array word 0 <- 0x80000000 on H1, 6 P6 = the same on the real triangle. A render = that field gated the non-empty tile.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h114} exec boot/j81_multishot_run.sh "$1" \
+  g5iFP1_spin256prog:spin256prog:ff g5iFP2_spin256prog:spin256prog:ff g5iFP3_spin256prog:spin256prog:ff g5iFP4_spin256prog:spin256prog:ff g5iFP5_spin256prog:spin256prog:ff g5iFP6_spin256prog:spin256prog:ff

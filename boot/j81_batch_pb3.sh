@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch PB3 (module h114, request 87 ranks 2-3 + polarity controls): batch PB1 showed JONES_IDLE (0x8328) bits IPP 0x20, PM 0x08, BIF 0x01 and MMU 0x800 all BLOCK at the H1 stall (none reads 1). Controls on the render that COMPLETES (H0, tile 0 empty): 1-4 R3..R6 = the same four bits: pass = the unit goes idle (bit set) when the render completes, so a block at the H1 stall means busy; 5 R7 = TILING 0x40 idle at the H1 stall?; 6 R8 = BIF_STATUS_MMU 0x1358 requests == 0 (mask 0xff, value 0) at the H1 stall (pass = no outstanding MMU request).
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h114} exec boot/j81_multishot_run.sh "$1" \
+  g5iFR3_spin256prog:spin256prog:ff g5iFR4_spin256prog:spin256prog:ff g5iFR5_spin256prog:spin256prog:ff g5iFR6_spin256prog:spin256prog:ff g5iFR7_spin256prog:spin256prog:ff g5iFR8_spin256prog:spin256prog:ff

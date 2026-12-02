@@ -2916,12 +2916,12 @@ useq_done:;
 		rgn_snap[i] = f3_rd(F3_RGN + 4 * i);
 	for (i = 0; i < 512; i++)
 		tpc_snap[i] = f3_rd(F3_TPC + 4 * i);
-	if (f3_rd(F3_FLAGS) & 0xdc000) {	/* h108 (request 81 ranks 3-5, blob flags bits 14/15/16): host patches of the TA's output before the 3D kick, then an SLC flush + invalidate */
+	if (f3_rd(F3_FLAGS) & 0x1cdc000) {	/* h108 (request 81 ranks 3-5, blob flags bits 14/15/16): host patches of the TA's output before the 3D kick, then an SLC flush + invalidate */
 		u32 fl = f3_rd(F3_FLAGS), v, k;
 
 		if (fl & 0x4000) {	/* tile 0's region flag 0x90 -> 0xb0 (the empty-tile flag): the 3D should then behave like the empty scene */
 			v = f3_rd(F3_RGN);
-			f3_g1_put(F3_RGN, (v & ~0xffu) | 0xb0);
+			f3_g1_put(F3_RGN, (v & ~0xffu) | (f3_rd(F3_HDR + 0x3d8) ? (f3_rd(F3_HDR + 0x3d8) & 0xff) : 0xb0));	/* h114: the flag byte value from header +0x3d8 (0 = 0xb0) */
 		}
 		if (fl & 0x8000)	/* the control stream's first word 2c070000 (one primitive) -> c0000000 (non-empty tile, no primitive): separates TE1 from VCE1 and the processing */
 			f3_g1_put(F3_PMPOOL + 0xc000, 0xc0000000);
@@ -2930,6 +2930,18 @@ useq_done:;
 				f3_g1_put(F3_PMPOOL + 0x1e000 + k, f3_rd(F3_PMPOOL + 0x1f000 + k));
 			f3_g1_put(F3_PMPOOL + 0xc004, 0x409);
 		}
+		if (fl & 0x400000) {	/* h114 (request 87 rank 6, blob flag bit 22): all 16 entries of macrotile 0 non-empty, A10's form: flag bytes 0x00 (tiles 0..14) and 0x90 (tile 15), their 4 pointer bytes 0 (all at the same TERMINATE-only stream) */
+			for (k = 0; k < 16; k++) {
+				u32 j;
+
+				for (j = 0; j < 5; j++)
+					writeb(j == 0 ? (k == 15 ? 0x90 : 0x00) : 0, f3.cpu + F3_RGN + 5 * k + j);
+			}
+		}
+		if (fl & 0x800000)	/* h114 (request 87 rank 7, bit 23): macrotile array aux page 0 word 0 <- 0x80000000 (macrotile 0 marked last) */
+			f3_g1_put(F3_PMAUX, 0x80000000u);
+		if (fl & 0x1000000)	/* h114 (request 87 rank 8, bit 24): PM control +0 <- 1 as after a completed render */
+			f3_g1_put(F3_PMSET, 1);
 		if (fl & 0x40000) {	/* h111 (request 85 rank 3, blob flag bit 18): ALIST1 source zeroed: PM control + 0x110/0x114 (= S + 0x90, register 0x1280) */
 			f3_g1_put(F3_PMSET + 0x110, 0);
 			f3_g1_put(F3_PMSET + 0x114, 0);
