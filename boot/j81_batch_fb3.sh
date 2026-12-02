@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch FB3 (module h112, request 86 t3): why the GPU reads zeros from the display framebuffer. All shots = the GPU READ test (blcopy reads 256 words through the mapping at VA 0x4000_0000 + offset into the output page; expected 0x10008000 + i). 1 blcopyfbw (as FB2) + the CPU reads back its own pattern (mFB: 8 words at x0 + 31 i), 2 N = PTE 0 replaced by a NORMAL kernel page (get_zeroed_page + dma_map_single) filled with the pattern: does the GPU reach normal RAM outside our region?, 3 C = PTE 0 replaced by a second dma_alloc_coherent page, 4 R0 = framebuffer row 0, 5 R2 = framebuffer row 2047 (whole range or a sub-range?). Dashboard stopped.
+cd "$(dirname "$0")/.." && STOPDASH=${STOPDASH-1} KEEPDASH=${KEEPDASH-} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h112} exec boot/j81_multishot_run.sh "$1" \
+  blcopyfbw:blcopy2x64k2:fc blcopyfbN:blcopy2x64k2:fc blcopyfbC:blcopy2x64k2:fc blcopyfbR0:blcopy2x64k2:fc blcopyfbR2:blcopy2x64k2:fc

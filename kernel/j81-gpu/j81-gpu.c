@@ -800,7 +800,7 @@ static struct {
 	bool job, payload, j2;
 	u64 pds_va;
 	u32 m2[8], m2sel, m2match, j2q, seq;
-	bool gfx, fbmap;
+	bool gfx, fbmap, fbtest;
 	u32 fbx, fby, fbw, fbh, fbc;	/* h109: the last f3fb rectangle */
 	u32 tq;
 	u32 early_ok;
@@ -993,6 +993,7 @@ static int f3_load(void)
 		f3.gfx = true;
 	}
 	f3.fbmap = false;
+	f3.fbtest = false;
 	if ((f3_rd(F3_FLAGS) & 0x20000) && fb_crumb_dev.ok) {	/* h109 (request 82, blob flag bit 17): map the display framebuffer at GPU VA 0x4000_0000: PC[1] -> PD (F3_FBPD) -> PT pages, 4 KiB pages, valid + SLC bypass (wfl), built before the firmware starts */
 		u64 fbp = fb_crumb_dev.phys & ~0xfffULL;
 		u32 npg = (u32)(((fb_crumb_dev.phys & 0xfff) + fb_crumb_dev.size + 0xfff) >> 12), npt = (npg + 511) / 512;
@@ -1005,6 +1006,31 @@ static int f3_load(void)
 				f3_put64(F3_FBPT + 8 * i, (fbp + 0x1000ULL * i) | wfl);
 			writel((((f3.dma + F3_FBPD) >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 1);
 			f3.fbmap = true;
+			if (f3_rd(F3_FLAGS) & 0x300000) {	/* h112 (request 86 ranks 2/4, blob flags bits 20/21): replace PTE 0 of the framebuffer mapping by a test page filled with the pattern 0x10008000 + i: 0x100000 = a normal kernel page (get_zeroed_page + dma_map_single), 0x200000 = a second dma_alloc_coherent page. The GPU read test (f3fbc at x0 = y0 = 0) then shows whether the GPU reaches memory outside our region (normal RAM) while the framebuffer reads zero */
+				u32 *tp = NULL;
+				dma_addr_t da = 0;
+				u32 q;
+
+				if (f3_rd(F3_FLAGS) & 0x100000) {
+					tp = (u32 *)get_zeroed_page(GFP_KERNEL);
+					if (tp) {
+						for (q = 0; q < 256; q++)
+							tp[q] = 0x10008000u + q;
+						da = dma_map_single(consumer, tp, 4096, DMA_TO_DEVICE);
+						if (dma_mapping_error(consumer, da))
+							da = 0;
+					}
+				} else {
+					tp = dma_alloc_coherent(consumer, 4096, &da, GFP_KERNEL);
+					if (tp)
+						for (q = 0; q < 256; q++)
+							tp[q] = 0x10008000u + q;
+				}
+				if (tp && da) {
+					f3_put64(F3_FBPT, (da & ~0xfffULL) | wfl);
+					f3.fbtest = true;
+				}
+			}
 		}
 	}
 	if (f3_rd(hdr + 52) == 1)	/* X3 (request 28 run 81): the fault address read at 0x12c8 was 0xc000df80 (low word): the META-side address of heap offset 0xdf80 used as a GPU VA; alias the same heap PD at PC[3] (VA 0xc0000000..0xffffffff), so a GPU access at fwaddr works too */
@@ -1052,7 +1078,7 @@ static int f3_load(void)
 		if (!(e & 1) || ((e >> 4) << 12) != f3.dma + F3_FBPD)
 			goto walk_done;
 		v = f3_get64(F3_FBPT);
-		if (!(v & 1) || (v & 0xfffffff000ULL) != (fb_crumb_dev.phys & ~0xfffULL))
+		if (!(v & 1) || (!f3.fbtest && (v & 0xfffffff000ULL) != (fb_crumb_dev.phys & ~0xfffULL)))
 			goto walk_done;
 		f3.walk |= 32;
 	}
@@ -3623,6 +3649,9 @@ static int f3_fbw(void)
 	for (i = 0; i < 256; i++)
 		__raw_writel(0x10008000u + i, fb_crumb_dev.base + (u64)y0 * fb_crumb_dev.stride + (x0 + i) * 4);
 	wmb();
+	for (i = 0; i < 8; i++)	/* h112 (request 86 rank 1): the CPU reads back its own pattern */
+		f3.m2[i] = readl(fb_crumb_dev.base + (u64)y0 * fb_crumb_dev.stride + (x0 + 31 * i) * 4);
+	f3.m2sel = 91;
 	return 0;
 }
 
