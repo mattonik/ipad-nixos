@@ -332,6 +332,26 @@ T8027 pwned DFU.  The next safe software-only unit is an exact J320 iBoot
 comparison against an A12 reference, retaining `unknown` where public images
 do not expose a defensible answer.
 
+#### Initial A12 reference check
+
+As a deliberately narrow comparison baseline, the public A12 D321 iPhone XS
+restore image for iOS 18.7.10 (`22H374`) supplied its iBEC member
+`Firmware/dfu/iBEC.d321.RELEASE.im4p` (SHA-256
+`79a103466ff2fbc411bb8b79c188c5053bbf3159b9a1493f3b6a1ed3497315cd`).
+Its recovered payload identifies itself as `iBoot for d321` and
+`iBoot-11881.140.96.700.4`; J320 identifies itself as
+`iBoot-11881.140.96`.  The two images both contain the static interface names
+`secure-boot`, `chosen/iBoot`, `iboot-handoff`, `secure-boot-hashes`,
+`arm-io/dart-%s`, `dart-tunables-instance-%d`, `dart-ane`, `dart-aop`, and
+`dart-sio`.
+
+This supports one limited conclusion: an A12 iBoot is a sensible *semantic*
+reference for how these named handoff and DART concepts fit together.  It
+does **not** establish equal code, binary offsets, load addresses, DART
+register addresses, or SecureROM behaviour.  The T8027 image has explicit
+`t8027`, `j320`, and `j320x` identifiers where the A12 reference names
+`t8020` and `d321`; every such machine-specific value remains T8027 work.
+
 ### Inputs to collect
 
 Use one exact, publicly downloadable IPSW for the owned board and one known
