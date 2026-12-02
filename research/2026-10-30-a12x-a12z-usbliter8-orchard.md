@@ -266,9 +266,71 @@ A12X and A12Z models above. The local Orchard catalog has pinned public IPSW
 metadata for the six 12.9-inch boards, but does not yet inventory J317/J318 or
 J417/J418. It is therefore not sufficient to select the user's owned device.
 
-No board has been selected for the dossier yet. Identify the physical iPad's
-product type/board configuration before downloading or analysing a specific
-boot image; do not substitute a same-SoC sibling image.
+The user identified the physical model as **A1876**, the Wi-Fi 12.9-inch
+third-generation iPad Pro family.  That is enough to rule out cellular and
+11-inch boards, but it does *not* uniquely identify a board configuration:
+
+| Capacity | product type | board config | BDID |
+|---|---|---|---:|
+| 64/256/512 GB | iPad8,5 | J320AP | `0x08` |
+| 1 TB | iPad8,6 | J320xAP | `0x18` |
+
+This pass records direct public-artifact findings for **J320 / iPad8,5**.  It
+is the correct target only if the iPad has less than 1 TB of storage.  Before
+any board-specific implementation work, record the capacity or the device's
+read-only `ProductType`; if it is 1 TB, repeat this pass against J320x rather
+than substituting J320 evidence.
+
+### Stage 1 result: J320 public-boot-image and platform inventory (2026-12-02)
+
+This is an offline, public-artifact result.  It establishes board facts and
+does **not** establish a usable T8027 SecureROM exploit, code execution, or a
+bootable custom image.
+
+#### Provenance
+
+The local Orchard catalog pins this Apple restore image and its boot members:
+
+| item | value |
+|---|---|
+| IPSW | iPadOS 18.6.2, build `22G100`, [Apple CDN restore image](https://updates.cdn-apple.com/2025SummerFCS/fullrestores/093-21358/FEA95F7D-FC7C-4E21-AAE8-942625B9980F/iPad_Pro_A12X_A12Z_18.6.2_22G100_Restore.ipsw) |
+| IPSW SHA-256 | `0deb40dd41973bb078c519d8ac2b52cff9caeee32613dbdf52cde432da7926cf` |
+| BuildManifest SHA-256 | `8e39e98e2cf69b1235103c29738dd0a1f11165ecbcb7e554cff77ba87a221dbe` |
+| J320 iBSS member / SHA-256 | `Firmware/dfu/iBSS.j320.RELEASE.im4p` / `bb885a8b180de69b0a0b71f1c28d04e8d395643df2b14ba2ef32a3bab6740ff8` |
+| J320 iBEC member / SHA-256 | `Firmware/dfu/iBEC.j320.RELEASE.im4p` / `5a4bbc04d8ef80abbbc05bb5698b7815be042319a283f57dc048766b82da143c` |
+| J320 DeviceTree member / SHA-256 | `Firmware/all_flash/DeviceTree.j320ap.im4p` / `72436ab3e586af6a1479b3fb39e31f72eba886b6d1c20cda4e6b528b43df44df` |
+
+Only 1.6 MB of the public IPSW was range-read to verify and recover the J320
+iBEC member.  Its IM4P payload is 2,207,936 bytes, SHA-256
+`80adf9424eb93b1ff74e75bc182b37c6bc8a2a1c94e553946d91e9c19b377c1a`.
+It contains the direct strings `iBoot for j320` and `iBoot-11881.140.96`.
+That verifies this artifact is a J320 iBoot-stage input; it says nothing about
+an exploitability claim or a way to alter its verified-boot policy.
+
+#### Direct J320 DeviceTree observations
+
+The same exact IPSW's board DeviceTree supplies the following observations.
+They are deliberately recorded at the compatible/property level where a
+driver port can reproduce them, without guessing a register meaning from a
+similar SoC.
+
+| block | direct J320 observation | porting value |
+|---|---|---|
+| Interrupt controller | `aic` has `compatible = aic,1`, `aic-version = 2`, and `#main-cpus = 8` | T8027 needs its own AIC/CPU-topology validation, not an assumed T8020 layout. |
+| USB | `usb3-phy` is `usb3-phy,t8027`; `usb-drd0` is `usb-drd,t8027`, with a dedicated `dart-usb0` | USB is explicitly board-described and has its own DMA boundary. |
+| PCIe | `apcie` is `apcie,t8027`, has four ports, and exposes an MSI address/vector-offset property | A future port must use this controller's data, rather than reuse the Air 2 PCIe route. |
+| PCIe DART | `dart-apcie0` names `dart,t8020`, has `manual-availability`, `vm-offset`, `vm-base`, `vm-size`, and a DeviceTree `page-size` value of `0x1000` | `dart,t8020` is a generic driver-compatible, not a claim that the board is T8020.  The DART page setting must not be conflated with T8027's 16 KiB CPU page size. |
+| Storage | `ans` is `iop,ascwrap-v2` and is paired with `sart-ans` | ANS/NVMe needs a board-specific ASC/SART bring-up path. |
+| Wi-Fi / Bluetooth | PCIe port 0 contains separate `wlan` and `bluetooth-pcie` functions, both declaring `wlan-pcie,bcm4377`; the board `wlan` node says `module-instance = pinocchioa` | The radio is a PCIe endpoint with two functions.  Future Wi-Fi and Bluetooth work starts from this exact topology, not a USB-radio assumption. |
+| Bluetooth control node | `bluetooth` is `compatible = bluetooth,n88`, `transport-encoding = 7`, and supplies power/bootstrap functions | Its control transport and power sequencing must be recovered from the J320 software/ADT path. |
+| Touch | SPI3 child is `multi-touch,j320` with `hid-transport,spi` | Touch firmware/configuration is board-specific; do not use a J81 payload. |
+| Display | internal and external DisplayPort nodes are `displayport,t8027`; their DARTs are separately named | Display is a separate large porting track, not a prerequisite for proving the early boot chain. |
+
+This closes the *identity and platform-inventory* part of Stage 1 for a
+non-1-TB A1876.  It does not close Gate 1: no public result here demonstrates
+T8027 pwned DFU.  The next safe software-only unit is an exact J320 iBoot
+comparison against an A12 reference, retaining `unknown` where public images
+do not expose a defensible answer.
 
 ### Inputs to collect
 
