@@ -1386,3 +1386,22 @@ Check `research/2026-12-02-j81-batchPE-check.txt` (mIS = 5 snapshots x 8 host re
 | 0x1358, 0x12d0, 0x1430/0x1438 | 0 | 0 | 0 | 0 |
 Polls: unit 1 0x1038 ACTIVE-clear BLOCKS (ACTIVE set on unit 1 or not banked); 0x3f8 & 0xc2 == 0xc2 passes.
 **Reading:** at the stall the ISP position register 0x360 is still 0 (a finished render reads 0xffff): the ISP never moves past the start of tile 0 in the non-empty path; 21 PM pages (0x3f - 0x2a) stay unreturned (0x348/0x350 = 0x2a vs 0x3f after completion, 0x3a0/0x3a8 = 0xc, 0x2000/0x2008 = 9 vs 0); two SIDEKICK_IDLE units (bits 2 and 4) stay busy; 0x388 drops 1 -> 0. The terminate-only tile has unit-0 0x1040 bit 0 set (0x1f) while the triangle does not (0x1e). PF2 (Apple's pixel-output words) still prepared.
+
+### Batch PF2 result (2026-12-02, module h116, log `j81-gpu-run-20261129-multi-pf2`): THE FIRST TRIANGLE RENDERS ON THE A8X
+
+Check `research/2026-12-02-j81-batchPF2-check.txt`. Under 0x628 = 0x402, with **Apple's pixel-output words** (ISP_CTL 0x0003700f, 0x4070 = 0x1fc, 0xfd8 = 4, 0xe080 = 0 for the 8 clusters) the triangle job COMPLETES: g2r good 0x388 (904 words = the clear 0xff0000ff), other 0x78 = **120 words of 0xff00ff00** (the triangle's colour), no sentinel left, the 3D wait passes. The target memory is **Morton-twiddled** (x on even bits, y on odd bits): decoded, the 120 green pixels are exactly the triangle (8,8) (24,8) (8,24) with the top-left rule (15 + 14 + ... + 1 = 120 pixels):
+```
+row 8:  ........###############.........
+row 9:  ........##############..........
+  ...
+row 22: ........#.......................
+```
+| shot | words | result |
+|---|---|---|
+| F1 | Apple's full set (triangle) | **RENDERS the triangle** |
+| F2 | Apple's set + terminate-only stream | stalls (no primitive) |
+| F3 | Orchard A8 set (0x1fc, 0xfd8 = 0, 0xe080 = 0, ISP_CTL ours) | stalls |
+| F4 | 0xe080 = 0 alone | stalls |
+| F5 | odd PIPE_NUM ISP_CTL 0x0023100f | stalls |
+| F6 | Apple's set on the empty-scene clear | renders (control) |
+So the missing piece for the non-empty path was in Apple's A8X pixel words: since F3 (0x4070 = 0x1fc, 0xfd8 = 0, 0xe080 = 0) and F4 (0xe080 = 0) stall, the key is **ISP_CTL = 0x0003700f (eight pipes, PIPE 7) and/or 0xfd8 = 4**. This ran before only under 0x202 (batch ZK), where the end-of-tile size stalled everything. Batch PG (prepared) bisects: ISP_CTL alone, 0xfd8 alone, both, + 0x4070, + 0xe080 repeat.
