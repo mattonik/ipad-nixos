@@ -750,6 +750,9 @@ static int step_at(void)
 #define F3_TPC		0x450000u	/* tail pointer cache, VM VA 0x230000 */
 #define F3_VDM		0x451000u	/* VDM control stream, VM VA 0x231000 */
 #define F3_TGT		0x452000u	/* render target 16 KiB, VM VA 0x240000 */
+#define F3_TGTBIG	0x480000u	/* h118 (blob flag bit 27): a 256 KiB render target (256 x 256 x 4) at VM VA 0x240000..0x27ffff */
+static u32 f3_tgt_off = F3_TGT;	/* the render target's offset in the DMA region (F3_TGT, or F3_TGTBIG) */
+static bool f3_tgt_big;
 #define F3_PROG		0x457000u	/* programs page, GPU VA 0x3_00001000 */
 #define F3_FBPD		0x460000u	/* h109 (request 82): PD for PC[1] (GPU VA 0x4000_0000 = the display framebuffer), PT pages at +0x1000.. (up to 8) */
 #define F3_FBPT		0x461000u
@@ -984,13 +987,15 @@ static int f3_load(void)
 		}
 		f3_put64(F3_PT0B + 8 * 0x30, (f3.dma + F3_TPC) | wfl);	/* tail pointer cache 0x230000 */
 		f3_put64(F3_PT0B + 8 * 0x31, (f3.dma + F3_VDM) | wfl);	/* VDM stream 0x231000 */
-		for (i = 0; i < 4; i++)					/* target 0x240000, 16 KiB */
-			f3_put64(F3_PT0B + 8 * (0x40 + i), (f3.dma + F3_TGT + (u64)i * 0x1000) | wfl);
+		f3_tgt_big = (f3_rd(F3_FLAGS) & 0x8000000) != 0;	/* h118 (blob flag bit 27): the 256 KiB target for a 256 x 256 render */
+		f3_tgt_off = f3_tgt_big ? F3_TGTBIG : F3_TGT;
+		for (i = 0; i < (f3_tgt_big ? 64 : 4); i++)		/* target 0x240000, 16 KiB (256 KiB with flag 27) */
+			f3_put64(F3_PT0B + 8 * (0x40 + i), (f3.dma + f3_tgt_off + (u64)i * 0x1000) | wfl);
 		f3_put64(F3_PT4 + 8, (f3.dma + F3_PROG) | wfl);		/* programs page 0x3_00001000 */
 		memcpy(f3.cpu + F3_VDM, f3.cpu + F3_BLOB + 0x1000, 0x1000);
 		memcpy(f3.cpu + F3_PROG, f3.cpu + F3_BLOB + 0x2000, 0x1000);
-		for (i = 0; i < 0x1000; i += 4)
-			writel(0xdead0001u, f3.cpu + F3_TGT + i);	/* sentinel (first page; the rest is filled by g1ta) */
+		for (i = 0; i < (f3_tgt_big ? 0x40000 : 0x1000); i += 4)
+			writel(0xdead0001u, f3.cpu + f3_tgt_off + i);	/* sentinel (first page, or the whole big target; the rest is filled by g1ta) */
 		f3.gfx = true;
 	}
 	f3.fbmap = false;
@@ -2413,7 +2418,7 @@ static int f3_jn(void)
 	return f3_job(f3.seq + 1);
 }
 
-/* f3draw3 (HOST WRITE to the display framebuffer, no GPU access, h117): the 32 x 32 LINEAR render target of the 3D job (F3_TGT, blob built with J81_RT_LINEAR=1, RGBA8 bytes R, G, B, A) scaled by an integer factor to the framebuffer at (x0, y0): header +0x3c0 x0, +0x3c4 y0, +0x3c8 scale (0 = 8 -> 256 x 256 at (64, 64) when x0 = y0 = 0). Run in a step of its own after ALL GPU steps (run 6) and after g2r (SLC flush). m2 = ok, x0, y0, width, height, pixels written, first target word, scale. Label mKj (m2sel 52). */
+/* f3draw3 (HOST WRITE to the display framebuffer, no GPU access, h117): the 32 x 32 LINEAR render target of the 3D job (f3_tgt_off, blob built with J81_RT_LINEAR=1, RGBA8 bytes R, G, B, A) scaled by an integer factor to the framebuffer at (x0, y0): header +0x3c0 x0, +0x3c4 y0, +0x3c8 scale (0 = 8 -> 256 x 256 at (64, 64) when x0 = y0 = 0). Run in a step of its own after ALL GPU steps (run 6) and after g2r (SLC flush). m2 = ok, x0, y0, width, height, pixels written, first target word, scale. Label mKj (m2sel 52). */
 static int f3_draw3(void)
 {
 	u32 x0 = f3_rd(F3_HDR + 0x3c0), y0 = f3_rd(F3_HDR + 0x3c4), sc = f3_rd(F3_HDR + 0x3c8), x, y, v, n = 0;
@@ -2429,14 +2434,14 @@ static int f3_draw3(void)
 	f3.m2[2] = y0;
 	f3.m2[3] = fb_crumb_dev.width;
 	f3.m2[4] = fb_crumb_dev.height;
-	f3.m2[6] = f3_rd(F3_TGT);
+	f3.m2[6] = f3_rd(f3_tgt_off);
 	f3.m2[7] = sc;
 	f3.m2sel = 52;
 	if (!fb_crumb_dev.ok || fb_crumb_dev.width < x0 + 32 * sc || fb_crumb_dev.height < y0 + 32 * sc)
 		return 0;	/* no framebuffer or too small: report ok = 0 */
 	for (y = 0; y < 32 * sc; y++)
 		for (x = 0; x < 32 * sc; x++) {
-			v = f3_rd(F3_TGT + 4 * ((y / sc) * 32 + x / sc));
+			v = f3_rd(f3_tgt_off + 4 * ((y / sc) * 32 + x / sc));
 			__raw_writel(0xff000000u | (v & 0xff) << 16 | (v & 0xff00) | (v >> 16 & 0xff),
 				     fb_crumb_dev.base + (u64)(y0 + y) * fb_crumb_dev.stride + (x0 + x) * 4);
 			n++;
@@ -2803,8 +2808,8 @@ static int f3_g2fr(void)
 		return fail(-EBUSY, "g2fr-lane-busy");
 	f3_drain();
 	f3.tq = 0;
-	for (i = 0; i < 0x4000; i += 4)				/* the render target: sentinel */
-		writel(0xdead0001u, f3.cpu + F3_TGT + i);
+	for (i = 0; i < (f3_tgt_big ? 0x40000u : 0x4000u); i += 4)	/* the render target: sentinel */
+		writel(0xdead0001u, f3.cpu + f3_tgt_off + i);
 	memset(f3.cpu + ch, 0, 0x3000);
 	/* channel init, as g1ta */
 	f3_g1_put(ch + 0x00, fw + 0x100);
@@ -3054,7 +3059,7 @@ static int f3_g2r(void)
 {
 	u32 nw = f3_rd(F3_BLOB + 0x14), exp = f3_rd(F3_BLOB + 0x10), i, v = 0, good = 0, sent = 0, other = 0, first = 0xffffffffu, fval = 0, w;
 
-	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 4096)
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 65536)
 		return -EBUSY;
 	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
 		return fail(-EBUSY, "g2r-not-state-1");
@@ -3068,7 +3073,7 @@ static int f3_g2r(void)
 	}
 	msleep(5);
 	for (i = 0; i < nw; i++) {
-		w = f3_rd(F3_TGT + 4 * i);
+		w = f3_rd(f3_tgt_off + 4 * i);
 		if (w == exp)
 			good++;
 		else {
@@ -3088,9 +3093,9 @@ static int f3_g2r(void)
 	f3.m2[2] = other;
 	f3.m2[3] = first;
 	f3.m2[4] = fval;
-	f3.m2[5] = f3_rd(F3_TGT);
-	f3.m2[6] = f3_rd(F3_TGT + 4 * (nw - 1));
-	f3.m2[7] = f3_rd(F3_TGT + 4);	/* h87: target word 1 (the g2mc marker), was 0x3898 */
+	f3.m2[5] = f3_rd(f3_tgt_off);
+	f3.m2[6] = f3_rd(f3_tgt_off + 4 * (nw - 1));
+	f3.m2[7] = f3_rd(f3_tgt_off + 4);	/* h87: target word 1 (the g2mc marker), was 0x3898 */
 	f3.m2sel = 59;
 	return 0;
 }
@@ -3848,12 +3853,12 @@ static int f3_g2tgt(void)
 {
 	u32 nw = f3_rd(F3_BLOB + 0x14), i;
 
-	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 4096)
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 65536)
 		return -EBUSY;
 	if (g2tgt_call * 8 >= nw)
 		g2tgt_call = 0;
 	for (i = 0; i < 8; i++)
-		f3.m2[i] = g2tgt_call * 8 + i < nw ? f3_rd(F3_TGT + 4 * (g2tgt_call * 8 + i)) : 0;
+		f3.m2[i] = g2tgt_call * 8 + i < nw ? f3_rd(f3_tgt_off + 4 * (g2tgt_call * 8 + i)) : 0;
 	g2tgt_call++;
 	f3.m2sel = 70;
 	return 0;
@@ -4096,6 +4101,20 @@ static ssize_t f3_img_write(struct file *file, struct kobject *kobj, const struc
 	return count;
 }
 static const BIN_ATTR_WO(f3_img, F3_IMGMAX);
+
+/* f3_tgt (read-only binary attribute, h118): the render target's bytes (up to 256 KiB), so that the host can copy a big target to /dev/fb0 (the console layer keeps what is written through /dev/fb0) */
+static ssize_t f3_tgt_read(struct file *file, struct kobject *kobj, const struct bin_attribute *attr, char *buf, loff_t off, size_t count)
+{
+	size_t len = f3_tgt_big ? 0x40000 : 0x4000;
+
+	if (!f3.cpu || !f3.gfx || off < 0 || (size_t)off >= len)
+		return 0;
+	if (count > len - off)
+		count = len - off;
+	memcpy(buf, f3.cpu + f3_tgt_off + off, count);
+	return count;
+}
+static const BIN_ATTR_RO(f3_tgt, 0x40000);
 
 static int step_h(int n, int mode)
 {
@@ -5098,6 +5117,8 @@ static int __init j81_gpu_init(void)
 		ret = device_create_file(consumer, &dev_attr_meta);
 	if (!ret)
 		ret = device_create_bin_file(consumer, &bin_attr_f3_img);
+	if (!ret)
+		ret = device_create_bin_file(consumer, &bin_attr_f3_tgt);
 	if (!ret)
 		ret = pm_runtime_set_suspended(consumer);
 	if (ret)
