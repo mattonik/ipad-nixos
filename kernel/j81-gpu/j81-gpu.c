@@ -3573,6 +3573,50 @@ static int f3_fbr(void)
 	return 0;
 }
 
+/* f3fbi (read only, h110): the framebuffer mapping facts. m2 = phys hi, phys lo, size, stride, width | height << 16, f3.walk, PTE 0 lo, PTE 0 hi. Label mFI (m2sel 92) */
+static int f3_fbi(void)
+{
+	if (state != ST_IDENTIFIED || !f3.loaded)
+		return -EBUSY;
+	f3.m2[0] = (u32)(fb_crumb_dev.phys >> 32);
+	f3.m2[1] = (u32)fb_crumb_dev.phys;
+	f3.m2[2] = (u32)fb_crumb_dev.size;
+	f3.m2[3] = fb_crumb_dev.stride;
+	f3.m2[4] = fb_crumb_dev.width | fb_crumb_dev.height << 16;
+	f3.m2[5] = f3.walk | (f3.fbmap ? 0x100 : 0) | (fb_crumb_dev.ok ? 0x200 : 0);
+	f3.m2[6] = f3.fbmap ? f3_rd(F3_FBPT) : 0;
+	f3.m2[7] = f3.fbmap ? f3_rd(F3_FBPT + 4) : 0;
+	f3.m2sel = 92;
+	return 0;
+}
+
+/* f3fbw (HOST WRITE to the framebuffer, no GPU access, h110): the pattern 0x10008000 + i for i < 256 along the row y0 from x0 (header +0x3c0/+0x3c4), for the GPU read test f3fbc. Run in a step of its own before f3fbc. */
+static int f3_fbw(void)
+{
+	u32 x0 = f3_rd(F3_HDR + 0x3c0), y0 = f3_rd(F3_HDR + 0x3c4), i;
+
+	if (state != ST_IDENTIFIED || !fb_crumb_dev.ok || x0 + 256 > fb_crumb_dev.width || y0 >= fb_crumb_dev.height)
+		return fail(-EINVAL, "f3fbw-rect");
+	for (i = 0; i < 256; i++)
+		__raw_writel(0x10008000u + i, fb_crumb_dev.base + (u64)y0 * fb_crumb_dev.stride + (x0 + i) * 4);
+	wmb();
+	return 0;
+}
+
+/* f3fbc (h110): the GPU READ test: the blcopy image (2 rows x 64 lanes x 2 pixels) with its source pointed at the framebuffer pattern row (VA 0x4000_0000 + offset of (x0, y0)); the destination stays the output page, which then reads the pattern if the mapping and the read path work. */
+static int f3_fbc(void)
+{
+	u32 x0 = f3_rd(F3_HDR + 0x3c0), y0 = f3_rd(F3_HDR + 0x3c4);
+
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.fbmap || !fb_crumb_dev.ok)
+		return fail(-EBUSY, "f3fbc-nomap");
+	if (x0 + 256 > fb_crumb_dev.width || y0 >= fb_crumb_dev.height)
+		return fail(-EINVAL, "f3fbc-rect");
+	f3_put64(F3_HDR + 0x1240, 0x40000000ULL + (fb_crumb_dev.phys & 0xfff) + (u64)y0 * fb_crumb_dev.stride + 4ULL * x0);
+	wmb();
+	return f3_job(1);
+}
+
 /* g3clkr (read only, request 63): the g3clk job sampler's result. m2 = OR of CLK_STATUS, samples with bit 10, last sample with bit 10, samples with bit 23, last with bit 23, TIMER before, after, first sample. m2sel 80, label mCR */
 static int f3_g3clkr(void)
 {
@@ -4417,6 +4461,12 @@ static ssize_t step_store(struct device *dev, struct device_attribute *attr, con
 		ret = f3_j0();
 	else if (sysfs_streq(buf, "f3fb"))
 		ret = f3_fb();
+	else if (sysfs_streq(buf, "f3fbi"))
+		ret = f3_fbi();
+	else if (sysfs_streq(buf, "f3fbw"))
+		ret = f3_fbw();
+	else if (sysfs_streq(buf, "f3fbc"))
+		ret = f3_fbc();
 	else if (sysfs_streq(buf, "f3fbr"))
 		ret = f3_fbr();
 	else if (sysfs_streq(buf, "f3j1"))
@@ -4695,8 +4745,8 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 			n += sysfs_emit_at(buf, n, " mHL=%08x,%08x,%08x,%08x,%08x", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4]);
 		else if (f3.m2sel == 20 || f3.m2sel == 21)
 			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 20 ? "TB" : "US", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
-		else if (f3.m2sel >= 73 && f3.m2sel <= 91)
-			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : f3.m2sel == 90 ? "PQ" : f3.m2sel == 91 ? "FB" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
+		else if (f3.m2sel >= 73 && f3.m2sel <= 92)
+			n += sysfs_emit_at(buf, n, " m%s=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", f3.m2sel == 73 ? "PD" : f3.m2sel == 74 ? "RD" : f3.m2sel == 75 ? "AX" : f3.m2sel == 76 ? "RG" : f3.m2sel == 77 ? "PF" : f3.m2sel == 78 ? "CK" : f3.m2sel == 80 ? "CR" : f3.m2sel == 81 ? "MT" : f3.m2sel == 82 ? "EV" : f3.m2sel == 83 ? "MR" : f3.m2sel == 84 ? "ED" : f3.m2sel == 85 ? "RH" : f3.m2sel == 86 ? "SR" : f3.m2sel == 87 ? "RR" : f3.m2sel == 88 ? "EX" : f3.m2sel == 89 ? "WD" : f3.m2sel == 90 ? "PQ" : f3.m2sel == 91 ? "FB" : f3.m2sel == 92 ? "FI" : "CW", f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel >= 11)
 			n += sysfs_emit_at(buf, n, " mK%c=%08x,%08x,%08x,%08x,%08x,%08x,%08x,%08x", 'A' + f3.m2sel - 11, f3.m2[0], f3.m2[1], f3.m2[2], f3.m2[3], f3.m2[4], f3.m2[5], f3.m2[6], f3.m2[7]);
 		else if (f3.m2sel)

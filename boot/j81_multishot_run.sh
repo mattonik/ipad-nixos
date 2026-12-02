@@ -64,7 +64,8 @@ for shot in "$@"; do
     h) body=$(g_steps $Q 1);;   # g + g2ctx (3D runner context, 5 ms and at the stall) + g2rgn (region/TPC diff), request 55
     x) body=$(g_steps $Q 2);;
     v) body=$(g_steps $Q 3);;
-    b) body=$(c_steps $Q); body=${body/ f3j1 / f3fb }; body=${body/ f3j2z/ f3j2z f3fbr};;   # framebuffer fill (request 82): f3fb replaces f3j1 (GPU fill of the rectangle in the blob header), f3fbr reads the corners back in a step of its own
+    b) body=$(c_steps $Q); body=${body/ f3j1 / f3fb }; body=${body/ f3j2z/ f3j2z f3fbr f3fbi};;   # framebuffer fill (request 82): f3fb replaces f3j1 (GPU fill of the rectangle in the blob header), f3fbr reads the corners back in a step of its own
+    fc) body=$(c_steps $Q); body=${body/ f3j1 / f3fbi f3fbw f3fbc }; body=${body/ f3j2z/ f3j2z f3fbi};;   # framebuffer GPU read test (h110): f3fbi (mapping facts), f3fbw (CPU pattern into the framebuffer), f3fbc (the blcopy job reads it through the GPU mapping into the output page)
     f) body=$(g_steps $Q 16);;   # r + g2pq x4 at the stall (request 81: host patches blob flags 0x4000/0x8000/0x10000, probe write mode, EOR poll)
     r) body=$(g_steps $Q 14);;   # q + g2wd x7 at the stall (request 72 rank 2); with a poll-probe blob (flag 0x2000) = request 72 rank 1
     s) body=$(g_steps $Q 15);;   # e + g2wd x7 after the lockup record (request 72 rank 2, lockup detector blob, LAST shot of a boot)
