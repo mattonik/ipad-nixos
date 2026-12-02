@@ -1,0 +1,5 @@
+2 shot(s) seen in the log, 2 asked for
+--- shot 1: blcopyfbw / blcopy2x64k2 / kind fc
+  compute read-back 1: FAIL: 8 of 264 words right, 256 differ from the sentinel
+--- shot 2: blfbfillw / blfbfill / kind b
+  compute read-back 1: PASS: 8 of 8 words right, 0 differ from the sentinel
