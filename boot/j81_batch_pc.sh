@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch PC (module h114, request 85/87 low-rank tests re-flown under 0x628 = 0x402): every triangle test before the 0x402 fix ran with a broken end-of-tile size. 1 G1 = TE_PSG 0x22000 (A8 value; our TA record W+0x3c0 carries 0x20000) on the triangle, 2 G2 = TE_PSG 0x22000 + terminate-only stream, 3 G3 = blob flag 0x400 (A8 mirrored region ring), 4 G4 = flag 0x200 (scene record S[1]), 5 G5 = flag 0x1000 (aux pages without protect bit 62), 6 G6 = 0x400 + 0x200 + 0x1000 + TE_PSG 0x22000 together.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h114} exec boot/j81_multishot_run.sh "$1" \
+  g5iFG1_spin256prog:spin256prog:ff g5iFG2_spin256prog:spin256prog:ff g5iFG3_spin256prog:spin256prog:ff g5iFG4_spin256prog:spin256prog:ff g5iFG5_spin256prog:spin256prog:ff g5iFG6_spin256prog:spin256prog:ff
