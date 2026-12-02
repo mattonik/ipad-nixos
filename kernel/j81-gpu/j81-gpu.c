@@ -750,6 +750,7 @@ static int step_at(void)
 #define F3_TPC		0x450000u	/* tail pointer cache, VM VA 0x230000 */
 #define F3_VDM		0x451000u	/* VDM control stream, VM VA 0x231000 */
 #define F3_TGT		0x452000u	/* render target 16 KiB, VM VA 0x240000 */
+#define F3_PMPOOL2	0x500000u	/* h119 (blob flag bit 28): slices 2 and 3 of the PM pool (2 x 128 KiB more, not mapped) */
 #define F3_TGTBIG	0x480000u	/* h118 (blob flag bit 27): a 256 KiB render target (256 x 256 x 4) at VM VA 0x240000..0x27ffff */
 static u32 f3_tgt_off = F3_TGT;	/* the render target's offset in the DMA region (F3_TGT, or F3_TGTBIG) */
 static bool f3_tgt_big;
@@ -2532,7 +2533,7 @@ static u32 f3_recoff(void)
 /* g1pm: build the PM set (2 blocks, 64 free-list pages): control, block list, free list, scene record. m2 = control +0x14, +0x18, +0x20, +0x24, record +0xb8, list entry 0 page 0, free list word 0, 0. Label mKl (m2sel 54). */
 static int f3_g1pm(void)
 {
-	u32 control = F3_PMSET, list = F3_PMSET + 0x4000, fr = F3_PMSET + 0x8000, previous = 0, i, j, k, ro = f3_recoff();
+	u32 control = F3_PMSET, list = F3_PMSET + 0x4000, fr = F3_PMSET + 0x8000, previous = 0, i, j, k, nj, ro = f3_recoff();
 	u64 aux = F3_PMAUXVA;
 
 	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx)
@@ -2540,12 +2541,15 @@ static int f3_g1pm(void)
 	memset(f3.cpu + control, 0, 0xc000);
 	memset(f3.cpu + F3_PMAUX, 0, 0x14000);
 	memset(f3.cpu + F3_PMPOOL, 0, 0x40000);
-	for (j = 0; j < 2; j++) {
+	nj = (f3_rd(F3_FLAGS) & 0x10000000) ? 4 : 2;	/* h119 (request 91 roadmap a1, blob flag bit 28): 4 pool slices (128 frames) for a 256 x 256 render; slices 2 and 3 live at F3_PMPOOL2 */
+	if (nj == 4)
+		memset(f3.cpu + F3_PMPOOL2, 0, 0x40000);
+	for (j = 0; j < nj; j++) {
 		u32 at = 0x80 + j * 0x24;
 
 		writel(previous, f3.cpu + list + at);
 		for (k = 0; k < 8; k++) {
-			u32 ppn = (u32)((f3.dma + F3_PMPOOL + (u64)(j * 8 + k) * 0x4000) >> 12);
+			u32 ppn = (u32)((f3.dma + (j < 2 ? F3_PMPOOL + (u64)(j * 8 + k) * 0x4000 : F3_PMPOOL2 + (u64)((j - 2) * 8 + k) * 0x4000)) >> 12);
 
 			writel(ppn, f3.cpu + list + at + 4 + k * 4);
 			for (i = 0; i < 4; i++)
@@ -2556,13 +2560,13 @@ static int f3_g1pm(void)
 	writel(1, f3.cpu + list + 0x60);
 	writel(previous, f3.cpu + control + 0x10);
 	f3_put64(control + 0x14, F3_GPU_VA + fr);
-	writel(2 * 32 * 4, f3.cpu + control + 0x1c);
-	writel(2 * 32, f3.cpu + control + 0x20);
-	writel(2 * 32 - 1, f3.cpu + control + 0x24);
+	writel(nj * 32 * 4, f3.cpu + control + 0x1c);
+	writel(nj * 32, f3.cpu + control + 0x20);
+	writel(nj * 32 - 1, f3.cpu + control + 0x24);
 	writel(0x4000, f3.cpu + control + 0x34);
 	writel(F3_META(list), f3.cpu + control + 0x40);
-	writel(2 * 32, f3.cpu + control + 0x54);
-	writel(2 * 32, f3.cpu + control + 0x58);
+	writel(nj * 32, f3.cpu + control + 0x54);
+	writel(nj * 32, f3.cpu + control + 0x58);
 	f3_put64(control + ro + 0xa8, aux);
 	f3_put64(control + ro + 0xa0, aux + 0x80);
 	f3_put64(control + ro + 0xb0, aux + 0x80 + 0x10000);
