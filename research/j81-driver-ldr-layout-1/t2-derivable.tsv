@@ -1,0 +1,18 @@
+layout field	derivable from the LDR?	how	else (why not / where it comes from)
+image size	yes	sum of the segments rounded up to a page, plus the core-memory extent (19H394: 0x212b4; mapped 0x22000)	-
+segment table (base, size, offset x4)	yes	LOADMEM and ZEROMEM extents per address bits 29-30; size = align_up(end - min, A); offsets in the order 2, 0, 1, 3	-
+core-memory offset in the image	yes	after seg3 (19H394: 0x1c000)	-
+core-memory size	yes	LOADMEM extent from the base (19H394: 0x52b4); ZEROMEMs in the window skipped	-
+core-memory base 0x80000080	partly	equals the first core-memory LOADMEM in 19H394 (record 0x2fb8)	a constant in the 19H394 kext (0x6690040). The 8.1 image starts at 0x80000000 (j81-ldr-tool-fwif RESULT T1), so keep it a per-layout constant and refuse a file without a LOADMEM at it
+alignment A (0x1000)	no	-	a kext global (GOT 0x6f2a698, unresolved). Inferred = the GPU page size (A8/J81 4 KiB; the Orchard A9 table fits 16 KiB): PVR_DEVICE_PAGE_SIZE
+segment order 2, 0, 1, 3	no	-	kext code (0x668fdf0); the same order fits Orchard's A8 and A9 tables (inferred); a code constant
+handover offset (+0xff8)	yes	seg2 size - 8	-
+handover contents (INIT, CONTROL fwaddrs)	no (not needed)	-	chosen by the host from its own object plan (t7000_image_configure, S:3643-3645); never in the LDR
+boot configuration offset +0x200	no	-	S8003_IMAGE_CONF (S:159) = DDK RGXFW_BOOTLDR_CONF_OFFSET; it must fit between the seg2 payload end (0x38) and +0xff8
+thread 1 pc/sp	yes (already)	START_THREADS	t7000_ldr_start_threads (S:3590-3604)
+config writes	yes (already)	CONFIG	s8003_ldr_config (S:752-763)
+OUTA1 data master 7	no	-	a kext constant tied to PLATFORM +0x30c = 7 (vm_ptr high word); T7000_SEGMMU_OUTA1_BIFDM (S:3468)
+image GPU VA 0xe1c0000000	no	-	fixed by META's boot mapping of seg2 (S8003_IMAGE_VA, S:113)
+ring-control lane size (0x20 or 0x30)	no	-	firmware ABI: the stride at which the firmware reads LOG_CTL lanes 1-3. It is in the firmware code, not in the load records. Unknown; request 92 t3. A cheap probe: dump heap 0x50000..0x500ff (LOG ctl, fwaddr 0xc0050000) after jobs with STATE +0 = 3; a producer at +0x30 means 0x20, at +0x40 means 0x30 (inferred; inconclusive if lanes 1-3 stay idle)
+ring entries / event size / object sizes	no	-	firmware ABI, already known (rings 256 x 20 B, events 44 B; s8003_objects_a8x)
+PLATFORM/INIT/CONTROL/POLICY offsets	no	-	firmware ABI: stays in t7000_fw_layout

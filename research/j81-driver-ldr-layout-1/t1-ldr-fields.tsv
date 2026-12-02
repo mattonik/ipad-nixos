@@ -1,0 +1,22 @@
+field	LDR offset or record	meaning	19H394 value	source
+header.dev_id	file +0x0 (u32)	device id	0x1aa5500	tables-19h394/manifest.json "header"; struct rogue_meta_ldr_block_hdr (pvr_rogue_meta.h:139-145)
+header.sl_code	file +0x4 (u32)	not used by any loader read here	0x10	manifest.json
+header.sl_data	file +0x8 (u32)	file offset of the first L1 block	0x1190	manifest.json; pvr_fw_meta.c:263-264; re-read today
+header.pc_ctrl / crc	file +0xc (u16) / +0xe (u16)	-	0x0 / 0xcaf	manifest.json
+(no size fields)	header is 16 bytes	the LDR has NO image-size, segment or core-memory field; the file is not 4 KiB-sized and has no upstream layout trailer (pvr_fw.c:96-162)	file size 0x1cbb4	re-read today; kext provider size 0x1cbb4 (j81-ldr-tool-fwif RESULT T4.3)
+L1 block	at sl_data, then at .next	+0 cmd u16 (low 4 bits = command, bit 4 = comment; Apple masks 0x1f), +2 length u16, +4 next u32 (0xffffffff = end), +8 cmd_data[0..3]	88 blocks: 67 LOADMEM, 13 ZEROMEM, 2 CONFIG, 5 COMMENT, 1 START_THREADS; the last is at 0x1ca60	pvr_rogue_meta.h:148-153; tool j81_meta_ldr_layout.py:164-229; manifest record_counts
+LOADMEM (cmd 0)	L1 cmd_data[0] (+8), cmd_data[1] (+0xc)	+8 = META address; +0xc = file offset of the L2 block {tag u16, length u16, data}; payload size = L2 length - 6	e.g. 0x2fb8: address 0x80000080, L2 at 0x17764, size 0xff8	pvr_fw_meta.c:113-123; ldr-records.tsv; re-read today
+ZEROMEM (cmd 4)	L1 +8, +0xc	address, byte count	e.g. 0x11e8: 0xe0001000, 0xc80	pvr_fw_meta.c:159-160; ldr-records.tsv
+CONFIG (cmd 5)	L1 +8 = L2; entries {type, reg, value} of 12 bytes	register writes, type 2 only	0x1190: 4 writes, 0x1ca50: 23 writes (27 in all)	ldr-config.tsv; pvr_fw_meta.c:187-239
+START_THREADS (cmd 3)	L1 +8 = L2; entries {thread, sp, pc, catch} of 16 bytes	thread entries	0x1ca60: T1 pc 0x20000000 sp 0x8000b3c8; T0 pc 0x10000000 sp 0x8000a3c8	ldr-records.tsv; tool:220-226
+segment index	META address bits 29-30	0 code, 1 shared, 2 bootloader, 3 data (bit 31 = cached alias, masked off)	0x1xxxxxxx = seg0, 0x2 = seg1, 0xc = seg2, 0xe = seg3	tool:85-86; kext 0x668fc74.. (fwdis, via the tool)
+seg2 (derived)	LOADMEM 0x2ad8: 0xc0000000 + 0x38	base = min, size = align_up(end - min, 0x1000)	base 0x40000000, end 0x40000038, size 0x1000, image +0x0	buffer-layout.tsv; recomputed today
+seg0 (derived)	first 0x2b54 (0x10000000), last end 0x2fa4 (0x10017710 + 0x260)	same	base 0x10000000, end 0x10017970, size 0x18000, image +0x1000	same
+seg1 (derived)	0x1500 (0x20000000) .. 0x1578 (0x20001410 + 0x38)	same	base 0x20000000, end 0x20001448, size 0x2000, image +0x19000	same
+seg3 (derived)	ZEROMEM 0x11e8 (0xe0001000) .. LOADMEM 0x1200 (0xe0001ff0 + 0x10)	same	base 0x60001000, end 0x60002000, size 0x1000, image +0x1b000	same
+core memory (derived)	LOADMEM 0x2fb8 (0x80000080) .. 0x301c (0x80005058 + 0x2dc)	the LOADMEM extent from the kext constant 0x80000080 (19H394 0x6690040); window (addr - 0x80000080) >> 7 < 0x17f (0x6690038)	offset 0x1c000, size 0x52b4, fwaddr 0x4001c000, VA 0xe1c001c000 (INIT +0x480/+0x484/+0x48c)	buffer-layout.tsv; tool:55-56, 241-250
+core memory ZEROMEM (skipped)	0x14b8 (0x8000a000, 0x3c8), 0x158c (0x8000b3c8, 0x1000), 0x3030 (0x8000a3c8, 0x1000)	the stacks (inside the window, outside the copy); the kext skips them	not placed	manifest skipped_records; tool:248-250
+image size (derived)	-	seg2 + seg0 + seg1 + seg3 + core memory	0x212b4 (mapped as 0x22000)	buffer-layout.tsv; j81_f3a_build.py:28
+handover / tail (derived)	-	seg2 size - 8; holds the {INIT, CONTROL} fwaddrs the host writes	+0xff8, fwaddr 0xc0000ff8	boot-list.tsv tail-word; tool:265
+boot configuration	image +0x200	12 segment-MMU pairs (seg0, 1, 3), 27 config writes, 0/0, tail word	0x144 bytes, +0x200..+0x343	boot-list.tsv
+segment-MMU words (derived)	-	BASE = min or 0xf02, LIMIT = size - 1 (minimum 0xfff), OUTA0 = VA low, OUTA1 = 7 << 8 or VA high	0x10000f02/0x17fff/0xc0001000/0x7e1; 0x20000f02/0x1fff/0xc0019000/0x7e1; 0x60001f02/0xfff/0xc001b000/0x7e1	boot-list.tsv; tool:268-273; S:3626-3635 (same form)

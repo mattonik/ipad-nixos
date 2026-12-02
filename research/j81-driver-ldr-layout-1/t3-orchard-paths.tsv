@@ -1,0 +1,18 @@
+path	value	how today	function:line
+A9 (s8003)	image size 0x30000	constant	S8003_IMAGE_SIZE S:118; s8003_map S:1070; variant S:6506
+A9	sections (seg0 0x10000000/0x18000 @0x4000, seg1 0x20000000/0x4000 @0x1c000, seg2 0xc0000000/0x4000 @0, seg3 0xe0001000/0x4000 @0x20000, core 0x80000080/0x55dc @0x24000)	fixed table	s8003_ldr_mem S:724-750 (table 726-734)
+A9	core-memory zero fill skipped	write_addr NULL	S:738-741
+A9	segment-MMU words	fixed table (seg3 base 0x60001000, like the A8X)	s8003_image_configure S:781-830 (table 785-792)
+A9	handover 0x3ff8 = 0x4000 - 8	constant	S8003_IMAGE_HANDOVER S:160; S:821-823
+A9	core-memory words INIT +0x480/+0x484/+0x48c	constants S8003_IMAGE_COREMEM 0x24000, S8003_IMAGE_COREMEM_SIZE 0x55dc	S:161-162; S:924-927 (WIP: v->coremem W:976-979)
+A9	thread	first START_THREADS entry, words[1]/[2]	s8003_ldr_start_threads S:765-778
+A9	the A9 table fits the kext rule with A = 16 KiB (contiguous 2, 0, 1, 3, then core memory)	-	inferred; no A9 LDR here to recompute
+A8/A7 (t7000)	image size 0x24000, segments (seg0 0x1e000 @0x1000, seg1 0x3000 @0x1f000, seg2 0x1000 @0, seg3 0x60000000/0x2000 @0x22000), handover 0xff8	fixed tables, one firmware build	T7000_IMAGE_SIZE S:3465, T7000_IMAGE_HANDOVER S:3466, t7000_segments S:3564-3571
+A8/A7	section placement; core memory refused with the 19H394 window constant 0x17f	table lookup	t7000_ldr_mem S:3574-3588 (S:3580)
+A8/A7	segment-MMU words	table	t7000_image_configure S:3617-3646
+A8/A7	image mapping	T7000_IMAGE_SIZE, not v->image_size	t7000_map S:3681
+A8/A7	the A8 table is also contiguous 2, 0, 1, 3 (0x1000 + 0x1e000 + 0x3000 + 0x2000 = 0x24000)	-	inferred: fits the same rule; no A8 LDR here
+A10 (t8010)	no LDR: an RTKit image copied as is into a window	memcpy	pvr_apple_t8010.c:185-188 (PVR_APPLE_FW_RUNTIME 0x8f000, pvr_apple_layout.h:10)
+LDR header parse in Orchard	none in pvr_apple*.c; the walk is in pvr_meta_ldr_process()	-	called at S:3248-3249 (W:3269); its source is not in any context (unknown)
+upstream (Imagination firmware)	segments from the firmware file's 4 KiB trailer (pvr_fw_info_header + layout entries base_addr/alloc_size); core-memory size from the feature meta_coremem_size; LDR walk from header sl_data	header + trailer table	pvr_fw.c:89-165; pvr_fw_meta.c:256-336 (261-264, 271-273); zero of core memory skipped 164-166
+Apple's 19H394 kext	all of the above derived at load	two passes over the records	0x668fc0c (pass 1 bounds), 0x668fd58 (layout), 0x668ffe8 (pass 2), 0x6690040 (core base) (fwdis, reproduced by tool j81_meta_ldr_layout.py:231-321)
