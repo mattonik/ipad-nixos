@@ -801,6 +801,7 @@ static struct {
 	u64 pds_va;
 	u32 m2[8], m2sel, m2match, j2q, seq;
 	bool gfx, fbmap, fbtest;
+	u32 *fbtp;	/* h113: the test page of blob flags 0x100000/0x200000 (CPU virtual address) */
 	u32 fbx, fby, fbw, fbh, fbc;	/* h109: the last f3fb rectangle */
 	u32 tq;
 	u32 early_ok;
@@ -1029,6 +1030,7 @@ static int f3_load(void)
 				if (tp && da) {
 					f3_put64(F3_FBPT, (da & ~0xfffULL) | wfl);
 					f3.fbtest = true;
+					f3.fbtp = tp;
 				}
 			}
 		}
@@ -3611,6 +3613,12 @@ static int f3_fbr(void)
 
 	if (state != ST_IDENTIFIED || !fb_crumb_dev.ok || !f3.fbw)
 		return -EBUSY;
+	if (f3.fbtest && f3.fbtp) {	/* h113: the rectangle landed in the test page (x0 = y0 = 0, one row of up to 256 pixels): read it through the CPU's own mapping, away from the console and the dashboard */
+		for (i = 0; i < 8; i++)
+			f3.m2[i] = (ys[i] == 0 && xs[i] >= 0 && xs[i] < 1024) ? f3.fbtp[xs[i]] : 0xffffffffu;
+		f3.m2sel = 91;
+		return 0;
+	}
 	for (i = 0; i < 8; i++) {
 		if (xs[i] < 0 || ys[i] < 0 || xs[i] >= fb_crumb_dev.width || ys[i] >= fb_crumb_dev.height) {
 			f3.m2[i] = 0xffffffffu;

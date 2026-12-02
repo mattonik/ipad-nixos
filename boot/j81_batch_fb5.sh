@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch FB5 (module h113): isolate where the GPU fill's zeros come from. 1 blfbT1 = f3fb fills one row of 256 pixels with 0xff3366cc into a second dma_alloc_coherent TEST PAGE mapped at the framebuffer's VA (flag 0x200000): the CPU reads the page directly (f3fbr), no console or dashboard involved: 0xff3366cc = the GPU write and the colour patch work, 0 = the colour does not reach the kernel; 2 blfbT2 = the same into a normal kernel page (0xff00cc66); 3 blfbV1 = a bright RED 256 x 200 block at (512, 1024) on the real framebuffer, no pattern: photograph the panel and compare with the CPU readback.
+cd "$(dirname "$0")/.." && STOPDASH=${STOPDASH-1} KEEPDASH=${KEEPDASH-} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h113} exec boot/j81_multishot_run.sh "$1" \
+  blfbT1:blfbfill:b blfbT2:blfbfill:b blfbV1:blfbfill:b
