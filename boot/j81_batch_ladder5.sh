@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch LADDER5 (module h119): LD4 showed the TA never completes for a 128 x 128 target with the small 64 x 64 triangle (viewport 32.0) while the same blob with viewport 64.0 completes: only the triangle's extent changed. Hypothesis: the prebuilt region/TPC structures assume the triangle covers the whole render area. Decisive test on the target that always worked: 64 x 64 target (tiling 0x1001, flags 0x10000000) with a smaller triangle. Shots: 1 = viewport 16.0 (a 32 x 32 triangle in the 64 target: if the TA does not complete the hypothesis holds), 2 = viewport 24.0 (48 x 48), 3 = viewport 32.0 control (the normal 64 case, blob g5i64LIN4, must pass). A failing step ends the run.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h119} exec boot/j81_multishot_run.sh "$1" \
+  g5i64vp16LIN4_spin256prog:spin256prog:ff g5i64vp24LIN4_spin256prog:spin256prog:ff g5i64LIN4_spin256prog:spin256prog:ff
