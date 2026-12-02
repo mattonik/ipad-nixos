@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch BL (module h107, request 79 t4 ranks 1-4, 6): compute 2D blit kernels from boot/j81_blit_library.py, all verified offline in the request 41 emulator. Blobs: useqwait + pad 50 (flags 0x9, the cut-off recipe), STATE+0 = 1. 1 blfill1x64k4 (one group, 64 lanes x 4 pixels, colour 0xff3366cc), 2 blfill4x64k4 (4 rows, full output page), 3 blcopy2x64k2 (load + store from the heap input), 4 blblend1x64 (premultiplied src-over over the sentinel), 5 blfill4x256 (256 lanes per group, never run), 6 blrows1024 (1024 workgroups x 1 lane). Risky shots last.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h107} exec boot/j81_multishot_run.sh "$1" \
+  blfill1x64k4w:blfill1x64k4:c blfill4x64k4w:blfill4x64k4:c blcopy2x64k2w:blcopy2x64k2:c blblend1x64w:blblend1x64:c blfill4x256w:blfill4x256:c blrows1024w:blrows1024:c
