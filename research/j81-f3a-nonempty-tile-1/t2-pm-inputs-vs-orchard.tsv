@@ -1,0 +1,26 @@
+input	ours (f3_g1pm / at the stall)	Orchard A9 s8003_pm_build	Orchard A8 t7000_pm_build	verdict	tag
+PM set layout	control +0 (16 KiB), block list +0x4000, free list +0x8000 (F3_PMSET = region 0x148000, GPU VA 0xe1c0148000)	the same three pages	control, list in shared memory, a separate 0x18000-byte page stack in the VM	A9 form; the TA side works with it (TA completes, PM pops pages)	code, orchard, capture
+control +0x10	META address of the newest slice (block 1)	the same	+0x14 newest slice	A9 form	code, orchard
+control +0x14 (u64)	free-list GPU VA 0xe1_c0150000 (3D side 0x218 reads its low word c0150000)	set page 2 VA	+0x18 stack VA	A9 form, consistent	code, capture
+control +0x1c / +0x20 / +0x24	0x100 / 0x40 / 0x3f (unchanged at the stall)	blocks x 128 / blocks x 32 / -1	+0x20 0x18000, +0x24 pages, +0x28 top	A9 form	code, orchard, capture
+control +0x34 page size	0x4000	PVR_DEVICE_PAGE_SIZE (16 KiB on the A9)	+0x38 = 0x1000 (A8, 4 KiB GPU pages)	DIFFERS from the A8 (A8X GPU pages are 4 KiB). The TA-side PM still allocates single 4 KiB frames (the PTEs below), so the effect on the 3D-side page return is unknown. t3 rank 5	code, orchard, capture, inferred
+control +0x40 / +0x54 / +0x58	list META / 0x40 / 0x40	the same	+0x44 list, +0x58 = 1, +0x5c 0x6000, +0x60 0x2000	A9 form	code, orchard
+block list	2 slices of 0x24 at list+0x80 (link + 8 PPNs of 16 KiB), list+0x60 = 1	the same	0x84-byte slices of 32 4 KiB PPNs	A9 form	code, orchard
+free list contents	64 x u32 4 KiB PPNs, ascending (pool pages 0x00..0x3f)	4 PPNs per 16 KiB page, ascending	host page stack from index 0	A9 form	code, orchard
+how the TA used it (from the PTEs)	empty scene: pool pages 0x0d..0x1f (19 frames); triangle: 0x00..0x1f + 0x3f (33 frames); 0x20..0x3e never	A9: "the firmware rebuilds the free list from the block list" on every TA with the PM record	-	consistent with a rebuild that lists block 1 first (entries 0..31 = 0x20..0x3f) and block 0 last (32..63 = 0x00..0x1f), popped from the top (0x1f) down: the 33rd pop is entry 31 = 0x3f. 31 frames are left, so the stack is not empty (inferred)	capture, orchard, inferred
+pool size	2 blocks x 128 KiB = 64 frames	blocks from feedback, grown between scenes	a8_pm_blocks default 32 (4 MiB); Apple's fresh queue starts at 2	enough for this scene (33 of 64 used, inferred)	code, orchard
+scene record	S[0] at control+0x80 (S[1] at +0x140 tested pre-0x402 with flag 0x200, no change)	S8003_PM_RECORD 0x80	36 records of 0xc0, S[1] used	A9 form; S[1] is worth re-flying under 0x402	code, orchard, capture
+S+0xa0 / +0xa8 / +0xb0 / +0xb8	aux+0x80 (MList) / aux (macrotile array) / aux+0x10080 (VHEAP) / list+0x40 META	the same	the same, per S	right	code, orchard
+S+0x00 / +0x08	2 / 9 (empty 0 / 3), written by the PM	-	-	S+0x08 = MList entries (aux0[32..40]: 9 / 3); S+0x00 = ALIST entries (pool+0x5000 holds 2) (inferred)	capture, inferred
+S+0x10 / +0x30 / +0x90	VCE / TE / ALIST roots 0x8_0111b001 / 0x8_01108001 / 0x8_01101001 -> 0x1268 / 0x1270 / 0x1280	-	-	right (loaded as written)	capture
+S+0x18 / +0x38 / +0x98	0 / 0 / 0	-	-	unknown role (second qword of each tree slot). The "ALIST1 source = 0" concern: 0x1280 is loaded from S+0x90, not S+0x98	capture, unknown
+S+0x50	0000c000 (both scenes)	-	-	unknown; the same in empty and triangle	capture
+S+0xbc	0 at the stall; 0x11 after the completed H0 render	-	-	written at completion (Finalize or PM store), never reached in the stall	capture
+ALIST data pool+0x5000 / ALIST leaf pool+0x3f000	{1,80000000} {1,84000000} / PTEs to pages 0x105, 0x104, 0x103, 0x102	-	-	consistent tree (A10's triangle shows the same shape with 3 entries); unchanged after the completed H0 render	capture, orchard
+MList (aux0[32..40])	9 page-table PFNs (0x0080111b..)	-	-	right	capture
+macrotile array (aux0[0..31])	16 pairs, RGN(i) = 0x210000 + 0x50 i, last bit on 15	-	-	right (request 70)	capture
+VHEAP aux+0x10080	all zero (both scenes)	zeroed by the host	zeroed by the host	unknown whether the PM writes it	capture, orchard
+TPC 0x230000	all zero	-	the kext writes no initial contents (zero is valid)	right	capture, orchard
+region headers	one buffer (A9 form); the mirrored 16-slice ring was tested pre-0x402 (flag 0x400), no change	one buffer per target	16-slice mirrored ring	re-fly under 0x402 (t3)	capture, orchard
+3D 0x230	0x0a800040 (pages 64, upper field 42); empty 0x0f000040 (60)	A10: +0x24 | +0x40 << 22	pages | top << 22	identity in both scenes: 63 - upper = MList count + 0x398 (3 + 0, 9 + 12). Unchanged after a completed render	capture, orchard, inferred
+3D 0x398	0xc (triangle), 0 (empty), unchanged after completion	A10: free-list +0x48 -> 0x390/0x394 (TA side)	3D-side word	12 pages outside the MList (TE 4 + ALIST 4 + 4 unknown) (inferred). Not a live drain counter	capture, inferred
