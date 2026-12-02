@@ -1364,3 +1364,25 @@ Check `research/2026-12-02-j81-batchPD-check.txt`. All five triangle shots stall
 ## Request 89 result and batches PE, PF2 (prepared 2026-12-02, not yet run)
 
 Request 89 (researcher): the firmware's 3D context-store op (coremem 0x800090d0) waits for RGX 0x3f8 & 0xc2 == 0xc2 and saves 0x360/0x370 (the ISP's live position; resume writes them to 0x298/0x1c8 and sets ISP_RENDER bit 4); the signature block 0x5000..0x5120 (IFPU_ISP 0x5068, ISP_TPF 0x5040, ISP_PDS 0x5038, PBE 0x5058 ...) and PERF_* 0x6008.. are the other handles but need mappings beyond core_regs (0x4000). Correction to PB3: JONES_IDLE 0x8328 is most likely not implemented on this core (reads 0 everywhere), so "idle deadlock" is not established; BIF_STATUS_MMU 0 is real only if a busy control ever reads non-zero. An empty tile skips the stream/primitive fetches, rasterisation and probably the ISP -> TSP tag-flush handshake; it still runs background, ZLS, end-of-tile, PBE and END_MACROTILE/END_RENDER. The pixel-output words differ from Apple's A8X kext (0x4070: ours 0x408 vs 0x1fc, 0xfd8: 8 vs 4, 0xe080 per cluster: 0x3c3 vs 0) and were tested only before 0x402 (batch ZK). Possible bug in module h115's g2x call 3 (reads 0x8238/0x8388/0x4070 past core_regs). Module h116 (h115 + g2is: 40 core_regs reads 5 x 8, label mIS); batch PE (read-only dumps at the TA end, stall, end; control, H0, H1, three firmware polls), batch PF2 (Apple's set on the triangle, + terminate-only, Orchard's A8 set, 0xe080 = 0 alone, odd PIPE_NUM, Apple's set on the clear).
+
+### Batch PE result (2026-12-02, module h116, log `j81-gpu-run-20261129-multi-pe1`): the ISP position never leaves 0; PM pages not returned; two SIDEKICK units busy
+
+Check `research/2026-12-02-j81-batchPE-check.txt` (mIS = 5 snapshots x 8 host reads per shot: TA end, stall, end). Shot 1 = triangle stall, 2 = H0 (tile 0 empty, renders), 3 = H1 (terminate-only, stalls). All host reads safe (all offsets < 0x4000).
+| register | TA end | stall (triangle) | stall (H1) | H0 after the render |
+|---|---|---|---|---|
+| 0x1038 ISP_STATUS | 0 | 3 (ACTIVE + EOR) | 3 | 3 |
+| **0x360** (ISP live position, per request 89) | 0 | **0** | **0** | **0x0000ffff** |
+| 0x370 / 0x298 / 0x1c8 | 0 | 0 | 0 | 0 |
+| 0x3f8 (context-store ready bits) | 0xff | 0xff | 0xff | 0xff |
+| **0x388** | 1 | **0** | **0** | **1** |
+| **0x348 / 0x350** | 0x2a / 0 | **0x2a / 0x2a** | 0x2a / 0x2a | **0x3f / 0x3f** |
+| **0x3a0 / 0x3a8** | 0xc / 0 | **0xc / 0xc** | 0xc / 0xc | **0 / 0** |
+| **0x2000 / 0x2008** | 9 / 0 | **9 / 9** | 9 / 9 | **0 / 0** |
+| 0x218 / 0x230 / 0x398 | 0 | c0150000 / 0a800040 / 0xc | same | same |
+| 0x8 CLK_STATUS | 0x600000 | 0x600101 | 0x600100 | 0x600000 |
+| **0x1040** (unit 0) | 0x1f | **0x1e** | **0x1f** | 0x1f |
+| **0x3c8 SIDEKICK_IDLE** | - | **0x6a** | **0x6a** | **0x7e** (bits 2 and 4 clear at the stall) |
+| 0x3898 | - | 0xe3 | 0xff | 0xff |
+| 0x1358, 0x12d0, 0x1430/0x1438 | 0 | 0 | 0 | 0 |
+Polls: unit 1 0x1038 ACTIVE-clear BLOCKS (ACTIVE set on unit 1 or not banked); 0x3f8 & 0xc2 == 0xc2 passes.
+**Reading:** at the stall the ISP position register 0x360 is still 0 (a finished render reads 0xffff): the ISP never moves past the start of tile 0 in the non-empty path; 21 PM pages (0x3f - 0x2a) stay unreturned (0x348/0x350 = 0x2a vs 0x3f after completion, 0x3a0/0x3a8 = 0xc, 0x2000/0x2008 = 9 vs 0); two SIDEKICK_IDLE units (bits 2 and 4) stay busy; 0x388 drops 1 -> 0. The terminate-only tile has unit-0 0x1040 bit 0 set (0x1f) while the triangle does not (0x1e). PF2 (Apple's pixel-output words) still prepared.
