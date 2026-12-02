@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch PY (module h107, request 80 ranks 1-4, 5, 7a): the triangle under EVENT_PIXEL_PDS_INFO = 0x402 (g5iF base). S = SIZEINFO2 doubled (VDM page +0x120 = 0x01000000), N = ISPA depth NEVER (+0x158 = 0x00300f00, no triangle tags), U = UNIFORMDATABASE 0x1060 (+0x134, the clear's colour block), R = OUTPUT_SEL rhw off (+0x144 = 0x04000000), A = firmware poll 0x1038 mask 2 value 0 (ISP ACTIVE clear?), I = ISP_CTL 0x0003700f (W+0x3c0). Success = the target leaves 0xdead0001 (inside the triangle 0xff00ff00, else the clear red). Kind q also dumps the primitive block words 0x1f000..0x1f0ff (g1pf x8, TSP data).
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h107} exec boot/j81_multishot_run.sh "$1" \
+  g5iFS_spin256prog:spin256prog:q g5iFN_spin256prog:spin256prog:q g5iFU_spin256prog:spin256prog:q g5iFR_spin256prog:spin256prog:q g5iFA_spin256prog:spin256prog:r g5iFI_spin256prog:spin256prog:q
