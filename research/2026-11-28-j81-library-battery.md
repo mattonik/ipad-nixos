@@ -1272,3 +1272,16 @@ Check `research/2026-12-02-j81-batchFB2-check.txt`. f3fbi (mFI) facts: framebuff
 ## Requests 83 and 85 results; batches PA and BU (prepared 2026-12-02, not yet run)
 
 Request 85: a non-empty tile adds the end of macrotile 0 (EOMT, END_MACROTILE bit 4; the PM walks the ALIST through ALIST1 = register 0x1280 = PM+0x110 (= "S+0x90", S = PM+0x80) and pushes macrotile 0's TE pages back on the 3D-side stack, raising PM_3D_MEM_FREE bit 8); never seen latched in any run. Our PM set equals Orchard's A9 form; the free list looks right (inferred from PTEs); A8 page size +0x34 = 0x1000 vs our 0x4000. Ranked: dump the free list/control/block list (g2pm), poll END_MACROTILE on H0, zero ALIST1 on H1 (render = the page return blocks, PM fault = attempted, stall without fault = never starts), zero TE1. Module h111 (h110 + g2pm + host patch flags 0x40000 = ALIST1 zeroed, 0x80000 = TE1 zeroed); batch PA (kind ff). Request 83: firmware tick 24 MHz (24 ticks/us); unpadded job ~27 us, pad op 1.6-2.7 us, pad 50 = 0.11-0.16 ms, pad 300 = 0.5-0.84 ms, useqwait ~0.3-0.7 ms; only the LAST wave must fit for multi-wave jobs under useqwait; the kext adds no drain on the A8X; drain variants D0/D4/D1 proposed (untested). Batch BU = request 83 J3 (blfillrep16/256/2048 under useqwait + pad 50 and pad 300 alone), emulator-verified (16, 256).
+
+### Batch PA result (2026-12-02, module h111, log `j81-gpu-run-20261129-multi-pa1`): the page return is not what blocks
+
+Check `research/2026-12-02-j81-batchPA-check.txt`; six shots, no hang, g5iF (0x628 = 0x402), kind ff (g2pm at the TA end and at the stall):
+| shot | change | result |
+|---|---|---|
+| ctl | none | stalls; PM set (control, block list +0x4000 all zero, free list +0x8000 = 0x00801120.. ascending) IDENTICAL at the TA end and at the stall: no page was returned or taken |
+| **M** | tile 0 empty (0xb0) + firmware poll EVENT_STATUS 0x130 bit 4 (END_MACROTILE) | **renders** (all ff0000ff) **and the poll passed: END_MACROTILE DOES latch on the empty-tile path**; the PM control word +0 changes 0 -> 1 across the completed render (and nothing else in the PM set) |
+| Z1 | terminate-only stream + ALIST1 zeroed (PM+0x110/0x114) | stalls, no fault |
+| Z2 | Z1 + Apple-scope uncached window | stalls, no fault |
+| **Z3** | terminate-only stream + TE1 zeroed (PM+0xb0/0xb4) | stalls; **TEXAS 0x1430 = 0x0000d001 (zero in every other shot): the TE1 read happens and faults**, but the 3D still parks (no render) |
+| Z4 | triangle + ALIST1 zeroed | stalls, no fault |
+**Reading:** zeroing ALIST1 changes nothing and raises no fault: the PM's ALIST walk / page return is not reached in the stalled non-empty case (or ALIST1 is latched earlier); the TE1 read does happen. The PM set is untouched during the stall (no free-list or block-list change); in the completed empty-tile render only PM control word +0 flips to 1. So the stall is between "TE1 control-stream read" and "end of macrotile": something the ISP does for a non-empty tile after reading its stream.
