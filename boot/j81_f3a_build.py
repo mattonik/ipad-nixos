@@ -254,6 +254,11 @@ def main() -> int:
                 struct.pack_into("<I", img, HDR + 0x2000 + 0x90, len(ws))
                 for i, w in enumerate(ws):
                     struct.pack_into("<Q", img, HDR + 0x2000 + 0x98 + 8 * i, w)
+                if os.environ.get("J81_RT_LINEAR", "0") == "1" and len(ws) > 33:
+                    # 2026-12-02 (request 91, batch PH): a LINEAR render target. PBE REG_WORD0 (W+0x158) memlayout bits 32-33 = 0 and linestride (bits 34-49, 2-pixel units) = (w - 1) >> 1; REG_WORD1 (W+0x160) = maxclip: low dword h - 1, high dword w - 1. Without it the target is Morton-twiddled.
+                    w0 = (ws[32] & 0xFFFFFFFF) | ((0x02000000 | (((rw - 1) >> 1) << 2)) << 32)
+                    struct.pack_into("<Q", img, HDR + 0x2000 + 0x98 + 8 * 32, w0)
+                    struct.pack_into("<Q", img, HDR + 0x2000 + 0x98 + 8 * 33, (rh - 1) | (rw - 1) << 32)
         img[HDR + 0x3000:HDR + 0x3000 + len(vdm)] = vdm
         img[HDR + 0x4000:HDR + 0x4000 + len(prog)] = prog
     for i, w in enumerate(words):
