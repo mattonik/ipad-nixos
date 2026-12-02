@@ -1247,3 +1247,16 @@ Fill, copy and blend kernels work on the A8X exactly as the emulator predicted; 
 ## Request 81 result and batch PZ (prepared 2026-12-02, not yet run)
 
 Request 81 (researcher commit c4e61f5, `research/j81-f3a-isp-prim-1/`): the primitive block is complete: the TSP data are the two words BEFORE the PDS state (`7f000000` = RHW 1.0f with the sign bit dropped, `0` = TSP format word), correcting request 76; ISP EOR = the IPF has walked past tile 0 so the TE1/VCE1 fetches returned (inferred); the leading open step is the end of macrotile 0 (TE pages back to the PM: END_MACROTILE bit 4, PM_3D_MEM_FREE bit 8; 3D-side 0x398 = 12 only with the triangle). Module h108 (= h107 + host patches before the 3D kick under blob flags 0x4000 tile 0 flag 0x90 -> 0xb0, 0x8000 pool+0xc000 <- c0000000, 0x10000 block copy at pool+0x1e000 with PRIMITIVE_BASE 0x409, each followed by an SLC flush; probe write mode (group 0xfffffffe = register write {reg<<12|0x204, value}); step g2pq = pool+0x3f000 and pool+0x5000 words 0..15, label mPQ). Batch PZ (kind f = r + g2pq x4): control, E (EOR poll), H0, H1, H2, D (ISP_RENDER 0xf08 <- 0x20 DISABLE_EOMT).
+
+### Batch PZ result (2026-12-02, module h108, log `j81-gpu-run-20261129-multi-pz1`): the non-empty tile is the blocker
+
+Check `research/2026-12-02-j81-batchPZ-check.txt`; six shots, no hang, triangle g5iF (0x628 = 0x402):
+| shot | change | result |
+|---|---|---|
+| ctl | none (+ dumps) | stalls (PC c0144d68 = the 0x201 wait) |
+| E | firmware poll ISP_STATUS EOR (0x1038 mask 1 value 1) | PASSES: EOR is set under 0x402, the ISP has walked past its input (the TE1/VCE1 fetches returned, as request 81 inferred); still stalls |
+| **H0** | **tile 0 region flag 0x90 -> 0xb0 (empty tile), host patch + SLC flush** | **RENDERS: all 1024 words = ff0000ff**, the job completes |
+| H1 | control stream first word 2c070000 -> c0000000 (tile marked non-empty, no primitive) | **still stalls** |
+| H2 | block copied to pool+0x1e000, PRIMITIVE_BASE 0x409 | still stalls |
+| D | write ISP_RENDER 0xf08 <- 0x20 (DISABLE_EOMT) | write accepted (wait op moved to index 28 = c0144d70), still stalls |
+**Reading:** the blocker does not depend on the primitive at all. Any non-empty tile (flag 0x90 with a control stream, even a terminate-only stream) stalls the render; the same tile marked empty (0xb0) renders. So what blocks is the non-empty-tile path itself: the control-stream fetch through TE1 (which returned, EOR set), the end of macrotile 0 (TE pages back to the PM: END_MACROTILE never latches), the PM page accounting (0x398 = 12, 0x230, ALIST1 = S+0x98 = 0, MList), or something the ISP needs from the PM's 3D side for a macrotile that used TE pages. DISABLE_EOMT does not unblock it. Module h109 (framebuffer mapping, f3fb, f3fbr) built meanwhile; batch FB prepared.
