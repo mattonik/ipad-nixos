@@ -1,0 +1,11 @@
+shot	target	viewport (on disk)	pixel extent (on disk)	tiles touched (on disk)	TE screen SEEN by the hardware (region-flag dump: tiles without bit 6)	TA result	which rule it fits	tag
+g5i (PX/PG/PH)	32x32	16.0	8..24	tile 0	1 tile	completes, renders	both	capture
+LD1 shot 1 g5i64LIN4	64x64	32.0	16..48	0, 1, 4, 5	1 tile, and the primitive block's X/Y lanes say 8 and 24 px: the 32x32 scene's words	completes; 3D parks at the 0x201 wait, target untouched	the dump contradicts the on-disk words: the hardware did not get the 64 words	capture, inferred
+LD1 shot 2 g5i128LIN4	128x128	64.0	32..96	not tile 0	1 tile, tile 0 0xb0 (empty), no pages	completes	consistent with a one-tile screen and a triangle outside it	capture, inferred
+LD1 shot 3 g5i256LIN4	256x256	128.0	64..192	not tile 0	1 tile, vertices 8/24 px (32x32 fingerprint)	completes; 3D type-4 lockup	dump contradicts the on-disk words	capture, inferred
+LD2 shot 1 g5i160LIN4	160x160	80.0	40..120	not tile 0	1 tile, vertices 8/24 px	completes; 3D lockup	dump contradicts the on-disk words	capture, inferred
+LD4 shot 1 g5i128vp64LIN4	128x128	32.0 (per log)	16..48	0, 1, 4, 5	4x4 tiles (macrotile 0 all on screen), every tile empty, no pages	NEVER completes	multi-tile screen hangs	capture
+LD5 shot 1 g5i64vp16LIN4	64x64	16.0	8..24	tile 0	2x2 tiles (0, 1, 4, 5 on screen), every tile empty (tile 5 0xb0 last), macrotile array not written, pool: only RHW 7f000000 and one word 4e3914ba at pool+0x1f000	NEVER completes	multi-tile screen hangs; the TA stopped while emitting tile 0's first primitive block	capture, inferred
+POOL1 g5i64vp16P2	64x64	16.0	8..24	tile 0	not dumped	NEVER completes (2 slices)	pool ruled out	capture
+T256a / T256b	256x256	128.0	64..192	not tile 0 (tiles 2..5 per axis)	not dumped	NEVER completes	contradicts the main-session lead (tile 0 empty, yet it hangs) if the words were live; fits "multi-tile screen hangs"	capture, inferred
+summary	-	-	-	-	every shot whose dump shows a multi-tile TE screen hung; every completing shot shows a one-tile screen	-	"the TA hangs when tile 0 is non-empty and others are empty" is not established: no run with a live multi-tile screen has ever completed	capture, inferred

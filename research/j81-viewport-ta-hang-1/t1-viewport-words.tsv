@@ -1,0 +1,11 @@
+VDM/PPP page offset (blob 0x103000 + off)	field (Mesa ppp.xml / Orchard pvr_arch_g5p_gfx.c PPP block 7)	g5i 32x32	g5i64LIN4 (pass on disk)	g5i64vp16 (fail)	meaning	tag
++0x170	TA_STATE_HEADER	0x00000c00	same	same	pres_region_clip (bit 10) + pres_viewport (bit 11), view_port_count 0 = one viewport	orchard, code
++0x174	REGION_CLIP0	0x80000000	0x80000001	0x80000001	mode OUTSIDE, left 0, right tile (tx-1)	orchard, code
++0x178	REGION_CLIP1	0x00000000	0x00000001	0x00000001	top 0, bottom tile (ty-1)	orchard, code
++0x17c	viewport a0 = x offset (vp.x + vp.width / 2)	16.0	32.0	16.0	screen x = a0 + m0 * x_ndc	orchard (Orchard writes f[0..5] = {x + w/2, w/2, y + h/2, h/2, minDepth, maxDepth - minDepth})
++0x180	viewport m0 = x scale (vp.width / 2)	16.0	32.0	16.0	-	orchard
++0x184	viewport a1 = y offset	16.0	32.0	16.0	-	orchard
++0x188	viewport m1 = y scale	16.0	32.0	16.0	-	orchard
++0x18c	viewport a2 = z offset (minDepth)	0.0	0.0	0.0	-	orchard, code
++0x190	viewport m2 = z scale (maxDepth - minDepth)	1.0	1.0	1.0	-	orchard, code
+verdict	our order (offset, scale, offset, scale) is Mesa's; writing size/2 to all four is the exact form for a viewport (0, 0, W, H), not a coincidence. 16.0 on the 64 target = viewport (0, 0, 32, 32): a legal viewport inside the render area	-	-	-	no other word is derived from the viewport in Mesa's A8 path: REGION_CLIP and TERMINATE come from the render area, the scissor from the clip (scenable 0 here)	orchard, code
