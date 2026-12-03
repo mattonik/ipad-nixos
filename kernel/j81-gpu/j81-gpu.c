@@ -751,6 +751,7 @@ static int step_at(void)
 #define F3_TPC		0x450000u	/* tail pointer cache, VM VA 0x230000 */
 #define F3_VDM		0x451000u	/* VDM control stream, VM VA 0x231000 */
 #define F3_TGT		0x452000u	/* render target 16 KiB, VM VA 0x240000 */
+#define F3_PMPOOL3	0x600000u	/* h123 (blob flag bit 31, needs the host target: it reuses the 1 MiB window area): slices 4..7 of the PM pool (4 x 128 KiB, not mapped) */
 #define F3_PMPOOL2	0x500000u	/* h119 (blob flag bit 28): slices 2 and 3 of the PM pool (2 x 128 KiB more, not mapped) */
 #define F3_TGTBIG	0x480000u	/* h118 (blob flag bit 27): a 256 KiB render target (256 x 256 x 4) at VM VA 0x240000..0x27ffff */
 static u32 f3_tgt_off = F3_TGT;	/* the render target's offset in the DMA region (F3_TGT, or F3_TGTBIG) */
@@ -2672,15 +2673,17 @@ static int f3_g1pm(void)
 	memset(f3.cpu + control, 0, 0xc000);
 	memset(f3.cpu + F3_PMAUX, 0, 0x14000);
 	memset(f3.cpu + F3_PMPOOL, 0, 0x40000);
-	nj = (f3_rd(F3_FLAGS) & 0x10000000) ? 4 : 2;	/* h119 (request 91 roadmap a1, blob flag bit 28): 4 pool slices (128 frames) for a 256 x 256 render; slices 2 and 3 live at F3_PMPOOL2 */
-	if (nj == 4)
+	nj = (f3_rd(F3_FLAGS) & 0x80000000u) ? 8 : (f3_rd(F3_FLAGS) & 0x10000000) ? 4 : 2;	/* h119 (request 91 roadmap a1, blob flag bit 28): 4 pool slices (128 frames) for a 256 x 256 render; slices 2 and 3 live at F3_PMPOOL2 */
+	if (nj >= 4)
 		memset(f3.cpu + F3_PMPOOL2, 0, 0x40000);
+	if (nj == 8)
+		memset(f3.cpu + F3_PMPOOL3, 0, 0x80000);
 	for (j = 0; j < nj; j++) {
 		u32 at = 0x80 + j * 0x24;
 
 		writel(previous, f3.cpu + list + at);
 		for (k = 0; k < 8; k++) {
-			u32 ppn = (u32)((f3.dma + (j < 2 ? F3_PMPOOL + (u64)(j * 8 + k) * 0x4000 : F3_PMPOOL2 + (u64)((j - 2) * 8 + k) * 0x4000)) >> 12);
+			u32 ppn = (u32)((f3.dma + (j < 2 ? F3_PMPOOL + (u64)(j * 8 + k) * 0x4000 : j < 4 ? F3_PMPOOL2 + (u64)((j - 2) * 8 + k) * 0x4000 : F3_PMPOOL3 + (u64)((j - 4) * 8 + k) * 0x4000)) >> 12);
 
 			writel(ppn, f3.cpu + list + at + 4 + k * 4);
 			for (i = 0; i < 4; i++)
