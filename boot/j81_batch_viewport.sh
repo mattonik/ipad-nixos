@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch VIEWPORT (request 95 result, rank 1 then 3): shot 1 = the on-disk g5i64LIN4 UNCHANGED (flags 0x10000000, viewport 32/32), with the region/pool/primitive dumps (kind ff): completes with a 2x2 screen and vertex lanes at 16/48 px -> coverage lead alive; hangs -> no multi-tile screen works (then bisect the words, rank 2); completes with a one-tile dump -> the hardware is not getting the blob's words (loader/stale). Shot 2 = offset 32 / scale 16 (centred triangle, tiles away from tile 0). Shot 3 = offset 44 / scale 16 (tile 5 only). A failing step ends the run.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h119} exec boot/j81_multishot_run.sh "$1" \
+  g5i64LIN4_spin256prog:spin256prog:ff g5i64o32s16_spin256prog:spin256prog:ff g5i64o44s16_spin256prog:spin256prog:ff
