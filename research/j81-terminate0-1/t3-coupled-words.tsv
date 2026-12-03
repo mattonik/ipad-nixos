@@ -1,0 +1,13 @@
+VDM stream entry (VDM page +0x000..)	PPP_STATE target (VDM page offset)	word count	block (header and words)	size-dependent?	what the resize tool does	tag
+00000400 00231100	+0x100	4	VARYING: header 001c0000 (pres_varying_word0..2), VARYING0/1/2 = 0	no	OVERWRITES the header with a "TERMINATE0" value: the bug	code
+00000600 00231110	+0x110	6	fragment PDS: header 000000c0, SHADERBASE, TEXUNICODEBASE, SIZEINFO1, SIZEINFO2, VARYINGBASE	no	-	code
+00000200 00231130	+0x130	2	UNIFORMDATABASE	no	-	code
+00000200 00231140	+0x140	2	OUTPUT_SEL	no	-	code
+00000600 00231150	+0x150	6	ISP: header 0000001f, ISPCTL, ISPA, ISPB, back ISPA, back ISPB	no	-	code
+00000900 00231170	+0x170	9	REGION_CLIP0/1 + viewport (header 00000c00)	yes	edits +0x174/+0x178 and +0x17c..+0x188 (correct)	code, orchard
+00000300 002311a0	+0x1a0	3	WCLAMP + PPP_CTRL	no	-	code
+00000200 002311b0	+0x1b0	2	ISPDBSC	no	-	code
+00000400 002311c0	+0x1c0	4	STREAM_OUT 0..2	no	-	code
+6e000600 00000003 0 0	(INDEX_LIST)	-	draw: 3 indices	geometry	-	code
+00000300 00231800	+0x800	3	TERMINATE: header 02000000 (pres_terminate), TERMINATE0 (+0x804), TERMINATE1 (+0x808)	yes: +0x804 = (tx-1) << 18 | (ty-1)	NOT edited (left 0 = one tile)	code, orchard
+TA record W+0x3ac / W+0x3b0	-	-	render clip (pixels) / TE screen (tiles)	yes	edited (correct; BS1 shots 2, 3 pass)	capture

@@ -1,0 +1,9 @@
+target size	formula value (Mesa pvr_arch_framebuffer.c: clip_right = ceil(w/32) - 1 << 18 | clip_bottom = ceil(h/32) - 1; TERMINATE1 clip_left 0, render_target 0)	captured value (Apple)	our value at +0x804 (the real TERMINATE0)	our value at +0x100 (the varying header)	result	tag
+32x32	0x00000000	-	0x00000000	0x001c0000 (correct header)	renders	code, orchard, capture
+64x64	0x00040001	0x00040001 (A10 iPadOS 64x64: 02000000 00040001 00000000, Orchard RENDER.md)	0x00000000 (never changed)	0x00040001 (corrupted header)	VP1, LD5, POOL1, BS1 shot 4: TA never completes	code, orchard, capture
+64x64 (BS1 baseline / shots 2, 3)	-	-	0x00000000	0x001c0000	passes (a one-tile terminate region on a 2x2-tile target)	capture
+128x128	0x000c0003	0x000c0000 at 128x32 (A10)	0x00000000	0x000c0003 (corrupted)	LD4: TA never completes	code, orchard, capture
+160x160	0x00100004	-	0x00000000	0x00100004 (corrupted)	LD3 (with 0xfd8 = 5): TA never completes	code, capture
+256x256	0x001c0007	-	0x00000000	0x001c0007 (corrupted)	T256a/b: TA never completes	code, capture
+1536x2048	0x00bc003f	0x00bc003f (A10 screen capture)	-	-	-	code, orchard
+LD1/LD2 "passing" ladder shots	-	-	-	0x001c0000 per their dumps (32x32 fingerprint)	TA completes: these runs used unresized words (request 95)	capture, inferred
