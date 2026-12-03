@@ -1502,3 +1502,7 @@ Check output: `research/2026-12-02-j81-batchld4-check.txt`. Shot 1 (g5i128vp64LI
 ## Batch LD5 (2026-12-02): 64 target with a 32x32 triangle (viewport 16.0)
 
 Shot 1 failed at g2fr with `g2fr-ta-not-done` (run ended rc=1; shots 2 and 3 did not run). The 64 target with the full-size triangle (viewport 32.0) completes. So the TA failure follows the triangle's extent on the same target and tiling: the hypothesis (prebuilt region/TPC/macrotile structures assume the geometry covers the whole render area) is supported, not proven. Request 94 filed with the researcher (`to-builder/2026-12-02-j81-research-ta-region-structs-1`): what a real driver writes for a part-covering triangle, and the cheapest decisive test.
+
+### Batch POOL (request 94 follow-up, prepared 2026-12-03, not run)
+
+Flags check (blob word at 0x1003f0): g5i64LIN4 / g5i64vp16LIN4 / g5i64vp24LIN4 = 0x10000000 (bit 28 set); g5i96..256LIN4 and g5i128vp64LIN4 = 0x18000000; g5i256LIN = 0x8000000. So the blobs on disk match the log, and the 64 control carries bit 28, which conflicts with its 0x40 (2-slice) g1pb dump in LD1 (the reviewer's point; unresolved offline). Decisive test (request 94 rank 1): `boot/j81_batch_pool.sh`, shot 1 = g5i64vp16P2 (LD5 blob, flags 0), shot 2 = g5i64P2 (64 control, flags 0), shot 3 = g5i32P4 (32 x 32 g5i blob with flags 0x10000000). Pool is the cause if 1 completes and 3 fails.
