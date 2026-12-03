@@ -1525,3 +1525,5 @@ Filed request 96 (`to-builder/2026-12-03-j81-research-terminate0-1`): the TERMIN
 
 ### Batch TERM (prepared 2026-12-03, while request 96 is open)
 Baseline g5i64b0 with: shot 1 REGION_CLIP 0x80000001/1 (g5i64br), 2 TERMINATE0 0x00040000 (g5i64e40), 3 0x001c0001 (g5i64e1c1), 4 0x00000001 (g5i64e1). `boot/j81_batch_term.sh`.
+
+**Batch TERM result (TM1, 2026-12-03).** Shot 1 REGION_CLIP 0x80000001/1 on the baseline: **passes** (21 pool pages), so REGION_CLIP is not a problem. Shot 2 TERMINATE0 0x00040000: **fails** g2fr-ta-not-done (0 pool pages); shots 3 (0x001c0001) and 4 (0x00000001) never ran. With BS1 (0x00040001 fails): both TERMINATE0 values with bits 18-20 = 1 instead of 7 hang, 0x001c0000 (bits 18-20 = 7) works. Open: whether bits 19/20 (or the whole 3-bit field = 7) are required, i.e. TERMINATE0 may encode something that must stay 7 on the 64 target. Check: `research/2026-12-03-j81-batchtm1-check.txt`.
