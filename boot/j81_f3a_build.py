@@ -232,6 +232,10 @@ def main() -> int:
         cr = [float(x) for x in gk.get("clear_rgba_f32", "1 0 0 1").split()]
         clr = sum((min(255, int(round(c * 255))) << (8 * i)) for i, c in enumerate(cr))
         struct.pack_into("<IIIIQQQ", img, HDR + 0x2008, rw, rh, clr, rw * rh, sc0, sc1, sc2)
+        if "ext_sizes" in gk:   # module h121 (request 97): sizes that grow with the render size: +0x300 'EXT1', +0x304 3D W+0x38, +0x308 TPC bytes, +0x30c region-header bytes, +0x310 target bytes
+            e = [int(x) for x in gk["ext_sizes"].split()]
+            assert len(e) == 4
+            struct.pack_into("<IIIII", img, HDR + 0x2300, 0x31545845, *e)
         for key, off, n, fmt in (("ta_block32_at_W+0x3a4", 0x40, 8, "<I"), ("td_block32_at_W+0x3a0", 0x60, 11, "<I")):
             ws = None
             for line in gfxfile.read_text().splitlines():

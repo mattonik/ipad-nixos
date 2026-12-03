@@ -756,6 +756,11 @@ static u32 f3_tgt_off = F3_TGT;	/* the render target's offset in the DMA region 
 static bool f3_tgt_big;
 #define F3_TGTHUGE	0x600000u	/* h120 (blob flag bit 29): a 1 MiB render target (512 x 512 x 4) at VM VA 0x240000..0x33ffff, DMA offset 0x600000..0x6fffff (free) */
 static bool f3_tgt_huge;
+/* h121 (request 97): sizes that grow with the render size, from the blob header page ext block at F3_BLOB + 0x300 ('EXT1', 0x31545845; +4 3D W+0x38 = region bytes per macrotile, +8 TPC bytes, +0xc region-header bytes, +0x10 target bytes). Without the block the legacy values (80, 0x800, one header page, the TPC page at VA 0x230000) apply. With it the region headers get ceil(bytes / 4096) pages at VA 0x210000 and the TPC moves to its own window at VA 0x220000 (DMA F3_TPCX). */
+#define F3_TPCX		0x700000u
+#define F3_EXTMAGIC	0x31545845u
+static u32 f3_w38 = 80, f3_tpc_bytes = 0x800, f3_tpc_off = F3_TPC;
+static u64 f3_tpc_va = 0x230000;
 #define F3_PROG		0x457000u	/* programs page, GPU VA 0x3_00001000 */
 #define F3_FBPD		0x460000u	/* h109 (request 82): PD for PC[1] (GPU VA 0x4000_0000 = the display framebuffer), PT pages at +0x1000.. (up to 8) */
 #define F3_FBPT		0x461000u
@@ -989,6 +994,26 @@ static int f3_load(void)
 			}
 		}
 		f3_put64(F3_PT0B + 8 * 0x30, (f3.dma + F3_TPC) | wfl);	/* tail pointer cache 0x230000 */
+		f3_w38 = 80;
+		f3_tpc_bytes = 0x800;
+		f3_tpc_off = F3_TPC;
+		f3_tpc_va = 0x230000;
+		if (f3_rd(F3_BLOB + 0x300) == F3_EXTMAGIC) {	/* h121: sizes for a render above 16 x 16 tiles */
+			u32 rgnb = f3_rd(F3_BLOB + 0x30c), tpcb = f3_rd(F3_BLOB + 0x308), np = (rgnb + 0xfff) >> 12, tp = (tpcb + 0xfff) >> 12;
+
+			if (np >= 1 && np <= 15 && tp >= 1 && tp <= 8) {	/* region headers: PT0B 0x10..0x1e (F3_RGN has 64 KiB), TPC: PT0B 0x20..0x27 */
+				memset(f3.cpu + F3_RGN, 0, np * 0x1000);
+				for (i = 0; i < np; i++)
+					f3_put64(F3_PT0B + 8 * (0x10 + i), (f3.dma + F3_RGN + (u64)i * 0x1000) | wfl);
+				memset(f3.cpu + F3_TPCX, 0, tp * 0x1000);
+				for (i = 0; i < tp; i++)
+					f3_put64(F3_PT0B + 8 * (0x20 + i), (f3.dma + F3_TPCX + (u64)i * 0x1000) | wfl);
+				f3_w38 = f3_rd(F3_BLOB + 0x304);
+				f3_tpc_bytes = tpcb;
+				f3_tpc_off = F3_TPCX;
+				f3_tpc_va = 0x220000;
+			}
+		}
 		f3_put64(F3_PT0B + 8 * 0x31, (f3.dma + F3_VDM) | wfl);	/* VDM stream 0x231000 */
 		f3_tgt_big = (f3_rd(F3_FLAGS) & 0x8000000) != 0;	/* h118 (blob flag bit 27): the 256 KiB target for a 256 x 256 render */
 		f3_tgt_huge = (f3_rd(F3_FLAGS) & 0x20000000) != 0;	/* h120 (blob flag bit 29): the 1 MiB target for a 512 x 512 render */
@@ -2622,7 +2647,7 @@ static int f3_g1ta(void)
 	for (i = 0; i < 320; i++)
 		rgn0_snap[i] = f3_rd(F3_RGN + 4 * i);
 	for (i = 0; i < 512; i++)
-		tpc0_snap[i] = f3_rd(F3_TPC + 4 * i);
+		tpc0_snap[i] = f3_rd(f3_tpc_off + 4 * i);
 	memset(f3.cpu + ch, 0, 0x3000);
 	/* channel init (s8003_channel_init: tq 0x1800, dep 0x1900) */
 	f3_g1_put(ch + 0x00, fw + 0x100);
@@ -2654,11 +2679,11 @@ static int f3_g1ta(void)
 	f3_put64(ch + 0x400 + 0x88, 0x1140);			/* ta_program: the TA end-of-stream program in the programs page (0x3_00001000 + 0x140) */
 	f3_put64(ch + 0x400 + 0x98, 0x231000);			/* VDM control stream base */
 	f3_put64(ch + 0x400 + 0x28, 0x210000);			/* region headers */
-	f3_put64(ch + 0x400 + 0x30, 0x230000);			/* tail pointer cache */
+	f3_put64(ch + 0x400 + 0x30, f3_tpc_va);			/* tail pointer cache */
 	f3_put64(ch + 0x400 + 0x38, 0);				/* ta_state */
 	f3_put64(ch + 0x400 + 0x40, 0x88);			/* sample positions (1x) */
-	f3_put64(ch + 0x400 + 0x444, 0x230000);
-	f3_g1_put(ch + 0x400 + 0x44c, 0x800);
+	f3_put64(ch + 0x400 + 0x444, f3_tpc_va);
+	f3_g1_put(ch + 0x400 + 0x44c, f3_tpc_bytes);
 	/* the kernel's parts of the record (s8003_job_write, TA) */
 	if (f3_rd(F3_FLAGS) & 4) {				/* t1 (request 58, blob flag bit 2): Orchard's g5p_geom_stream scratch and VDM context words */
 		const u64 scr = 0x390000;			/* 0x8000 zeroed bytes mapped at 0x390000 (PT0B, region 0x188000) */
@@ -2762,7 +2787,7 @@ static int f3_g1p(void)
 	for (i = 0; i < 320; i++)
 		n1 += f3_rd(F3_RGN + 4 * i) != 0;
 	for (i = 0; i < 512; i++)
-		n2 += f3_rd(F3_TPC + 4 * i) != 0;
+		n2 += f3_rd(f3_tpc_off + 4 * i) != 0;
 	memset(f3.m2, 0, sizeof(f3.m2));
 	f3.m2[0] = f3_rd(ctl);
 	f3.m2[1] = f3_rd(ctl + 0x10);
@@ -2847,7 +2872,7 @@ static int f3_g2fr(void)
 	f3_put64(wk + 0x28, 0x88);				/* sample positions */
 	f3_g1_put(wk + 0x30, 0);
 	f3_g1_put(wk + 0x34, f3_rd(F3_BLOB + 0x60));		/* padded macrotiles */
-	f3_g1_put(wk + 0x38, 80);				/* region */
+	f3_g1_put(wk + 0x38, f3_w38);				/* region */
 	f3_g1_put(wk + 0x3c, (u32)sc0); f3_g1_put(wk + 0x40, (u32)(sc0 >> 32));
 	f3_g1_put(wk + 0x44, (u32)sc1); f3_g1_put(wk + 0x48, (u32)(sc1 >> 32));
 	f3_g1_put(wk + 0x4c, (u32)sc2); f3_g1_put(wk + 0x50, (u32)(sc2 >> 32));
@@ -2961,7 +2986,7 @@ useq_done:;
 	for (i = 0; i < 320; i++)
 		rgn_snap[i] = f3_rd(F3_RGN + 4 * i);
 	for (i = 0; i < 512; i++)
-		tpc_snap[i] = f3_rd(F3_TPC + 4 * i);
+		tpc_snap[i] = f3_rd(f3_tpc_off + 4 * i);
 	if (f3_rd(F3_FLAGS) & 0x7cdc000) {	/* h108 (request 81 ranks 3-5, blob flags bits 14/15/16): host patches of the TA's output before the 3D kick, then an SLC flush + invalidate */
 		u32 fl = f3_rd(F3_FLAGS), v, k;
 
@@ -3286,7 +3311,7 @@ static int f3_g1pb(void)
 	for (i = 0; i < 16384; i++)
 		np += f3_rd(F3_PMPOOL + 4 * i) != 0;
 	for (i = 0; i < 512; i++) {
-		u32 v = f3_rd(F3_TPC + 4 * i);
+		u32 v = f3_rd(f3_tpc_off + 4 * i);
 
 		nt += v != 0;
 		dt += v != tpc0_snap[i];
@@ -3336,7 +3361,7 @@ static int f3_g1rd(void)
 		return -EBUSY;
 	for (i = 0; i < 4; i++) {
 		f3.m2[i] = f3_rd(F3_RGN + 4 * (g1rd_at + i));
-		f3.m2[4 + i] = f3_rd(F3_TPC + 4 * (g1rd_at + i));
+		f3.m2[4 + i] = f3_rd(f3_tpc_off + 4 * (g1rd_at + i));
 	}
 	g1rd_at = (g1rd_at + 4) & 63;
 	f3.m2sel = 74;
@@ -3823,10 +3848,10 @@ static int f3_g2rgn(void)
 		}
 	}
 	for (i = 0; i < 512; i++) {
-		v = f3_rd(F3_TPC + 4 * i);
+		v = f3_rd(f3_tpc_off + 4 * i);
 		if (v != tpc_snap[i]) {
 			if (k < 3) {
-				f3.m2[2 + 2 * k] = F3_TPC + 4 * i;
+				f3.m2[2 + 2 * k] = f3_tpc_off + 4 * i;
 				f3.m2[3 + 2 * k] = v;
 				k++;
 			}
