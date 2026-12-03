@@ -1,0 +1,17 @@
+word / behaviour	A9 form (T)	A8X value	source	needed?	where it goes
+compute W+0x244 descriptor	0x00a00004 (T:3065)	0x00900004 (the A8 family's, T7000_CU_TERMINATE1 T:5337)	M:2502 (w244 from the payload), B:183	yes (capture: compute runs with it)	kernel constant
+compute W+0x18 cluster mask	not written	0xff (8 clusters)	M:2478, B:183 (cmask default 0xff)	written in every working run; whether 0 works: unknown	kernel: GENMASK(clusters - 1, 0) from CORE_ID
+compute microsequence quirk	39 words	+ useqwait {0x8a, 0x400, 0} (poll CLK_STATUS bit 10 clear) and pad copies of the start timestamp op; finish back-offset grows	M:2366-2458; request 91 t4 rank 8 ("useqwait + pad 50 as a T7001 quirk flag")	yes for jobs longer than the cut-off (capture)	kernel quirk; useq relocated beyond +0xc0
+3D W+0x3bc EVENT_PIXEL_PDS_INFO	userspace eot[2] (T:2393)	shared size counted at twice the unit: 0x402 for the triangle (0x202 stalls even the clear)	B:251-253	yes (capture)	Mesa device quirk, or a kernel fix-up of eot[2] for the A8X until Mesa has it
+3D W+0x3c8 (RGX 0xfd8)	8 (fixed T:2360, fill_output T:2347)	4 (0 and 8 stall every non-empty tile)	B:251-253	yes (capture)	kernel (t7001_fill_3d)
+3D output partition words W+0x108..+0x130	0x3c3 (count 8)	the payload's values (private .gfx); with count 4 the A9 rule gives 0x1c3	B:259-261 (td_block64 written from the payload)	unknown: read the payload's W+0x108..0x130	kernel (s8003_fill_output with the A8X count)
+3D PBE words	none in the A9 record	REG_WORD0/1 per target at W+0x158 + 16 i (linear: word0 high 0x02000000 or ((w-1)>>1)<<2, word1 (h-1) or (w-1)<<32)	B:262-266; soc pbe_3d 0x158 (0003)	yes (capture)	kernel copies regs->pbe_word (userspace computes them)
+3D wait list	s8003_3d_wait, 0x8388 select (T:2475-2481)	the same list (the module's f3_3dwait is identical and renders 1536x2048)	M:2911-2917, 3068	Apple's 0x8238 list with {0xf, obj+0x724}/0x14: NOT needed (capture)	as is
+TA per-cluster 0xe030 x 8 (request 64 t2)	-	not written by h124	M:2730-2870 (no such store)	no (capture)	-
+TA TE_PSG W+0x3c0	0x00020000 fixed (T:2299)	the payload's word 7 of the TA block (private); soc te_psg 0x20000	M:2781-2782	value unknown here	check the payload
+PM page size	PVR_DEVICE_PAGE_SIZE (16 KiB on the A9)	0x4000 on a 4 KiB kernel (control +0x34; 16 KiB physically contiguous chunks)	M:2666-2713	yes (the only form the module ran)	t7001_pm_build
+PM scene record	S8003_PM_RECORD 0x80 (S[0])	S[0] (flag 0x200 = S[1] off in the working blobs)	M:2661-2663	S[0] proven	-
+channel / lane forms	S8003_CH_* , lane {engine, channel, end}	the same	M:2760-2777, 2862	yes	t7000_publish fix
+doorbell	s8003_doorbell (DM0 for compute)	Fender +0x14 = 7 then MTS 0x10/0x11/0x12 (DM2 for compute)	M:1956-1966	yes	t7000_ring
+optional words the module has but the working blobs do not set	-	channel-head words (flag 0x100), uncached window (0x80/0x800), mirrored region ring (0x400), Mesa frag extras (0x2), TA scratch words (0x4), 3D skip word (0x20)	M:2764-2769, 2651, 1070, 3009, 2794, 3007; COVER8 flags 0xd0000000	no	-
+PLATFORM/CONTROL/POLICY	in 0003	+0x254 gpu_lockup_detection = 0 now; 1 makes the firmware post type-4 lockup records (tested, batch LD)	request 92 t3	optional, useful for stage C diagnostics	t7000_plat_flags_g4g_19h394

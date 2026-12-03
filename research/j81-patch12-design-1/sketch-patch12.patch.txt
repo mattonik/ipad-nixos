@@ -1,0 +1,164 @@
+Sketch for patches 11 and 12a/12b/12c (text only: NOT a diff that applies, NOT compiled).
+It is written against the series tree T (request 92's tree with 0002-0010 and the request-99 fixes).
+Names and offsets come from T, the module h124 (M = context/module/j81-gpu.c) and the builder
+(B = context/module/j81_f3a_build.py).
+
+======================================================================
+Patch 11: ring lanes. Keep 0x30 for the object size, drain lane 0 only, report the first post.
+======================================================================
+ struct s8003_variant {
++	unsigned int log_lanes;		/* LOG lanes the host gives back: 4, or 1 while the stride is unknown */
+ ...
+ static int s8003_drain(...)
+-	for (lane = 0; lane < 4 && !err; lane++)
++	for (lane = 0; lane < (s->v->log_lanes ?: 4) && !err; lane++)
+ 		err = s8003_ring_discard(s8003_object(s, S8003_LOG_CTL) + lane * s->v->ring_ctl_size);
++	if (s->v->log_lanes == 1)
++		t7001_log_lanes_watch(s);	/* dev_warn_once with the offset of the first nonzero LOG ctl
++					   word beyond +0x20: +0x30 means a stride of 0x20, +0x40 means 0x30 */
+ A8X variant: .log_lanes = 1.
+
+======================================================================
+Patch 12a: compute (A9 record, A8X words, A8 doorbell); jobs per type
+======================================================================
+ struct s8003_variant {
+-	bool no_jobs;
++	u32 jobs;			/* BIT(DRM_PVR_JOB_TYPE_*) the variant takes; 0: all */
+ pvr_apple_s8003_prepare_job(): refuse a type not in s->v->jobs (-EOPNOTSUPP, dev_warn_once).
+ A8X: .jobs = BIT(DRM_PVR_JOB_TYPE_COMPUTE) in 12a, plus GEOMETRY|FRAGMENT in 12c.
+
+ struct t7000_soc {
++	u32 cu_desc;			/* compute record +0x244: the terminate descriptor (A8 family 0x00900004) */
++	u32 cu_cmask;			/* compute record +0x18: the cluster mask (A8X 0xff) */
++	u16 cu_pad, cu_wait;		/* A8X compute quirk: pad copies, wait mask on CLK_STATUS (0x400) */
++	bool a9_channels;		/* render channels and records in the A9's form (A8X) */
+
+ t7000_soc_a8x: .cu_desc = 0x00900004, .cu_cmask = 0xff, .cu_pad = 50, .cu_wait = 0x400,
+		.a9_channels = true
+
+ /* A8X: the A9's compute record (s8003_submit_compute, T:3011-3077) with three A8X words and
+    the module's quirk (M:2366-2458); one record; the doorbell is the A8's (t7000_publish) */
++static int t7001_submit_compute(struct pvr_apple *apple, struct s8003_vm *vm, struct pvr_job *job)
++{
++	... as s8003_submit_compute up to the useq, with:
++	u32 useq_off = soc->cu_pad ? T7000_CU_SLOT1 : S8003_CU_USEQ;	/* 39 + 5 pad + 3 words > 0xc0 */
++	words[] = the A9's 39 words (T:3030-3038)
++	insert soc->cu_pad copies of words[13..17] before word 18 (0x101), as M:2437-2445
++	insert { 0x0008 << 12 | 0xa, soc->cu_wait, 0 } after { 0x101, 0x004a000a, 1, 1 }, as M:2447-2458
++	words[finish back-offset] = -(4 * (27 + 5 * pad + (cu_wait ? 3 : 0)))
++	record: the A9 offsets (T:3046-3069) except
++		put32(work + 0x18, soc->cu_cmask);
++		put32(work + 0x244, soc->cu_desc);
++		put32(work + 0x1e0, addr + useq_off);  put32(work + 0x1e4, 4 * nwords);
++	put32(p + S8003_CH_RING + ((seq - 1) % S8003_CH_ENTRIES) * 4, w);
++	apple->last_seq = seq;
++	t7000_publish(apple, APPLE_ENGINE_COMPUTE, seq % S8003_CH_ENTRIES);	/* DM2 via t7000_ring */
++	return seq;
++}
+ BUILD_BUG_ON(T7000_CU_CHANNEL + T7000_CU_SLOT1 + 4 * (39 + 5 * 400 + 3) > T7000_TA_CHANNEL)
+	(0x18000 + 0x1000 + 0x1fbc = 0x1afbc < 0x20000: fits)
+
+ t7000_publish(): for soc->a9_channels the render channels use the A9's forms:
+-	u32 host = engine == APPLE_ENGINE_COMPUTE ? S8003_CH_CTL : T7000_RCH_CTL;
++	bool a9 = engine == APPLE_ENGINE_COMPUTE || s->v->soc->a9_channels;
++	u32 host = a9 ? S8003_CH_CTL : T7000_RCH_CTL;
+ ...
+-	if (engine != APPLE_ENGINE_COMPUTE)
++	if (!a9)
+ 		put32(entry + 12, 1);
+ A8X variant: .submit_compute = t7001_submit_compute.
+
+======================================================================
+Patch 12b: the A9-form PM set at the A8's place, the TA job
+======================================================================
+ /* The PM's pages on the A8X: 16 KiB, physically contiguous, whatever the kernel's page size (M:2700) */
++#define T7001_PM_PAGE		SZ_16K
++#define T7001_PM_BLOCK_PAGES	8		/* 8 x 16 KiB = 128 KiB, the A8's block */
+
+ pool: per block one 128 KiB contiguous allocation (dma_alloc_pages / alloc_pages(order 5) +
+ dma_map_page), never mapped in a GPU VA, zeroed at build; vm->t7000.pool_pages[blocks].
+ The aux (T7000_PM_AUX_VA) and stack (T7000_PM_STACK_VA) objects of t7000_prepare_job stay:
+ aux = macrotile array / MList / VHEAP of S[0]; the stack object is the A9's free list.
+
++static int t7001_pm_build(struct pvr_apple *apple, struct s8003_vm *vm)
++{
++	u8 *control = s->root.map + t7000_pm_control_va(vm);		/* A8 placement, A9 words */
++	u8 *list = s->shared.map + t7000_pm_list_va(vm);
++	u32 list_meta = s8003_meta_addr(S8003_SHARED_VA + t7000_pm_list_va(vm)), previous = 0;
++	u8 *free = vm->t7000.stack_map;
++	for j < blocks: slice at list + 0x80 + 0x24 j: { previous, 8 x ppn(16 KiB page) };
++			 free[(8 j + k) * 4 + i] = ppn + i  (i < 4)	(T:2160-2173 = M:2678-2694)
++	put32(list + 0x60, 1);
++	put32(control + 0x10, previous);
++	put64(control + 0x14, T7000_PM_STACK_VA);
++	put32(control + 0x1c, blocks * 32 * 4);
++	put32(control + 0x20, blocks * 32);
++	put32(control + 0x24, blocks * 32 - 1);
++	put32(control + 0x34, T7001_PM_PAGE);
++	put32(control + 0x40, list_meta);
++	put32(control + 0x54, blocks * 32);
++	put32(control + 0x58, blocks * 32);
++	record = control + S8003_PM_RECORD:					/* S[0] */
++	put64(record + 0xa8, T7000_PM_AUX_VA);
++	put64(record + 0xa0, T7000_PM_AUX_VA + 0x80);
++	put64(record + 0xb0, T7000_PM_AUX_VA + 0x80 + 0x10000);
++	put32(record + 0xb8, list_meta + 0x40);
++}
+ BUILD_BUG_ON(0x80 + T7000_PM_BLOCKS_MAX * 0x24 > T7000_PM_SET_SIZE)  (61 blocks: 0x8a4, fits)
+ The feedback words stay at list + 0x40/+0x60 (the A9's and the A8's agree).
+
+ t7000_prepare_job(): for soc->a9_channels skip t7000_rgn_ring() (the A8X takes the region
+ headers at rgn_header_dev_addr, M:2786 fixed base) and allocate the 16 KiB-chunk pool.
+
++static int t7001_submit_geom(...)
++{
++	t7000_submit_geom()'s bookkeeping (feedback, pool switch, t7001_pm_build, waits) and then:
++	seq = apple->ta_seq + 1;
++	s8003_fill_ta(p + s8003_slot_of(seq, false).w, job->cmd, job->hwrt, &rt);	/* T:2294 */
++	s8003_job_write(p, addr, s8003_object_addr(&s->layout, S8003_CHANNEL),
++			s8003_meta_addr(S8003_ROOT_VA + t7000_pm_control_va(vm)),
++			vm->slot[0] /* pm_id: the module's 1 for slot 1 */, vm->slot[0], false, seq,
++			addr + S8003_CH_STAMP + 4, 0, true /* CMD_PM on every TA: the module's form */);
++	t7000_publish(apple, APPLE_ENGINE_GEOM, (2 * seq) % S8003_CH_ENTRIES);
++}
+
+======================================================================
+Patch 12c: the 3D job
+======================================================================
++static int t7001_fill_3d(u8 *w, const struct t7000_soc *soc, const struct pvr_apple_g5p_cmd_frag *cmd,
++			 const struct pvr_hwrt_data *hwrt, const struct s8003_rt *rt)
++{
++	int err = s8003_fill_3d(w, cmd, hwrt, rt);				/* T:2353 */
++	unsigned int i;
++
++	if (err)
++		return err;
++	put32(w + 0x3c8, 4);	/* RGX 0xfd8: the A8X's 4 (0 and 8 stall every non-empty tile, B:251) */
++	/* output partitions for count 4 (inferred: compare with the payload's W+0x108..0x130 first) */
++	for (i = 0; i < 6; i++)
++		put64(w + 0x108 + 8 * i, (4 - 1) << 7 | 0x43);
++	/* EVENT_PIXEL_PDS_INFO: the A8X counts the shared size at twice the unit (B:251-253);
++	   better in Mesa's device info, here until it is */
++	put32(w + 0x3bc, t7001_pds_info(cmd->g5p.eot[2]));
++	for (i = 0; i < 8; i++) {						/* PBE, 16 bytes a target */
++		put64(w + soc->pbe_3d + i * 16, cmd->cmd.regs.pbe_word[i][0]);
++		put64(w + soc->pbe_3d + 8 + i * 16, cmd->cmd.regs.pbe_word[i][1]);
++	}
++	return 0;
++}
+ t7001_pds_info(): double the USC shared-register size field. Its bit field is the
+ "2 x ceil(dwords / 16) << 9" of request 91 t4 rank 11. The field width is unknown here:
+ take it from Orchard Mesa's pvr_csb (EVENT_PIXEL_PDS_INFO).
+
++static int t7001_submit_frag(...)
++{
++	vm->t7000.open / hwrt checks as t7000_submit_frag, then
++	seq = apple->frag_seq + 1;
++	t7001_fill_3d(p + s8003_slot_of(seq, true).w, s->v->soc, job->cmd, job->hwrt, &rt);
++	s8003_job_write(p, addr, s8003_object_addr(&s->layout, S8003_CHANNEL + 1),
++			s8003_meta_addr(S8003_ROOT_VA + t7000_pm_control_va(vm)), vm->slot[0],
++			vm->slot[0], true, seq,
++			s8003_channel_addr(s, APPLE_ENGINE_GEOM) + S8003_CH_STAMP + 4, vm->t7000.ta_seq, true);
++	t7000_publish(apple, APPLE_ENGINE_FRAG, (2 * seq) % S8003_CH_ENTRIES);
++}
+ The wait list is s8003_3d_wait as is (the module's f3_3dwait is identical, M:2911-2917).
