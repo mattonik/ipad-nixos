@@ -15,6 +15,6 @@ try:
     print(c.run(f"ls -l /sys/devices/j81-gpu/f3_tgt", 10))
     cmd = (f"y=0; while [ $y -lt {h} ]; do dd if=/sys/devices/j81-gpu/f3_tgt bs={4 * w} skip=$y count=1 2>/dev/null | "
            f"dd of=/dev/fb0 bs=4 seek=$(( ({y0} + y) * 1536 + {x0} )) conv=notrunc 2>/dev/null; y=$((y + 1)); done; echo done")
-    print(c.run(cmd, 120))
+    print(c.run(cmd, 120 + h // 4))
 finally:
     c.close()
