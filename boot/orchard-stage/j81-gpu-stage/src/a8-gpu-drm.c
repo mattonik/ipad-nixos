@@ -218,6 +218,8 @@ enum {
 	RPL_CHECK_TRI,		/* u64 va */
 	RPL_NAME,		/* text */
 	RPL_CHECK_TA,		/* u64 va: j81 (stage C2): a geometry-only job; pass = the job retires; the dwords at va (the region headers) are printed */
+	RPL_BARRIER,		/* j81 (stage C3): submit the jobs so far as one SUBMIT_JOBS and wait for them, then go on (a second render in the same VM) */
+	RPL_CHECK_COUNTS,	/* j81: u64 va, u32 nwords, u32 v1, u32 n1, u32 v2, u32 n2: pass = n1 words equal v1 and n2 words equal v2 (the triangle's target) */
 };
 
 #define MAX_BOS		64
@@ -238,6 +240,9 @@ static int fd = -1;
 static u32 vm, hwrt, ctx;
 
 static int ta_only;	/* j81: the replay is a geometry job alone (RPL_CHECK_TA) */
+static int counts;	/* j81: RPL_CHECK_COUNTS */
+static u64 cnt_va;
+static u32 cnt_nwords, cnt_v1, cnt_n1, cnt_v2, cnt_n2;
 static int dry;		/* no device: every ioctl succeeds */
 static u32 dry_handle;
 
@@ -543,18 +548,66 @@ static int info(void)
 	return 0;
 }
 
+static int submit_batch(struct drm_pvr_job *js, u32 n, int ta, int triangle)
+{
+	struct drm_syncobj_create sync = {};
+	struct drm_pvr_sync_op signal;
+	u64 start;
+	int err;
+
+	if (ioc(DRM_IOCTL_SYNCOBJ_CREATE, &sync, "SYNCOBJ_CREATE"))
+		return 2;
+	signal = (struct drm_pvr_sync_op) {
+		.handle = sync.handle,
+		.flags = DRM_PVR_SYNC_OP_FLAG_HANDLE_TYPE_SYNCOBJ | DRM_PVR_SYNC_OP_FLAG_SIGNAL,
+	};
+	js[n - 1].sync_ops = (struct drm_pvr_obj_array) DRM_PVR_OBJ_ARRAY(1, &signal);
+	{
+		struct drm_pvr_ioctl_submit_jobs_args s = {
+			.jobs = DRM_PVR_OBJ_ARRAY(n, js),
+		};
+		struct drm_syncobj_wait w = {
+			.handles = (u64)&sync.handle, .count_handles = 1,
+		};
+		struct ts t;
+
+		puts_("submitting ");
+		putu(n);
+		puts_(triangle ? " render jobs\n" : " compute job\n");
+		start = now_us();
+		err = ioc(DRM_IOCTL_PVR_SUBMIT_JOBS, &s, "SUBMIT_JOBS");
+		if (err) {
+			puts_(ta ? "RESULT geometry FAIL submit " : triangle ? "RESULT triangle FAIL submit " : "RESULT compute FAIL submit ");
+			puti(err);
+			putch('\n');
+			return 1;
+		}
+		sys3(SYS_clock_gettime, CLOCK_MONOTONIC, &t, 0);
+		w.timeout_nsec = (t.sec + 10) * 1000000000ll + t.nsec;
+		err = ioc(DRM_IOCTL_SYNCOBJ_WAIT, &w, "SYNCOBJ_WAIT");
+		puts_("jobs ended after ");
+		putu(now_us() - start);
+		puts_(" us\n");
+		if (err) {
+			puts_(ta ? "RESULT geometry FAIL wait " : triangle ? "RESULT triangle FAIL wait " : "RESULT compute FAIL wait ");
+			puti(err);
+			putch('\n');
+			return 1;
+		}
+	}
+	return 0;
+}
+
 static int replay(int triangle)
 {
 	struct drm_pvr_job jobs[MAX_JOBS];
 	static u8 streams[MAX_JOBS][1024];
 	struct drm_pvr_sync_op signal;
-	struct drm_syncobj_create sync = { 0 };
 	struct drm_pvr_ioctl_create_vm_context_args cvm = { 0 };
-	u64 check_va = 0, start;
+	u64 check_va = 0;
 	u32 check_count = 0, check_value = 0, njobs = 0, nfl = 0, i;
 	const u8 *p = rpl + 12, *end = rpl + rpl_size;
 	s32 ctx_type = -1;
-	int err;
 
 	if (ioc(DRM_IOCTL_PVR_CREATE_VM_CONTEXT, &cvm, "CREATE_VM_CONTEXT"))
 		return 2;
@@ -709,54 +762,61 @@ static int replay(int triangle)
 			check_va = rd64(d);
 			ta_only = 1;
 			break;
+		case RPL_BARRIER:
+			if (submit_batch(jobs, njobs, ta_only, triangle))
+				return 1;
+			njobs = 0;
+			break;
+		case RPL_CHECK_COUNTS:
+			cnt_va = rd64(d);
+			cnt_nwords = rd32(d + 8);
+			cnt_v1 = rd32(d + 12);
+			cnt_n1 = rd32(d + 16);
+			cnt_v2 = rd32(d + 20);
+			cnt_n2 = rd32(d + 24);
+			counts = 1;
+			check_va = cnt_va;
+			break;
 		default:
 			return 2;
 		}
 	}
-	if (!njobs || ctx_type < 0 || !check_va || (!ta_only && triangle != (check_count == 0)))
+	if (!njobs || ctx_type < 0 || !check_va || (!ta_only && !counts && triangle != (check_count == 0)))
 		return 2;
 
-	if (ioc(DRM_IOCTL_SYNCOBJ_CREATE, &sync, "SYNCOBJ_CREATE"))
-		return 2;
-	signal = (struct drm_pvr_sync_op) {
-		.handle = sync.handle,
-		.flags = DRM_PVR_SYNC_OP_FLAG_HANDLE_TYPE_SYNCOBJ | DRM_PVR_SYNC_OP_FLAG_SIGNAL,
-	};
-	jobs[njobs - 1].sync_ops = (struct drm_pvr_obj_array) DRM_PVR_OBJ_ARRAY(1, &signal);
-	{
-		struct drm_pvr_ioctl_submit_jobs_args s = {
-			.jobs = DRM_PVR_OBJ_ARRAY(njobs, jobs),
-		};
-		struct drm_syncobj_wait w = {
-			.handles = (u64)&sync.handle, .count_handles = 1,
-		};
-		struct ts t;
+	if (submit_batch(jobs, njobs, ta_only, triangle))
+		return 1;
 
-		puts_("submitting ");
-		putu(njobs);
-		puts_(triangle ? " render jobs\n" : " compute job\n");
-		start = now_us();
-		err = ioc(DRM_IOCTL_PVR_SUBMIT_JOBS, &s, "SUBMIT_JOBS");
-		if (err) {
-			puts_(ta_only ? "RESULT geometry FAIL submit " : triangle ? "RESULT triangle FAIL submit " : "RESULT compute FAIL submit ");
-			puti(err);
-			putch('\n');
-			return 1;
+	if (counts) {
+		struct bo *b = bo_at(cnt_va, 4ull * cnt_nwords);
+		u32 n, c1 = 0, c2 = 0;
+
+		if (!b || !b->map)
+			return 2;
+		for (n = 0; n < cnt_nwords; n++) {
+			u32 v = rd32(b->map + (cnt_va - b->va) + 4 * n);
+
+			c1 += v == cnt_v1;
+			c2 += v == cnt_v2;
 		}
-		sys3(SYS_clock_gettime, CLOCK_MONOTONIC, &t, 0);
-		w.timeout_nsec = (t.sec + 10) * 1000000000ll + t.nsec;
-		err = ioc(DRM_IOCTL_SYNCOBJ_WAIT, &w, "SYNCOBJ_WAIT");
-		puts_("jobs ended after ");
-		putu(now_us() - start);
-		puts_(" us\n");
-		if (err) {
-			puts_(ta_only ? "RESULT geometry FAIL wait " : triangle ? "RESULT triangle FAIL wait " : "RESULT compute FAIL wait ");
-			puti(err);
-			putch('\n');
-			return 1;
-		}
+		puts_("words ");
+		puth(cnt_v1);
+		putch('=');
+		putu(c1);
+		puts_(" (want ");
+		putu(cnt_n1);
+		puts_(") ");
+		puth(cnt_v2);
+		putch('=');
+		putu(c2);
+		puts_(" (want ");
+		putu(cnt_n2);
+		puts_(") of ");
+		putu(cnt_nwords);
+		putch('\n');
+		puts_(c1 == cnt_n1 && c2 == cnt_n2 ? "RESULT compute PASS counts\n" : "RESULT compute FAIL counts\n");
+		return c1 == cnt_n1 && c2 == cnt_n2 ? 0 : 1;
 	}
-
 	if (ta_only) {
 		struct bo *b = bo_at(check_va, 32);
 		u32 n;

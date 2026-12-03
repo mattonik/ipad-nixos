@@ -29,6 +29,8 @@ PATH=$HOME/.local/bin:$PATH podman run --rm --network none -v "$ksrc":/src:ro -v
     -o /work/rootfs/usr/bin/a8-gpu-drm /work/src/a8-gpu-drm.c
 python3 "$here/../gen_j81_compute_rpl.py" "$lib" "$here/rootfs/usr/share/j81/compute.rpl" 1
 python3 "$here/../gen_j81_clear_rpl.py" "$here/../../../research/2026-11-28-j81-request45-graphics-words-result/payloads/g2-clear32.gfx" "$here/rootfs/usr/share/j81/clear.rpl"
+python3 "$here/../gen_j81_clear_rpl.py" "$here/../../../research/2026-11-28-j81-request45-graphics-words-result/payloads/g2-clear32.gfx" "$here/rootfs/usr/share/j81/clear2.rpl" --pairs 2
+python3 "$here/../gen_j81_clear_rpl.py" "$here/../../../research/2026-11-29-j81-request59-binning-result/payloads/g5i.gfx" "$here/rootfs/usr/share/j81/tri.rpl" --tri
 python3 "$here/../gen_j81_ta_rpl.py" "$here/../../../research/2026-11-28-j81-request45-graphics-words-result/payloads/g1-empty-ta.gfx" "$here/rootfs/usr/share/j81/ta.rpl"
 chmod 755 "$here/rootfs/usr/bin/a8-gpu-drm"
 ls -l "$here/rootfs/lib/firmware/apple" "$here/rootfs/usr/bin" "$here/rootfs/usr/share/j81"
