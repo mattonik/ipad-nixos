@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch COVER (module h122, request 97 rank 7; flags 0x50000000 = 4 PM slices + host target): the same g5i triangle with the viewport widened (--cover: offset 1.25 x size, scale 3 x size) so that it covers EVERY pixel of the screen. Every tile then needs region/PM pages (~125 frames at the panel size per the researcher, 8 slices recommended; the module has 4). Shots: 1 = 512 x 1024, 2 = 1024 x 1024, 3 = 1536 x 2048. Pass per shot = TA completes and g2r shows every word = the triangle colour (good = 0 red clears, other = all words, sentinel 0). A failing step (TA never done / pool dry) ends the run and the iPad resets. Show: boot/j81_show_big.py 0 0 1536x2048 (the whole frame should be green).
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h122} exec boot/j81_multishot_run.sh "$1" \
+  g5i512x1024HC_spin256prog:spin256prog:ff g5i1024x1024HC_spin256prog:spin256prog:ff g5i1536x2048HC_spin256prog:spin256prog:ff

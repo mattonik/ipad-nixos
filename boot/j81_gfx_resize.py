@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Resize a 32x32 .gfx (the g5i triangle) to a 256x256 render target (request 91 roadmap a1, 2026-12-02). Up to 512 px the macrotile grid (4x4 macrotiles of 4x4 tiles), ISP_RGN 0x14, 0xf18 = 0x00040004, the region headers (1280 B) and the TPC (2 KiB) do not change.
-usage: j81_gfx_resize.py IN.gfx OUT.gfx NAME [SIZE=256 | WxH] [--rgb] [--wide-grid] [--window WxH] [--target-va 0x40000000]      SIZE is N (square) or WxH (non-square, e.g. 512x128; both multiples of 32). v2 (request 97) also writes the grid words that scale with the size (TE_MTILE1/2 W+0x3b4/0x3b8, 0xc20 W+0x3bc, 0xf18, ISP_RGN) per Orchard s8003_rt_derive, and an ext_sizes line (3D W+0x38, TPC bytes, region-header bytes, target bytes) that the builder puts in the blob header for module h121. Up to 512 px per side these equal the old fixed values; beyond 512 --wide-grid is needed (up to 2048) and the module must be h121 or later; the sizes above 512 are untested on J81. (--rgb: swap the clear colour's R and B so that the target's raw bytes (R, G, B, A) read as the display's B, G, R, X: red stays red on /dev/fb0)
+usage: j81_gfx_resize.py IN.gfx OUT.gfx NAME [SIZE=256 | WxH] [--rgb] [--wide-grid] [--window WxH] [--target-va 0x40000000] [--cover]      SIZE is N (square) or WxH (non-square, e.g. 512x128; both multiples of 32). v2 (request 97) also writes the grid words that scale with the size (TE_MTILE1/2 W+0x3b4/0x3b8, 0xc20 W+0x3bc, 0xf18, ISP_RGN) per Orchard s8003_rt_derive, and an ext_sizes line (3D W+0x38, TPC bytes, region-header bytes, target bytes) that the builder puts in the blob header for module h121. Up to 512 px per side these equal the old fixed values; beyond 512 --wide-grid is needed (up to 2048) and the module must be h121 or later; the sizes above 512 are untested on J81. (--rgb: swap the clear colour's R and B so that the target's raw bytes (R, G, B, A) read as the display's B, G, R, X: red stays red on /dev/fb0)
 Edits: rt_w/rt_h; tiles; TA block W+0x3ac (tiling: (h-1) << 16 | (w-1)) and W+0x3b0 ((ty-1) << 12 | (tx-1)); the VDM/PPP page: TERMINATE0 (+0x804: clip_right << 18 | clip_top << 9 | clip_bottom, tile units, inclusive; +0x100 is the PPP varying-state header 0x001c0000 and is NOT touched: the first version of this tool wrote TERMINATE0 there, which corrupted the state block and hung every resized TA, request 96), REGION_CLIP0/1 (+0x174/+0x178: low bits = tx-1 / ty-1), the four viewport words (+0x17c..+0x188: size/2 as f32).
 The 3D record's scale words are recomputed by the builder from rt_w/rt_h; build the blob with J81_RT_LINEAR=1 and set blob flag bit 27 (0x8000000) for the 256 KiB target."""
 import struct, sys
@@ -17,6 +17,7 @@ if "--window" in sys.argv:
 tva = None   # --target-va 0x40000000 (h122 host target): the render target's GPU VA, the u64 at +0x100 of the programs page (0x240000 in g5i)
 if "--target-va" in sys.argv:
     tva = int(sys.argv[sys.argv.index("--target-va") + 1], 0)
+cover = "--cover" in sys.argv   # full-coverage: the g5i triangle spans NDC -0.5..0.5 (the middle quarter of the viewport); offset 1.25 x size and scale 3 x size put its right-angle corner at -0.25 x size and its legs to 2.75 x size, so it covers every pixel of the screen (hypotenuse: (x + 0.25 W) / 3W + (y + 0.25 H) / 3H = 1 is past the far corner at 0.83)
 lim = 2048 if wide else 512
 assert w % 32 == 0 and h % 32 == 0 and 32 <= w <= lim and 32 <= h <= lim, f"sides must be multiples of 32 up to {lim} px (512 keeps the 4x4 macrotile grid; --wide-grid lifts it, unverified)"
 tx, ty = w // 32, h // 32
@@ -74,6 +75,9 @@ for l in open(src).read().splitlines():
         struct.pack_into("<I", b, 0x178, ty - 1)                                                     # REGION_CLIP1
         for o, v in ((0x17c, vw), (0x180, vw), (0x184, vh), (0x188, vh)):                                # viewport: x offset, x scale, y offset, y scale (Mesa order)
             struct.pack_into("<I", b, o, f32(v / 2.0))
+        if cover:
+            for o, v in ((0x17c, 1.25 * vw), (0x180, 3.0 * vw), (0x184, 1.25 * vh), (0x188, 3.0 * vh)):
+                struct.pack_into("<I", b, o, f32(v))
         l = "vdm_hex " + b.hex()
     elif k == "prog_hex" and (rgb or tva is not None):
         b = bytearray(bytes.fromhex(l.split(" ", 1)[1]))
