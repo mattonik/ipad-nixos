@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch FIX (request 96 result): j81_gfx_resize.py wrote TERMINATE0 to VDM page +0x100 (the PPP varying-state header, must stay 0x001c0000), which corrupted the state block and hung every resized TA. Fixed tool writes TERMINATE0 at +0x804 = (tx-1) << 18 | (ty-1). Blobs g5i{64,128,160,256}FIX (flags 0x10000000 for 64, 0x18000000 above; viewport size/2, REGION_CLIP tx-1/ty-1, TA tiling per size). Shots: 64, 128, 160, 256. Expected: the TA completes (tile 0 non-empty plus tiles 0/1/4/5 for 64). If the 3D then stalls, the next problem is 3D-side. A failing step ends the run.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h119} exec boot/j81_multishot_run.sh "$1" \
+  g5i64FIX_spin256prog:spin256prog:ff g5i128FIX_spin256prog:spin256prog:ff g5i160FIX_spin256prog:spin256prog:ff g5i256FIX_spin256prog:spin256prog:ff
