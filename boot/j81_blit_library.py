@@ -72,6 +72,28 @@ def k_blfillcs(n, k):
     return t, 8
 
 
+def k_blgrad(n, k, stride):
+    """A 2D gradient (visible demo): workgroup = row y, lane l, pixel j: x = l + n*j; word = (x * 85 >> 9) << 16 | (y * 255 >> 11) << 8 | 0x80
+    (the display's byte order B, G, R, X: red grows to the right, green downwards, constant blue). dst = common dwords 0,1; stride in bytes."""
+    st = 15
+    t = [("prologue, common-store form (thread count at dword 2)", kl.prologue(1, True)), (f"start the mask stack in r{st}", kl.push_init(st)),
+         ("r1 = threadgroup word 0 (workgroup ID x = row)", kl.tg_load(1)), ("wait for the load", kl.WAIT),
+         ("r10 = 255", kl.mov_imm(10, 255)), ("r9 = row * 255", kl.alu2(kl.IMUL, 9, 1, 10)), ("r9 = r9 >> 11 (green)", kl.shift_imm(9, 9, 11, right=True)),
+         ("r9 = r9 << 8", kl.shift_imm(9, 9, 8)), ("r12 = 0x80 (blue)", kl.mov_imm(12, 0x80)), ("r9 = r9 + blue", kl.alu2(kl.IADD, 9, 9, 12)),
+         (f"r2 = {stride:#x} (row stride)", kl.mov_imm(2, stride)), ("r1 = row * stride", kl.alu2(kl.IMUL, 1, 1, 2)),
+         ("r3 = r0 << 2", kl.shift_imm(3, 0, 2)), ("r1 = r1 + r3 (byte offset)", kl.alu2(kl.IADD, 1, 1, 3)),
+         ("r8 = 85", kl.mov_imm(8, 85)), (f"r11 = {4 * n:#x} (pixel step)", kl.mov_imm(11, 4 * n)),
+         ("skip the stores when no lane is active", kl.JMP_NONE, 'epi')]
+    for j in range(k):
+        t += [(f"r6 = {n * j}", kl.mov_imm(6, n * j)), ("r6 = r6 + lane (x)", kl.alu2(kl.IADD, 6, 6, 0)), ("r6 = r6 * 85", kl.alu2(kl.IMUL, 6, 6, 8)),
+              ("r6 = r6 >> 9 (red)", kl.shift_imm(6, 6, 9, right=True)), ("r6 = r6 << 16", kl.shift_imm(6, 6, 16)), ("r6 = r6 + green/blue", kl.alu2(kl.IADD, 6, 6, 9)),
+              *kl.address(4, 0, 1, f"dst + r1 (pixel {j})"), (f"store r6 -> [r4:r5] (pixel {j})", kl.mem(True, kl.U32, 6, 4))]
+        if j < k - 1:
+            t.append(("r1 = r1 + r11 (next pixel)", kl.alu2(kl.IADD, 1, 1, 11)))
+    t += ['epi', (f"epilogue: pop the mask stack r{st} (last-read)", kl.pop_final(st)), ("jump to the end word", kl.JMP, 'end')]
+    return t, 16
+
+
 def k_blfillrep(n, r):
     """Store-budget kernel (request 83 J3): 4 r workgroups of n lanes; workgroup g stores (g >> 2) into quarter (g & 3) of the output page at word lane + 256 * (g & 3)
     (n = 256: the whole page). If every workgroup runs, all words end up r - 1 (the last wave to run decides which value, so the count of words equal to r - 1 and the
@@ -151,6 +173,7 @@ for _r in (16, 256, 2048):
     add(f"blfillrep{_r}", k_blfillrep, (256, _r), 1, True, 4 * _r, 256, (), (lambda r: lambda i: r - 1 if i < 1024 else None)(_r), 1024, f"store budget: {4 * _r} workgroups x 256 lanes, every word r - 1 = {_r - 1} when all complete")
 add("blcopy2x64k2", k_blcopy, (64, 2), 2, True, 2, 64, ('a',), lambda i: kl.a_val(i) if i < 256 else None, 264, "copy: 2 rows x 64 lanes x 2 pixels from the heap input A to the output page", src_words=256)
 add("blblend1x64", k_blblend, (), 2, False, 1, 64, ('a',), lambda i: blend_ref(blend_src(i), kl.SENTINEL) if i < 64 else None, 72, "premultiplied src-over of 64 src pixels over the sentinel destination", src_fn=blend_src)
+add("blgrad", k_blgrad, (256, 6, 6144), 1, True, 2048, 256, (), lambda i: None, 8, "the gradient (visible demo): 2048 rows x 256 lanes x 6 pixels, 1536 x 2048 pixels, stride 6144")
 
 
 def build(t):
