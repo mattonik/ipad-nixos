@@ -217,6 +217,7 @@ enum {
 	RPL_CHECK_STORE,	/* u64 va, u32 count, u32 value */
 	RPL_CHECK_TRI,		/* u64 va */
 	RPL_NAME,		/* text */
+	RPL_CHECK_TA,		/* u64 va: j81 (stage C2): a geometry-only job; pass = the job retires; the dwords at va (the region headers) are printed */
 };
 
 #define MAX_BOS		64
@@ -236,6 +237,7 @@ static u32 freelists[MAX_FREELISTS];
 static int fd = -1;
 static u32 vm, hwrt, ctx;
 
+static int ta_only;	/* j81: the replay is a geometry job alone (RPL_CHECK_TA) */
 static int dry;		/* no device: every ioctl succeeds */
 static u32 dry_handle;
 
@@ -693,11 +695,15 @@ static int replay(int triangle)
 		case RPL_CHECK_TRI:
 			check_va = rd64(d);
 			break;
+		case RPL_CHECK_TA:
+			check_va = rd64(d);
+			ta_only = 1;
+			break;
 		default:
 			return 2;
 		}
 	}
-	if (!njobs || ctx_type < 0 || !check_va || triangle != (check_count == 0))
+	if (!njobs || ctx_type < 0 || !check_va || (!ta_only && triangle != (check_count == 0)))
 		return 2;
 
 	if (ioc(DRM_IOCTL_SYNCOBJ_CREATE, &sync, "SYNCOBJ_CREATE"))
@@ -722,7 +728,7 @@ static int replay(int triangle)
 		start = now_us();
 		err = ioc(DRM_IOCTL_PVR_SUBMIT_JOBS, &s, "SUBMIT_JOBS");
 		if (err) {
-			puts_(triangle ? "RESULT triangle FAIL submit " : "RESULT compute FAIL submit ");
+			puts_(ta_only ? "RESULT geometry FAIL submit " : triangle ? "RESULT triangle FAIL submit " : "RESULT compute FAIL submit ");
 			puti(err);
 			putch('\n');
 			return 1;
@@ -734,13 +740,29 @@ static int replay(int triangle)
 		putu(now_us() - start);
 		puts_(" us\n");
 		if (err) {
-			puts_(triangle ? "RESULT triangle FAIL wait " : "RESULT compute FAIL wait ");
+			puts_(ta_only ? "RESULT geometry FAIL wait " : triangle ? "RESULT triangle FAIL wait " : "RESULT compute FAIL wait ");
 			puti(err);
 			putch('\n');
 			return 1;
 		}
 	}
 
+	if (ta_only) {
+		struct bo *b = bo_at(check_va, 32);
+		u32 n;
+
+		puts_("region headers at ");
+		puth(check_va);
+		puts_(": ");
+		if (b && b->map)
+			for (n = 0; n < 8; n++) {
+				puth(rd32(b->map + (check_va - b->va) + 4 * n));
+				putch(' ');
+			}
+		putch('\n');
+		puts_("RESULT geometry PASS (the job retired)\n");
+		return 0;
+	}
 	if (triangle) {
 		struct bo *b = bo_at(check_va, TRI_DIM * TRI_DIM * 4);
 
