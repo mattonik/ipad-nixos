@@ -1,0 +1,10 @@
+source	what it says	usable?	detail
+LDR records	nothing (request 93 t2)	no	a firmware-ABI stride, not load metadata
+A9 builder	S8003_RING_CTL_SIZE 0x20 (T:197-199), the A9 firmware's lane	weak hint	J81 INIT/CONTROL/POLICY equal the A9's, which favours 0x20 (inferred), but the J81 rings/slots follow the A8 (0x30 in T7000_RING_CTL_SIZE, T:3586)
+A8 table	T7000_RING_CTL_SIZE 0x30 from the A8 kext's packed-group table (T:3580-3586 comment)	no	another build
+kext / firmware disassembly	the 19H394 kext's ring-group sizes or the firmware's log-post code would settle it	not now	agx.dis / s0.dis / cm.dis are no longer in the scratch dir; offline decode: unknown
+running firmware (READ-ONLY probe)	the firmware writes each lane's producer at ctl + lane x stride + 0x10 and its entries at LOGS + lane x 0x2c00	yes	our blob puts LOG ctl alone in heap page 0x50000 (fwaddr 0xc0050000, j81_f3a_build.py:34) and LOGS at 0x51000..0x5cfff
+probe step	normal boot to alive (precheck, pmgr, activate, batch, f3alloc, f3load, h7f2, f3poll), then the usual jobs (compute battery + one g5i render); then `f3chg` repeated until the cursor wraps (j81-gpu.c:1305-1327: every heap word that differs from the load snapshot, four per call)	one normal boot, no extra writes	optional: STATE +0 debug word 3 (J81_FWDEBUG, B:117) for more firmware posts (whether it feeds the log lanes: unknown)
+reading the result	changed offsets in 0x50000..0x500ff: lane 0 producer at 0x50010. Stride 0x20: lanes 1/2/3 at 0x50030/0x50050/0x50070. Stride 0x30: at 0x50040/0x50070/0x500a0	decisive if lane 1 or 2 posts	0x50070 is ambiguous (lane 3 at 0x20, lane 2 at 0x30): decide on 0x50030/0x50050 against 0x50040/0x500a0. Cross-check the entries changed in 0x51000 + k x 0x2c00
+if inconclusive	only lane 0 posts	-	lanes 1-3 unused in practice: keep T7001_RING_CTL_SIZE 0x30 for the object size (4 x 0x30 = 0xc0 covers both strides, so no overlap into STATS_CTL) and log the choice. A wrong give-back stride only matters once lanes 1-3 fill (a request-38 style stall)
+do not	seed canary words in the LOG ctl page	-	the firmware reads consumers there; a canary >= 256 could stall it

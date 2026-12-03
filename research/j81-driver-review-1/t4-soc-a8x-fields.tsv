@@ -1,0 +1,24 @@
+field (struct t7000_soc, T:252-284)	0003 value (T:4175-4194)	A8X value we know	source	status
+border_fw	T7000_BORDER_FW (the A8's file)	the A8X kext's own 0x800-byte BorderColorTable; our blob leaves it zero and renders	t2-fwif-map (kext slot 0x920, data 0x7a4c4f0); j81_f3a_build.py:148-150	content unknown here: use "apple/gfx-t7001-border.bin" from the user's extraction (t7000_init requires 0x800 bytes, T:6832-6840)
+ps_gfx	0x20320	0x20320	j81-gpu.c:63	known
+ps_domain	false (0003 leaves it unset)	the module takes GFX through genpd (one runtime-PM get), then sets PS_GFX bit 28 itself	j81-gpu.c:8-11, 352-364	known behaviour; choose the A7 model (true, t7000_boot_domain T:4613) plus the A8X power-up steps (patch 8). With false, t7000_boot refuses a GPU the genpd already powered (T:4664-4667)
+pll, pll_lock	0x5004 (T7000_PMGR_PLL5), bit 30	PMGR +0x5004 bit 30 = lock, read only in state 1	j81-gpu.c:61, 494, 274-281	known
+a8_globals	true	SOC_TVM 0x2d000 (+ status 0x2d100 = 1), MISC_ACG 0x32000, VM 0x23000 [11:8] clear: known. A8 perf records at 0x1c000 (valid bit 21): not used by the module	j81-gpu.c:64-68, 174-210	TVM/ACG/VM known; perf records unknown, so t7000_boot's check (T:4669-4673) may refuse. Patch 8 must skip it for the A8X
+PLL4 +8, MCC bank bit 31 (no field yet)	-	PLL1 0x1008 0x80480348 -> 0x40480348 (not needed), PLL4 0x4008 0x88480348 -> 0x48480348, MCC 0x22000/0x22090/0x220a0/0x220b0/0x22130 | bit 31	j81-gpu.c:59-60, 70-75, 186-212	values known; whether needed was never ablated (request 64 t6 row 8): patch 8 behind a SoC flag
+bridge_reg / bridge_val (+ the A8 bridge11 table written by t7000_bridges)	0x18 / 0x80010004 (the A8's)	2 tables x 33 {offset, value} at 0x201f00000 and 0x201f80000, re-applied after every power-on	j81-gpu.c:77, 250-256, gfx-bridge-plan.h (Apple ADT data, not in the kernel)	known in the module; for the driver from DT (patch 6). The A8 values must not be written on the J81
+platform_38 (CSC)	NULL	not written (Apple data, 2 x 0xc0)	request 92 t3	absent: OK until YUV
+mhz / nr_mhz	{0, 365, 450, 500, 550, 182, 225, 250, 275} / 9	the same	j81_f3a_build.py:140-141; kext 0x6689ecc	known
+mv	NULL	fused per device	request 64	unknown (absent: plat_mv = 0)
+perf_states	4	4	j81_f3a_build.py:138	known
+perf_count	16	16	j81_f3a_build.py:139	known
+fence	true	FenceBuffer at 0x8_00010000 (PLATFORM +0x2f8, 0x4c +8)	j81_f3a_build.py:151-153	known
+slc	true	yes, but SLC_CTRL_MISC is 64-bit 0x00035500_00300001 (the A8's 0x200001 at T:4902 is wrong), 0x3808 = 1	tables-19h394/fender-configram.tsv; request 64	field OK, value: patch 9
+rev_major	7	CORE_REVISION 0x00070500	module captures (CORE_REVISION 0x00070500, CORE_ID 0x011b0803)	known; t7000_rev_ok must accept it (patch 7)
+chip_info	{3, 2, 8}	cores 8 (CORE_ID bits 15:8); classes {3, 2} from Orchard KC, unproven	CORE_ID 0x011b0803	cores known; classes unknown; not written on 19H394 (plat_chip_info = 0)
+settle_ms	100	the module pauses 100 ms at h10	j81-gpu.c:659	known to work; shorter values never measured
+te_psg	0x00020000	J81 TA record value: unknown here (the module copies the TA record words from the payload)	-	unknown; only used by the A8 TA record (T:5700); patch 11
+pbe_3d	0x158	PBE word 0 at W+0x158 in the A9-form 3D record	j81_f3a_build.py:258	known for the A9 form only (patch 11)
+word_3d4	0 (unset)	-	-	unknown (A8 record only)
+core memory (layout, not SoC)	derived	0x52b4 at image +0x1c000	request 93; 0004	known
+IRQ (DT, not SoC)	-	AIC 138 (the fifth of 134-138), PLATFORM +0x2e4/+0x2e8 0x10/0x400	request 92 t3	known; delivery untested (polled)
+power domains (DT)	-	ps_dwi always-on (patch 0125 equivalent), ps_gfx	j81-gpu.c:21, 44	known

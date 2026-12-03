@@ -1,0 +1,188 @@
+Request 98: fixes to patches 0001-0004 of the A8X series.
+
+PART 1 is a unified diff against the series tree: request 92's patch-1 tree with
+context/series/0002-0004 applied (0002's Kconfig hunk could not apply there because that
+tree has no Kconfig; everything else applies cleanly). `patch -p1 --dry-run` is clean on
+that tree. NOT compiled. Fold it into 0004, which is where the code comes from.
+
+What it changes:
+- t7000_ldr_layout() hardening. None of these paths is reachable while 0003 pins the
+  only accepted file by SHA-256, but they would be as soon as a second build is listed:
+  - the size guard is now sizeof(l1) (24), not the 16-byte header. With fw_size 16..23,
+    "fw_size - sizeof(l1)" wrapped and the first L1 read went past the end;
+  - an L2 length below 6 is refused, and so is payload past the end of the file. Before,
+    length - 6 became ~4 GiB, and the core-memory extent could wrap;
+  - a core-memory LOADMEM that runs past the 0x17f << 7 window is refused;
+  - seg2's own bytes must end at or before +0x200 (S8003_IMAGE_CONF). Otherwise
+    t7000_image_configure() overwrites firmware bytes; the kext checks the same thing;
+  - segments 0, 1 and 3 must exist. t7000_image_configure() always writes their MMU
+    words, and with size 0 it computed LIMIT = max(0 - 1, 0xfff) = 0xffffffff;
+  - the image must end below S8003_SHARED_VA (2 MiB).
+- The bool .ldr_layout becomes a hook, .image_layout = t7000_ldr_layout. s->segs gets its
+  table default in t7000_init(). Both forward declarations 0004 added go away: the
+  tentative definition of a static const array, and t7000_ldr_layout() itself.
+
+PART 2 is a text-only sketch for patch 7 (the T7001 chip). It is not part of the
+series yet and is not a diff.
+
+Process items, no diff:
+- Re-export with one `git format-patch -4 --base=origin/main`: 0001/0002 say "[PATCH 1/2]",
+  "2/2" and 0003/0004 say "3/4", "4/4".
+- 0001/0002 have no Signed-off-by. 0003/0004 sign off as "Martin Puskac
+  <martin@example.invalid>" while From: is your real From: address. DCO needs one real identity:
+  `git rebase -x 'git commit --amend --no-edit -s' origin/main` with user.email set.
+- 0004's message says "as the firmware's own loader computes them". It is the kext's
+  loader (19H394 0x668fc0c..), not the firmware.
+
+===== PART 1 =====
+--- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
++++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
+@@ -370,7 +370,8 @@ struct s8003_variant {
+ 	/* s8003_init_build(): the words the chip's firmware has its own layout for (PLATFORM) */
+ 	void (*init_chip)(struct pvr_apple *apple);
+ 	u32 coremem, coremem_size;	/* core memory's contents in the image (s8003_init_build()) */
+-	bool ldr_layout;		/* image layout from the LDR's records (t7000_ldr_layout()), not the table */
++	/* optional: the image layout from the LDR's records instead of the A8 table (t7000_ldr_layout()) */
++	int (*image_layout)(struct pvr_apple_s8003 *s, const u8 *fw, size_t fw_size);
+ 	u32 perf_states;		/* the governor's states above 0 (s8003_init_pins()) */
+ 	void (*channels_init)(struct pvr_apple_s8003 *s);
+ 	int (*boot)(struct pvr_apple *apple);
+@@ -3234,8 +3235,6 @@ static const struct s8003_variant *s8003_variant_of(co
+ }
+ 
+ static const struct s8003_variant *s8003_variant_of(const struct pvr_apple_chip *chip);
+-static const struct t7000_seg t7000_segments[4];
+-static int t7000_ldr_layout(struct pvr_apple_s8003 *s, const u8 *fw, size_t fw_size);
+ 
+ static int pvr_apple_s8003_init(struct pvr_apple *apple)
+ {
+@@ -3290,9 +3289,8 @@ static int pvr_apple_s8003_init(struct pvr_apple *appl
+ 	s->image_size = v->image_size;
+ 	s->coremem = v->coremem;
+ 	s->coremem_size = v->coremem_size;
+-	s->segs = t7000_segments;
+-	if (v->ldr_layout) {
+-		err = t7000_ldr_layout(s, apple->fw_image, apple->fw_size);
++	if (v->image_layout) {
++		err = v->image_layout(s, apple->fw_image, apple->fw_size);
+ 		if (err)
+ 			return dev_err_probe(dev, err, "no %s image layout in the GFX firmware\n",
+ 					     v->name);
+@@ -3682,7 +3680,7 @@ static int t7000_ldr_layout(struct pvr_apple_s8003 *s,
+ 	u32 off, pos = 0, n = 0;
+ 	unsigned int i;
+ 
+-	if (fw_size < sizeof(struct rogue_meta_ldr_block_hdr))
++	if (fw_size < sizeof(struct rogue_meta_ldr_l1_data_blk))
+ 		return -EINVAL;
+ 	off = get_unaligned_le32(fw + offsetof(struct rogue_meta_ldr_block_hdr, sl_data));
+ 	while (off != U32_MAX) {
+@@ -3701,18 +3699,27 @@ static int t7000_ldr_layout(struct pvr_apple_s8003 *s,
+ 		cmd &= ROGUE_META_LDR_CMD_MASK;
+ 		if (cmd == ROGUE_META_LDR_CMD_LOADMEM) {
+ 			/* cmd_data[1] is the L2 block: tag, length (data + 6), data */
+-			if (size > fw_size - sizeof(struct rogue_meta_ldr_l2_data_blk))
++			u32 l2 = size, len;
++
++			if (l2 > fw_size - sizeof(struct rogue_meta_ldr_l2_data_blk))
+ 				return -EINVAL;
+-			size = get_unaligned_le16(fw + size + 2) - 6;
++			len = get_unaligned_le16(fw + l2 + 2);
++			if (len < 6 || len - 6 > fw_size - l2 - 4)
++				return -EINVAL;
++			size = len - 6;
+ 		} else if (cmd != ROGUE_META_LDR_CMD_ZEROMEM) {
+ 			continue;
+ 		}
+ 		if (!size || !(addr >> 27))
+ 			continue;
+ 		if ((addr & BIT(31)) && addr < 0x87ffffff) {
+-			if (cmd == ROGUE_META_LDR_CMD_LOADMEM &&
+-			    (u32)(addr - T7000_COREMEM_BASE) >> 7 < 0x17f)
+-				core_end = max(core_end, addr - T7000_COREMEM_BASE + size);
++			u32 c = addr - T7000_COREMEM_BASE;
++
++			if (cmd != ROGUE_META_LDR_CMD_LOADMEM || c >> 7 >= 0x17f)
++				continue;
++			if (size > (0x17f << 7) - c)	/* past the core-memory window */
++				return -EINVAL;
++			core_end = max(core_end, c + size);
+ 			continue;
+ 		}
+ 		i = (addr >> 29) & 3;
+@@ -3730,8 +3737,16 @@ static int t7000_ldr_layout(struct pvr_apple_s8003 *s,
+ 		sg->offset = pos;
+ 		pos += sg->size;
+ 	}
+-	/* The bootloader's configuration and the handover must be where t7000_image_configure() puts them */
+-	if (s->ldr_segs[2].size != PVR_DEVICE_PAGE_SIZE || s->ldr_segs[2].base != 0x40000000)
++	/*
++	 * The bootloader's configuration (+0x200) and the handover (+0xff8) must
++	 * be where t7000_image_configure() puts them, behind seg2's own bytes, and
++	 * segments 0, 1 and 3 must exist: their MMU words are always written.
++	 */
++	if (s->ldr_segs[2].size != PVR_DEVICE_PAGE_SIZE || s->ldr_segs[2].base != 0x40000000 ||
++	    hi[2] - lo[2] > S8003_IMAGE_CONF || !hi[0] || !hi[1] || !hi[3])
++		return -EINVAL;
++	/* The image ends below the shared memory's VA */
++	if (ALIGN(pos + core_end, PVR_DEVICE_PAGE_SIZE) > S8003_SHARED_VA - S8003_IMAGE_VA)
+ 		return -EINVAL;
+ 	s->segs = s->ldr_segs;
+ 	s->coremem = pos;
+@@ -6824,6 +6839,7 @@ static int t7000_init(struct pvr_apple *apple)
+ 	const struct firmware *border;
+ 	int err;
+ 
++	s->segs = t7000_segments;	/* until a variant's image_layout replaces them */
+ 	s->pmgr = t7000_ioremap(dev, "pmgr");
+ 	s->bridges = t7000_ioremap(dev, "bridges");
+ 	if (!s->pmgr || !s->bridges)
+@@ -7000,7 +7016,7 @@ static const struct s8003_variant s8003_variant_a8x = 
+ 	.fws = t7001_fw_layouts,
+ 	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
+ 	.page_size = SZ_4K,
+-	.ldr_layout = true,			/* image size, segments, core memory: t7000_ldr_layout() */
++	.image_layout = t7000_ldr_layout,	/* image size, segments, core memory */
+ 	.root_size = T7000_ROOT_SIZE,
+ 	.shared_size = T7000_SHARED_SIZE,
+ 	.root_objects_end = T7000_ROOT_OBJECTS_END,
+
+===== PART 2: sketch for patch 7 (T7001 chip), text only =====
+
+/* 1. the core revision the A8X reports (module captures: CORE_REVISION 0x00070500, CORE_ID 0x011b0803) */
+#define T7001_CORE_REVISION		0x00070500
+
+static bool t7000_rev_ok(struct pvr_apple_s8003 *s, u32 rev)
+{
+	u32 minor = FIELD_GET(GENMASK(15, 8), rev);
+
+	if (s->v->soc->rev_major == 3)
+		return rev == T7000_CORE_REVISION;
+	if (s->v->soc->rev_major == 7)
+		return rev == T7001_CORE_REVISION;
+	return FIELD_GET(GENMASK(23, 16), rev) == 1 && !(rev & 0xff0000ff) &&
+	       (minor == 0x32 || minor == 0x41 || minor == 0x46);
+}
+/*
+ * Today 0x00070500 falls into the A7 branch and is refused
+ * ("CORE_REVISION 0x70500 is not the A8X's").
+ */
+
+/*
+ * 2. chip info in pvr_apple_t7000_read_gpu_id(): for rev_major 7 use soc->chip_info
+ *    (Orchard KC {3, 2, 8}, unproven) instead of the A7 rule, which gives {1, 3, 8}.
+ *    Not written on 19H394 (plat_chip_info = 0), so the value only matters for logs.
+ */
+
+/*
+ * 3. pvr_apple_chip_t7001 = pvr_apple_chip_t7000 with
+ *      .fw_name = "apple/gfx-t7001.bin",
+ *    and s8003_variant_of(): if (chip == &pvr_apple_chip_t7001) return &s8003_variant_a8x;
+ *    plus the of_device_id entry in pvr_drv.c (outside every context: the name is unknown).
+ */
+
+/*
+ * 4. BVNC 7.5.8.3 (CORE_REVISION 7.5, CORE_ID n = 8, c = 3) is not in powervr's
+ *    device-info table: the probe will need powervr.exp_hw_support=1 or an Orchard
+ *    table entry (the table is not in the context: unknown which).
+ */
