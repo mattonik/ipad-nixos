@@ -599,7 +599,7 @@ static int submit_batch(struct drm_pvr_job *js, u32 n, int ta, int triangle)
 }
 
 /*
- * Show the 32x32 render on the panel (/dev/fb0, 1536x2048, bytes B, G, R, X) when
+ * Show the 32x32 render (twiddled in memory) on the panel (/dev/fb0, 1536x2048, bytes B, G, R, X) when
  * /tmp/j81-show exists: each pixel becomes a 48x48 block, centred; the GPU's bytes
  * R, G, B, A read as the display's B, G, R, X, so red and blue are swapped back.
  */
@@ -622,7 +622,11 @@ static void show_on_panel(const u8 *img)
 		sys3(SYS_write, fb, black, sizeof(black));
 	for (y = 0; y < 32; y++) {
 		for (x = 0; x < 32; x++) {
-			u32 w = rd32(img + 4 * (y * 32 + x));
+			u32 i, idx = 0, w;
+
+			for (i = 0; i < 5; i++)	/* the target is twiddled (Morton): x in the even index bits, y in the odd ones (read off the first panel photo, 2026-12-03) */
+				idx |= ((x >> i) & 1) << (2 * i) | ((y >> i) & 1) << (2 * i + 1);
+			w = rd32(img + 4 * idx);
 			u32 px = (w & 0xff00ff00) | ((w >> 16) & 0xff) | ((w & 0xff) << 16);
 
 			for (k = 0; k < 48; k++)
