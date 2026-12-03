@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch BISECT (request 95 rank 2; VP1 showed the unchanged 64 blob hangs). Baseline g5i64b0 = the 64 target with the 32 x 32 TA/PPP words (render clip 0x1f001f, TA tiling 0, TERMINATE0 0x1c0000, REGION_CLIP 0x80000000/0, viewport 16.0) and flags 0x10000000; it should pass. Then one word back to its 64 value per blob: bt = TA tiling 0x1001 (W+0x3b0), bc = render clip 0x3f003f (W+0x3ac), be = TERMINATE0 0x40001, br = REGION_CLIP 0x80000001/1. The first failing shot names the word; a failing step ends the run.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h119} exec boot/j81_multishot_run.sh "$1" \
+  g5i64b0_spin256prog:spin256prog:ff g5i64bt_spin256prog:spin256prog:ff g5i64bc_spin256prog:spin256prog:ff g5i64be_spin256prog:spin256prog:ff g5i64br_spin256prog:spin256prog:ff
