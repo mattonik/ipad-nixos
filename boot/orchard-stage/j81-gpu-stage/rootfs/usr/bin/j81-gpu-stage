@@ -1,5 +1,5 @@
 #!/bin/sh
-# j81-gpu-stage a0|a1|b|c|t: the first boots of the A8X (J81) GPU driver, one stage at a time.
+# j81-gpu-stage a0|a1|b|c|t|r: the first boots of the A8X (J81) GPU driver, one stage at a time.
 #   a0  no firmware needed: the probe stops at the device tree check ("bad or missing apple,bridge-settings")
 #       when the loader did not add the bridge settings; nothing is written to the GPU.
 #   a1  /lib/firmware/apple/gfx-t7001.bin must NOT be the real LDR: expect "unknown GFX firmware sha256 ..."
@@ -9,6 +9,9 @@
 #       twice (record reuse), and prints the driver's log lines. A hang: the 5 s job timeout reports it in dmesg.
 #   t   the first geometry job (patch 12b, stage C2): after b (and optionally c) in the same boot: a8-gpu-drm ta /usr/share/j81/ta.rpl
 #       (render context, two free lists, HWRT dataset, one empty TA job) under timeout 20, twice; pass = the job retires.
+#   r   the first render (patch 12c, stage C3): after b: a8-gpu-drm compute /usr/share/j81/clear.rpl (an empty TA job, then a 3D job that
+#       clears a 32x32 target to 0xff0000ff; the check is 1024 dwords at the target) under timeout 20, three times; pass = every run says
+#       RESULT compute PASS and FAULT_LINES=0.
 #   b   the real 19H394 LDR (sha256 55018c7e...) and the border file: the first real driver boot (writes PMGR
 #       stores, powers the GPU, boots the firmware). Needs a fresh boot (no j81-gpu.ko, GFX domain off).
 set -u
@@ -16,7 +19,19 @@ stage=${1:-}
 real=55018c7eacef950ff438461f79ac6513e50b0c8528b191e8e064dfae40092c2f
 dt=/proc/device-tree/soc/gpu@201000000
 fw=/lib/firmware/apple/gfx-t7001.bin
-case "$stage" in a0|a1|b|c|t) ;; *) echo "usage: j81-gpu-stage a0|a1|b|c|t"; exit 2;; esac
+case "$stage" in a0|a1|b|c|t|r) ;; *) echo "usage: j81-gpu-stage a0|a1|b|c|t|r"; exit 2;; esac
+if [ "$stage" = r ]; then
+    grep -q '^powervr ' /proc/modules || { echo "REFUSED: run j81-gpu-stage b first (powervr is not loaded)"; exit 1; }
+    echo on > /sys/bus/platform/devices/201000000.gpu/power/control 2>/dev/null || echo "(no power/control)"
+    dmesg -c > /dev/null 2>&1
+    for n in 1 2 3; do
+        echo "== render job $n"
+        timeout 20 /usr/bin/a8-gpu-drm compute /usr/share/j81/clear.rpl; echo "exit status $?"
+    done
+    echo "FAULT_LINES=$(dmesg | grep -c -i -E 'fault|lost|hang:|timed out|refused') (must be 0)"
+    dmesg | grep -i -E "powervr|pvr|apple|gfx|fault|timed out|stream rejected|refused|hang|LOG control|PM " | tail -40
+    exit 0
+fi
 if [ "$stage" = t ]; then
     grep -q '^powervr ' /proc/modules || { echo "REFUSED: run j81-gpu-stage b first (powervr is not loaded)"; exit 1; }
     echo on > /sys/bus/platform/devices/201000000.gpu/power/control 2>/dev/null || echo "(no power/control)"

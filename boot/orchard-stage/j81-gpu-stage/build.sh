@@ -6,6 +6,7 @@
 #  - rootfs/usr/bin/a8-gpu-drm                Orchard's static DRM test program (src/a8-gpu-drm.c, GPL-2.0-only OR MIT) compiled
 #                                             against the series' uapi headers with the Orchard toolchain container (podman)
 #  - rootfs/usr/share/j81/compute.rpl         our store1 compute job as a replay (gen_j81_compute_rpl.py) for `j81-gpu-stage c`
+#  - rootfs/usr/share/j81/clear.rpl           an empty TA + 3D clear of a 32x32 target (gen_j81_clear_rpl.py) for `j81-gpu-stage r`
 #  - rootfs/usr/share/j81/ta.rpl              our empty TA job (gen_j81_ta_rpl.py) for `j81-gpu-stage t`
 #   usage: build.sh [KERNEL_SRC=~/Work/Sandbox/orchardlinux/linux-main-gpu] [LIB_PAYLOAD=.../lib36/payloads/store1.payload]
 set -euo pipefail
@@ -27,6 +28,7 @@ PATH=$HOME/.local/bin:$PATH podman run --rm --network none -v "$ksrc":/src:ro -v
     --ld-path=/usr/bin/ld.lld-19 -Wl,--build-id=none -I/src/arch/arm64/include/uapi -I/src/include/uapi \
     -o /work/rootfs/usr/bin/a8-gpu-drm /work/src/a8-gpu-drm.c
 python3 "$here/../gen_j81_compute_rpl.py" "$lib" "$here/rootfs/usr/share/j81/compute.rpl" 1
+python3 "$here/../gen_j81_clear_rpl.py" "$here/../../../research/2026-11-28-j81-request45-graphics-words-result/payloads/g2-clear32.gfx" "$here/rootfs/usr/share/j81/clear.rpl"
 python3 "$here/../gen_j81_ta_rpl.py" "$here/../../../research/2026-11-28-j81-request45-graphics-words-result/payloads/g1-empty-ta.gfx" "$here/rootfs/usr/share/j81/ta.rpl"
 chmod 755 "$here/rootfs/usr/bin/a8-gpu-drm"
 ls -l "$here/rootfs/lib/firmware/apple" "$here/rootfs/usr/bin" "$here/rootfs/usr/share/j81"

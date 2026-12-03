@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Pack the J81 clear payload (research/2026-11-28-j81-request45-graphics-words-result/payloads/g2-clear32.gfx: an empty TA, then a 3D job that clears a 32x32 target to 0xff0000ff) into an A8RPLAY1 replay for our copy of Orchard's static runner: `a8-gpu-drm compute FILE.rpl` (stage C3: patch 12c, the A8X fragment job). The runner calls every replay with a STORE check "compute"; here the check is 1024 dwords of the clear value at the target.
+
+usage: gen_j81_clear_rpl.py GFX OUT.rpl
+
+Two jobs on one render context and HWRT dataset (as gen_j81_ta_rpl.py): the empty geometry job, then the fragment job whose command is the Rogue fragment main stream (376 bytes: scissor/dbias/oclqry/zlsctl/zload/stencil bases, pbe_word[8][3], tpu_border, pds_bgnd[3], pds_pr_bgnd[3], usc_clear_register[8], usc_pixel_output_ctrl, isp_bgobjdepth, isp_bgobjvals, isp_aa, isp_ctl, event_pixel_pds_info, view_idx, event_pixel_pds_data, zls_stride, sls_stride; the A8X has none of the feature-gated fields) + the Apple G5P fragment extension (ext header type FRAG_G5P = 2: (2 << 29) | 1 = 0x40000001; background_texture, zls[6], sample_positions, background[8], eot[4], eot_resume[4], restore[4], pixel_output_width, flags = 160 bytes). Values are the module's working 3D record (the .gfx td blocks): background[0] 0x1000, [1] 0x1040, [4] 0x1060, [6] 0x800000, [7] 0x800000; eot[0] 0x10c0, eot[1] 0x10e0, eot[2] 0x202 (the kernel doubles its shared size for the A8X: 0x402); isp_bgobjdepth 0x3f800000, isp_bgobjvals 0x300; pbe_word[0] = the gfx's PBE words (REG_WORD0/1), the other seven the empty pair {0x40, 0x400000000000}. The render target address is a u64 in the programs page (+0x100), moved from 0x240000 to the output BO.
+Pass = the runner's STORE check (all 1024 dwords of the target equal the clear value) and no fault line in dmesg."""
+import struct, sys
+
+VDM_VA, PROG_VA, SCR_VA, TPC_VA, RGN_VA = 0x100231000, 0x300001000, 0x100390000, 0x100300000, 0x100380000
+MT_VA, VH_VA, RTC_VA, ML0_VA, ML1_VA, FL0_VA, FL1_VA = 0x100310000, 0x100320000, 0x100330000, 0x100340000, 0x100350000, 0x100360000, 0x100370000
+OUT_VA = 0x1003a0000
+HALT, HDATA = 0x1490, 0x1480
+
+def rec(t, p):
+    return struct.pack("<II", t, len(p)) + p
+
+def page(b):
+    return b + bytes(4096 - len(b) % 4096) if len(b) % 4096 else b
+
+def main():
+    gfx, dst = sys.argv[1], sys.argv[2]
+    kv = {}
+    for l in open(gfx).read().splitlines():
+        if " " in l:
+            k, v = l.split(" ", 1)
+            kv[k] = v
+    w, h = int(kv["rt_w"]), int(kv["rt_h"])
+    assert (w, h) == (32, 32)
+    vdm = bytearray(bytes.fromhex(kv["vdm_hex"]))
+    prog = bytearray(bytes.fromhex(kv["prog_hex"]))
+    nz = {o: struct.unpack_from("<I", vdm, o)[0] for o in range(0, 0x1000, 4) if struct.unpack_from("<I", vdm, o)[0]}
+    assert nz == {0: 0x300, 4: 0x231040, 8: 0xc0000000, 0x40: 0x2000000}, {hex(k): hex(v) for k, v in nz.items()}
+    struct.pack_into("<I", vdm, 0, 0x301)                # PPP_STATE0 address MSB = 1 (VA 0x1_00231040)
+    assert struct.unpack_from("<Q", prog, 0x100)[0] == 0x240000
+    struct.pack_into("<Q", prog, 0x100, OUT_VA)          # the render target address in the end-of-tile program's data
+    td32 = [int(x, 16) for x in kv["td_block32_at_W+0x3a0"].split()]
+    td64 = [int(x, 16) for x in kv["td_block64_at_W+0x58"].split()]
+    assert len(td32) == 11 and td32[0] == 0x00040004 and td32[7] == 0x202
+    # --- geometry command (as gen_j81_ta_rpl.py)
+    main_g = struct.pack("<IIQQIIII", 40, 0, VDM_VA, 0, 0, 0, 0, 0)
+    scr = [SCR_VA + 0x20 + 4 * k for k in range(4)] + [SCR_VA + 0x6240, SCR_VA + 0x6040]
+    ctx0 = [0x24001002, 0x00030005, HALT, 0, 0x00004820, HDATA]
+    ctx1 = [0x21001002, 0x00030021, HALT, 0, 0x00004820, HDATA]
+    ext_g = struct.pack("<II", (2 << 29) | 1, 0) + struct.pack("<Q", 0) + struct.pack("<6Q", *scr) + struct.pack("<QQ", 0x1140, 0)
+    ext_g += struct.pack("<12I", *ctx0, *ctx1) + struct.pack("<8I", *([0] * 8)) + struct.pack("<4I", 0, 0, 0, 0)
+    geom = main_g + ext_g
+    assert len(geom) == 216
+    # --- fragment command
+    pbe = [(td64[32 + 2 * i], td64[33 + 2 * i], 0) for i in range(8)]
+    assert pbe[1] == (0x40, 0x400000000000, 0), pbe[1]
+    bg = [td64[11] & 0xffffffff, td64[11] >> 32, 0, 0, td64[13] & 0xffffffff, td64[13] >> 32, td64[14] & 0xffffffff, td64[14] >> 32]
+    main_f = struct.pack("<I", 376) + struct.pack("<I", 0)
+    main_f += struct.pack("<6Q", 0, 0, 0, 0, 0, 0)       # isp_scissor_base, dbias, oclqry, zlsctl, zload_store, stencil_load_store
+    for p3 in pbe:
+        main_f += struct.pack("<3Q", *p3)
+    main_f += struct.pack("<Q", 0) + struct.pack("<3Q", 0, 0, 0) + struct.pack("<3Q", 0, 0, 0)   # tpu_border, pds_bgnd[3], pds_pr_bgnd[3]
+    main_f += struct.pack("<8I", *([0] * 8))             # usc_clear_register[8]
+    main_f += struct.pack("<10I", 0, td32[1], td32[2], 0, 0, 0, 0, 0, 0, 0)   # usc_pixel_output_ctrl, isp_bgobjdepth, isp_bgobjvals, isp_aa, isp_ctl, event_pixel_pds_info, view_idx, event_pixel_pds_data, zls_stride, sls_stride
+    assert len(main_f) == 376, len(main_f)
+    ext_f = struct.pack("<II", (2 << 29) | 1, 0)         # FRAG_G5P ext header + padding to the u64 background_texture
+    ext_f += struct.pack("<Q", 0) + struct.pack("<6Q", *([0] * 6)) + struct.pack("<Q", 0)    # background_texture, zls[6], sample_positions
+    ext_f += struct.pack("<8I", *bg) + struct.pack("<4I", td32[6], td32[5], td32[7], 0) + struct.pack("<4I", 0, 0, 0, 0) + struct.pack("<4I", 0, 0, 0, 0)
+    ext_f += struct.pack("<II", 0, 0)                    # pixel_output_width (0: 2), flags
+    frag = main_f + ext_f
+    assert len(frag) == 376 + 160, len(frag)
+    out = [b"A8RPLAY1" + struct.pack("<I", 1), rec(10, ("%s: empty TA + 3D clear on the A8X (gen_j81_clear_rpl.py)" % gfx.split("/")[-1]).encode())]
+    bos = [(VDM_VA, 0x1000, 0, bytes(vdm)), (PROG_VA, 0x1000, 0, bytes(prog)), (SCR_VA, 0x8000, 0, None), (TPC_VA, 0x1000, 0, None),
+           (RGN_VA, 0x2000, 0, None), (MT_VA, 0x1000, 0, None), (VH_VA, 0x1000, 0, None), (RTC_VA, 0x1000, 0, None),
+           (ML0_VA, 0x10000, 1, None), (ML1_VA, 0x10000, 1, None), (FL0_VA, 0x1000, 1, None), (FL1_VA, 0x1000, 1, None),
+           (OUT_VA, 0x1000, 0, struct.pack("<1024I", *([0xdead0001] * 1024)))]
+    for i, (va, size, kind, data) in enumerate(bos):
+        out.append(rec(1, struct.pack("<IIQ", i, kind, size)))
+        out.append(rec(2, struct.pack("<IIQQ", i, 0, va, size)))
+        if data is not None:
+            out.append(rec(3, struct.pack("<IIQ", i, 0, 0) + page(data)))
+    for n, fl in enumerate((FL0_VA, FL1_VA)):
+        out.append(rec(4, struct.pack("<IIQIIII", n, 0, fl, 512, 1024, 128, 80)))
+    hwa = struct.pack("<QIIQQ", TPC_VA, 0x800, 0x800, VH_VA, RTC_VA)
+    hwa += struct.pack("<QQQ", ML0_VA, MT_VA, RGN_VA) + struct.pack("<QQQ", ML1_VA, MT_VA + 0x800, RGN_VA + 0x1000)
+    hwa += struct.pack("<II", 0, 0) + struct.pack("<IIII", w, h, 1, 1) + struct.pack("<6I", 0, 0, 0, 0, 0, 0) + struct.pack("<II", 64, 0)
+    assert len(hwa) == 0x88
+    out.append(rec(5, struct.pack("<II", 0, 1) + hwa))
+    out.append(rec(6, struct.pack("<I", 0)))
+    out.append(rec(7, struct.pack("<IIII", 0, 3, 0, 0) + geom))      # DRM_PVR_JOB_TYPE_GEOMETRY, FIRST | LAST
+    out.append(rec(7, struct.pack("<IIII", 1, 0, 0, 0) + frag))      # DRM_PVR_JOB_TYPE_FRAGMENT
+    out.append(rec(8, struct.pack("<QII", OUT_VA, 1024, 0xff0000ff)))
+    open(dst, "wb").write(b"".join(out))
+    print("%s: %d BOs, geometry %d B + fragment %d B, check 1024 dwords of 0xff0000ff at %#x" % (dst, len(bos), len(geom), len(frag), OUT_VA))
+
+main()

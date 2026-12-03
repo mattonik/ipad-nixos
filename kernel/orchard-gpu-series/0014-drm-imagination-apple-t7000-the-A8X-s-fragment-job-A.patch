@@ -1,0 +1,152 @@
+From 633a45fe516edb09c2ca6ea1f5b30004b3c9748c Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
+Date: Thu, 3 Dec 2026 19:23:28 +0100
+Subject: [PATCH] drm/imagination: apple: t7000: the A8X's fragment job (A9 3D
+ record, A8X words)
+
+The A8X's fragment job is the A9's 3D record, barrier and microsequence
+(s8003_fill_3d, s8003_job_write with the CMD_WAIT on the TA's finish stamp) on
+the A8's bookkeeping: it follows its scene's geometry job (the data set and
+vm->t7000.open), one record per job with two alternating slots. The record
+gets what the 19H394 firmware's 3D needed on the J81: the render targets' PBE
+words from the Rogue command at +0x158 (soc->pbe_3d; the A9 record has none),
+EVENT_PIXEL_PDS_INFO (+0x3bc) with its shared size doubled (the core counts it
+at twice the unit Mesa's word has: 0x202 stalls, 0x402 renders), and RGX
+0xfd8 (+0x3c8) set to 4. The A8X now takes compute, geometry and fragment
+jobs. Compile-checked only; not run on hardware.
+
+Signed-off-by: Martin Puskac <martin@example.invalid>
+---
+ drivers/gpu/drm/imagination/pvr_apple_s8003.c | 87 ++++++++++++++++++-
+ 1 file changed, 85 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
+index b16f9d4caf873..0b93e39cdb71a 100644
+--- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
++++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
+@@ -6153,6 +6153,89 @@ static int t7001_submit_geom(struct pvr_apple *apple, struct s8003_vm *vm, struc
+ 	return seq;
+ }
+ 
++/*
++ * The A8X's 3D record: the A9's fill (s8003_fill_3d) with what the 19H394
++ * firmware's 3D needed on the J81 (module batches PX, PG, PH):
++ *  - the render targets' PBE register words from the Rogue command, two
++ *    qwords per target at +0x158 (soc->pbe_3d; the A9's record has none: the
++ *    A8's copies at +0x4c0 and +0x540 are not in this form);
++ *  - EVENT_PIXEL_PDS_INFO (+0x3bc, RGX 0x628) with its shared size doubled:
++ *    the core counts it at twice the unit Mesa's word has (0x202 stalls even
++ *    a clear, 0x402 renders); only that one data point is known, taken as
++ *    "bits 9 and up, doubled";
++ *  - RGX 0xfd8 (+0x3c8) is 4 (the A9's single-sample value is 8).
++ * The output partition words stay the A9's (0x3c3: the module rendered with
++ * them).
++ */
++static int t7001_fill_3d(u8 *w, const struct t7000_soc *soc, const struct pvr_apple_g5p_cmd_frag *cmd,
++			 const struct pvr_hwrt_data *hwrt, const struct s8003_rt *rt)
++{
++	const struct pvr_apple_g5p_frag_regs *g = &cmd->g5p;
++	unsigned int i;
++	int err;
++
++	err = s8003_fill_3d(w, cmd, hwrt, rt);
++	if (err)
++		return err;
++	for (i = 0; i < 8; i++) {
++		put64(w + soc->pbe_3d + i * 16, cmd->cmd.regs.pbe_word[i][0]);
++		put64(w + soc->pbe_3d + 8 + i * 16, cmd->cmd.regs.pbe_word[i][1]);
++	}
++	put32(w + 0x3bc, (g->eot[2] & 0x1ff) | ((g->eot[2] & ~0x1ffu) << 1));
++	put32(w + 0x3c8, 4);
++	return 0;
++}
++
++/*
++ * The A8X's fragment job: its scene's geometry job was submitted before it
++ * (the A8's pairing: vm->t7000.open and the data set). The A9's 3D record,
++ * microsequence and barrier (s8003_job_write, frag = true: CMD_WAIT on the
++ * TA's finish stamp) on the A8's bookkeeping.
++ */
++static int t7001_submit_frag(struct pvr_apple *apple, struct s8003_vm *vm, struct pvr_job *job)
++{
++	struct pvr_apple_s8003 *s = apple->chip_data;
++	u32 addr = s8003_channel_addr(s, APPLE_ENGINE_FRAG);
++	u32 ta_addr = s8003_channel_addr(s, APPLE_ENGINE_GEOM);
++	u8 *p = s8003_channel(s, APPLE_ENGINE_FRAG);
++	u64 t0 = arch_timer_read_counter(), t2;
++	struct s8003_rt rt;
++	u32 seq;
++	int err;
++
++	if (!vm->t7000.open || vm->t7000.hwrt != job->hwrt || vm->t7000.built != s->gen)
++		return s8003_submit_error(apple, vm, "fragment", -ECANCELED, S8003_REFUSED_NO_GEOM,
++					   "its geometry job failed or was not submitted");
++	err = s8003_rt_derive(job->hwrt->hwrt_dataset, &rt);
++	if (err)
++		return s8003_submit_error(apple, vm, "fragment", err, S8003_REFUSED_RT,
++					  "rt derive");
++	if (apple->frag_seq)
++		err = s8003_wait_done(apple, APPLE_ENGINE_FRAG, apple->frag_seq - 1);
++	if (err)
++		return s8003_submit_error(apple, vm, "fragment", err, S8003_REFUSED_SLOT_WAIT,
++					  "record slot wait");
++	t2 = arch_timer_read_counter();
++	err = t7000_publish_check(apple, APPLE_ENGINE_FRAG);
++	if (err)
++		return s8003_submit_error(apple, vm, "fragment", err, S8003_REFUSED_PUBLISH,
++					  "publish");
++	t7000_submit_times(s, APPLE_ENGINE_FRAG, t0, t0, t2);
++
++	seq = apple->frag_seq + 1;
++	err = t7001_fill_3d(p + s8003_slot_of(seq, true).w, s->v->soc, job->cmd, job->hwrt, &rt);
++	if (err)
++		return s8003_submit_error(apple, vm, "fragment", err, S8003_REFUSED_FILL,
++					  "3D record fill");
++	s8003_job_write(p, addr, s8003_object_addr(&s->layout, S8003_CHANNEL + 1),
++			s8003_meta_addr(S8003_ROOT_VA + t7000_pm_control_va(vm)), vm->slot[0],
++			vm->slot[0], true, seq, ta_addr + S8003_CH_STAMP + 4, vm->t7000.ta_seq, true);
++	vm->t7000.open = false;
++	apple->frag_seq = seq;
++	t7000_publish(apple, APPLE_ENGINE_FRAG, (2 * seq) % S8003_CH_ENTRIES);
++	return seq;
++}
++
+ /* The A8's records */
+ #define T7000_TA_W_SIZE			0x568
+ #define T7000_3D_W_SIZE			0x8b0
+@@ -7525,7 +7608,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+ 	.fws = t7001_fw_layouts,
+ 	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
+ 	.prepare = t7001_pmgr_prepare,
+-	.jobs = BIT(DRM_PVR_JOB_TYPE_COMPUTE) | BIT(DRM_PVR_JOB_TYPE_GEOMETRY),	/* the A9-form compute and TA records; fragment follows (the A8's forms would reach a 19H394 firmware) */
++	.jobs = BIT(DRM_PVR_JOB_TYPE_COMPUTE) | BIT(DRM_PVR_JOB_TYPE_GEOMETRY) | BIT(DRM_PVR_JOB_TYPE_FRAGMENT),	/* the A9-form compute, TA and 3D records (the A8's forms would reach a 19H394 firmware) */
+ 	.page_size = SZ_4K,
+ 	.image_layout = t7000_ldr_layout,	/* image size, segments, core memory */
+ 	.root_size = T7000_ROOT_SIZE,
+@@ -7563,7 +7646,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+ 	.engine_done = t7000_engine_done,
+ 	.prepare_job = t7000_prepare_job,
+ 	.submit_geom = t7001_submit_geom,
+-	.submit_frag = t7000_submit_frag,
++	.submit_frag = t7001_submit_frag,
+ 	.submit_compute = t7001_submit_compute,
+ 	.report_hang = t7000_report_hang,
+ 	.event_fault = t7000_event_fault,
+
+base-commit: 9eebaa9993c0cab757199458ec6b9ea6984535f2
+prerequisite-patch-id: efc77ca916745912e821df4a1caac08c0a69820b
+prerequisite-patch-id: 22a431a22b70cd425a96b240563d5c5446dc9477
+prerequisite-patch-id: a52fcf2680df7f09fd45ed2693c0d5a4e61dca47
+prerequisite-patch-id: 2bea04d7a5ff7dd5aff13c5ffb9a716e12448baf
+prerequisite-patch-id: 811bd4e2931f07115219bcf38d155a20962bb043
+prerequisite-patch-id: 5d36f9c66f66749225359b7f2032a6a5a0039f48
+prerequisite-patch-id: 3ce85eb110b06bf538aa333801ad983f04b54f2e
+prerequisite-patch-id: 982c62090b05f640523304b4a83c6e714e500f11
+prerequisite-patch-id: 37a6c390c3dad0061a99f0ca44523bb73eedfafe
+prerequisite-patch-id: d55dbb26628dd3b24f1f74ab4fff941d6b54e52e
+prerequisite-patch-id: b39014946989809b3af521b3e838600efdb023cd
+prerequisite-patch-id: 35bfc38d8deec3c0cbb0b5ac3449469b6abe5aca
+prerequisite-patch-id: 3346be723b1d14cd8324d51ee993924ff1693d29
+-- 
+2.56.1
+
