@@ -598,6 +598,45 @@ static int submit_batch(struct drm_pvr_job *js, u32 n, int ta, int triangle)
 	return 0;
 }
 
+/*
+ * Show the 32x32 render on the panel (/dev/fb0, 1536x2048, bytes B, G, R, X) when
+ * /tmp/j81-show exists: each pixel becomes a 48x48 block, centred; the GPU's bytes
+ * R, G, B, A read as the display's B, G, R, X, so red and blue are swapped back.
+ */
+static void show_on_panel(const u8 *img)
+{
+	static u32 row[1536], black[1536];
+	int t = (int)sys6(SYS_openat, AT_FDCWD, (long)"/tmp/j81-show", O_RDONLY | O_CLOEXEC, 0, 0, 0);
+	int fb;
+	u32 y, x, k;
+
+	if (t < 0)
+		return;
+	sys3(SYS_close, t, 0, 0);
+	fb = (int)sys6(SYS_openat, AT_FDCWD, (long)"/dev/fb0", 1 | O_CLOEXEC, 0, 0, 0);
+	if (fb < 0) {
+		puts_("show: /dev/fb0 not openable\n");
+		return;
+	}
+	for (y = 0; y < 256; y++)
+		sys3(SYS_write, fb, black, sizeof(black));
+	for (y = 0; y < 32; y++) {
+		for (x = 0; x < 32; x++) {
+			u32 w = rd32(img + 4 * (y * 32 + x));
+			u32 px = (w & 0xff00ff00) | ((w >> 16) & 0xff) | ((w & 0xff) << 16);
+
+			for (k = 0; k < 48; k++)
+				row[x * 48 + k] = px;
+		}
+		for (k = 0; k < 48; k++)
+			sys3(SYS_write, fb, row, sizeof(row));
+	}
+	for (y = 0; y < 256; y++)
+		sys3(SYS_write, fb, black, sizeof(black));
+	sys3(SYS_close, fb, 0, 0);
+	puts_("show: 32x32 render written to /dev/fb0\n");
+}
+
 static int replay(int triangle)
 {
 	struct drm_pvr_job jobs[MAX_JOBS];
@@ -827,6 +866,8 @@ static int replay(int triangle)
 		putu(cnt_nwords);
 		putch('\n');
 		puts_(c1 == cnt_n1 && c2 == cnt_n2 ? "RESULT compute PASS counts\n" : "RESULT compute FAIL counts\n");
+		if (c1 == cnt_n1 && c2 == cnt_n2 && cnt_nwords == 1024)
+			show_on_panel((const u8 *)(b->map + (cnt_va - b->va)));
 		return c1 == cnt_n1 && c2 == cnt_n2 ? 0 : 1;
 	}
 	if (ta_only) {
