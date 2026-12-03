@@ -33,3 +33,12 @@ The two `WIP-*.patch` files are superseded by 0003/0004 and kept as the record.
 
 ## Request 98 review (2026-12-03, `research/2026-12-03-j81-driver-review-1-result/`)
 Patches 1-4 sound; six walker bugs in 0004 (none reachable while the hash pins the file) fixed in `diff-series-fixes.patch.txt` part 1 (not yet applied to `j81-series`); `.ldr_layout` bool -> `.image_layout` hook. PM pool needs no change (A8 default 1024 pages vs 256 needed). Ring lane: only lane 0 ever posts so far (our h124 `f3_heap` read agrees with the researcher's f3chg probe) -> keep 0x30. Wrong in 0003 for the A8X (harmless while unreachable): border_fw, bridge_reg/val, ps_domain (module uses genpd), SLC value. Order: 5 dt-binding, 6 bridges from DT, 7 T7001 chip + rev_ok, 8 power-up, 9 SLC word, 10 dts, 11 ring lane, 12 A9-form records/PM control/3D words, 13 TEXAS. First hardware boot after 1-10: stage A (a file with another hash: read-only, must end in the "unknown GFX firmware sha256" -ENODEV), stage B (the real 19H394 file: CORE_REVISION 0x00070500 line, alive event <3 s, renderD128).
+
+## Patches 5-8 (2026-12-03), compile-checked (Orchard container build, powervr.ko links, no warnings)
+| # | patch |
+|---|---|
+| 5 | dt-bindings: `apple,t7001-gpu` (A8's four reg regions, power-domains, AIC 134-138, `apple,bridge-settings` {offset, value} rows); checked as YAML only, `dt_binding_check` not run |
+| 6 | bridge settings from the DT for the A8X (the A8's store and table never reach the J81; rows checked at probe) |
+| 7 | the A8X chip: `pvr_apple_chip_t7001` (shared fields via `T7000_CHIP_COMMON`, firmware `apple/gfx-t7001.bin`), `rev_ok` for 0x00070500, chip info from the SoC data, compatible registered, BVNC 7.5.8.3 EXPERIMENTAL (needs `powervr.exp_hw_support=1`) |
+| 8 | the A8X power-up: `prepare` hook at the end of the probe (after the hash/layout checks, GPU still off) runs the module's PMGR stores (PLL1/PLL4, five MCC banks, MISC_ACG, SOC_TVM + 0x2d100 poll) with old-value guards; AUTO_PM_EN (PS bit 28) after the domain is on |
+Next: 9 (SLC word), 10 (dts), then the two-stage first boot (stage A with a file of another hash, stage B with the real 19H394 LDR); 11 ring lane (keep 0x30), 12 A9-form records, 13 TEXAS.
