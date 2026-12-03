@@ -28,11 +28,12 @@ b)  [ "$sum" = "$real" ] || { echo "REFUSED: stage b needs the real LDR ($real)"
 esac
 if grep -q '^powervr ' /proc/modules; then echo "powervr already loaded: reboot first"; exit 1; fi
 m=/lib/modules/$(uname -r); [ -d "$m" ] || m=/usr/lib/modules/$(uname -r)
-echo "modprobe powervr exp_hw_support=1"
-if ! modprobe powervr exp_hw_support=1 && ! grep -q '^powervr ' /proc/modules; then
+dd_arg=""; [ "$stage" = b ] && dd_arg="dyndbg=+p"
+echo "modprobe powervr exp_hw_support=1 $dd_arg"
+if ! modprobe powervr exp_hw_support=1 $dd_arg && ! grep -q '^powervr ' /proc/modules; then
     deps=$(sed -n 's|^\(.*/powervr.ko\):\(.*\)|\2|p' "$m/modules.dep")
     for k in $deps $deps; do insmod "$m/$k" 2>/dev/null; done
-    insmod "$m/kernel/drivers/gpu/drm/imagination/powervr.ko" exp_hw_support=1
+    insmod "$m/kernel/drivers/gpu/drm/imagination/powervr.ko" exp_hw_support=1 $dd_arg
 fi
 echo "powervr loaded: $(grep -c '^powervr ' /proc/modules)"
 dmesg | grep -i -E "powervr|pvr|apple.*gpu|gfx|bridge|sha256|t7001|a8x" | tail -40
