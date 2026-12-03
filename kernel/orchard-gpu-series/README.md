@@ -16,3 +16,17 @@ Finding while writing patch 1: the J81 (19H394) INIT/CONTROL/POLICY offsets equa
 Compile check (working, 2026-12-02): Podman 6.2.1 + a machine (6 CPUs, 8 GB, 30 GB sparse), `orchard` 0.3.14 in ~/.local/bin, then from `~/Work/Sandbox/orchardlinux/orchard-gpu` (upstream OrchardLinux/orchard main): `PATH=$HOME/.local/bin:$PATH bin/orchard build --device j81 --kernel ~/Work/Sandbox/orchardlinux/linux-main-gpu minimal-boot` (a full tree, branch j81-gpu-series; do not edit the tree while it builds: 'kernel source changed during build; refusing result'). The output payload is `orchard-gpu/examples/minimal-boot/out/apple-4k/` (linux.bin, initramfs, pongo.bin).
 
 | WIP2 | request 93 diff: A8X image layout derived from the LDR load records (`t7000_ldr_layout()`), branch `j81-optb` c2ee46f; file `WIP-ldr-derive-compiles.patch` | COMPILES (2026-12-02); ring-lane size still unknown; not run on hardware |
+
+## Series state, 2026-12-03
+
+Branch `j81-series` in the worktree (on top of `origin/main` 9eebaa9993c0c) = patches 1-4, one commit each, trees identical to the compiled WIP merge (Orchard `orchard build --device j81 --kernel ... minimal-boot`: powervr.ko links; only the expected unused-const warning for `s8003_variant_a8x`):
+
+| # | patch | status |
+|---|---|---|
+| 1 | firmware layout table | COMPILES |
+| 2 | layout selected by the LDR's SHA-256 | COMPILES |
+| 3 | A8X on the A9's INIT/CONTROL/POLICY writers, A8-shaped PLATFORM hook, the 19H394 layout entry keyed on the LDR hash 55018c7e...092c2f (no fallback), provisional A8X variant/SoC (WIP-optb merged onto patch 2: conflicts resolved so the variant lists `t7001_fw_layouts` and the probe picks the layout by hash, `s->fwlay`) | COMPILES |
+| 4 | A8X image layout derived from the LDR load records (the fw load/selection happens once, before `t7000_ldr_layout()`) | COMPILES |
+| 5+ | still open: ring-lane size (cannot be derived; needs a probe), the T7001 SoC entry (provisional), render-target/PM-pool/grid sizing for the A8X from the 2026-12-03 module results (host target at GPU VA 0x40000000, 8 PM slices = 256 frames for a full-coverage 1536x2048 frame, ext sizes from s8003_rt_derive), first read-only hardware boot | not started |
+
+The two `WIP-*.patch` files are superseded by 0003/0004 and kept as the record.
