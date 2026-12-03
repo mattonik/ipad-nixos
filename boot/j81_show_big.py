@@ -13,6 +13,10 @@ w, h = (int(a) for a in dim.split("x")) if "x" in dim else (int(dim), int(dim))
 c = IPadShell()
 try:
     print(c.run(f"ls -l /sys/devices/j81-gpu/f3_tgt", 10))
+    if (x0, y0, w) == (0, 0, 1536) and h == 2048:   # the whole panel: stop the dashboard (it repaints the top and was seen overwriting the frame) and copy all 12 MiB in one pass (fb0 is 1536 x 2048, stride 6144, the same layout as the target)
+        print(c.run("pkill -f gpu-dashboard.sh; sleep 1; dd if=/sys/devices/j81-gpu/f3_tgt of=/dev/fb0 bs=4096 conv=notrunc 2>&1 | tail -1", 120))
+        c.close()
+        sys.exit(0)
     cmd = (f"y=0; while [ $y -lt {h} ]; do dd if=/sys/devices/j81-gpu/f3_tgt bs={4 * w} skip=$y count=1 2>/dev/null | "
            f"dd of=/dev/fb0 bs=4 seek=$(( ({y0} + y) * 1536 + {x0} )) conv=notrunc 2>/dev/null; y=$((y + 1)); done; echo done")
     print(c.run(cmd, 120 + h // 4))
