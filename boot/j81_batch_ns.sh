@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch NS (non-square, module h120, flags 0x38000000): the resize tool's WxH mode, all within the 4 x 4 macrotile grid (<= 16 tiles per side): 512 x 128 (16 x 4 tiles), 128 x 512 (4 x 16), 512 x 256 (16 x 8). Words that depend on the grid shape beyond TERMINATE0/REGION_CLIP/TA tiling/viewport/PBE (TE_MTILE-like words W+0x3b4/0x3b8, 0xc20, ISP_RGN) are unchanged from the 32 x 32 blob; unverified for non-square (request 97). A failing step ends the run and names the shape. Show the last with boot/j81_show_big.py X0 Y0 SIZE (square only: use SIZE = the width, rows = target stride).
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h120} exec boot/j81_multishot_run.sh "$1" \
+  g5i512x128NS_spin256prog:spin256prog:ff g5i128x512NS_spin256prog:spin256prog:ff g5i512x256NS_spin256prog:spin256prog:ff
