@@ -222,6 +222,7 @@ def main() -> int:
         # (Orchard s8003_rt_derive: scale[0] = A/w | A/h << 32, scale[1] = B/w | B/h << 32, scale[2] = (f32(w) + 4<<23) | (f32(h) + 4<<23) << 32), +0x40 TA block 8 words (W+0x3a4),
         # +0x60 3D block 11 words (W+0x3a0), +0x90 count n, +0x98 n u64 (W+0x58 ..)
         rw, rh = int(gk.get("rt_w", "64")), int(gk.get("rt_h", "64"))
+        ww, wh = int(gk.get("win_w", rw)), int(gk.get("win_h", rh))   # request 97 rank 4: a smaller window of the render (a 512 x 512 corner of 1536 x 2048): the PBE stride/clip and the checked word count follow the window, the scale words the render
         def f32bits(x):
             return struct.unpack("<I", struct.pack("<f", x))[0]
         fa = struct.unpack("<f", struct.pack("<I", 0x3e89309c))[0]
@@ -231,7 +232,7 @@ def main() -> int:
         sc2 = (f32bits(float(rw)) + (4 << 23)) | (f32bits(float(rh)) + (4 << 23)) << 32
         cr = [float(x) for x in gk.get("clear_rgba_f32", "1 0 0 1").split()]
         clr = sum((min(255, int(round(c * 255))) << (8 * i)) for i, c in enumerate(cr))
-        struct.pack_into("<IIIIQQQ", img, HDR + 0x2008, rw, rh, clr, rw * rh, sc0, sc1, sc2)
+        struct.pack_into("<IIIIQQQ", img, HDR + 0x2008, rw, rh, clr, ww * wh, sc0, sc1, sc2)
         if "ext_sizes" in gk:   # module h121 (request 97): sizes that grow with the render size: +0x300 'EXT1', +0x304 3D W+0x38, +0x308 TPC bytes, +0x30c region-header bytes, +0x310 target bytes
             e = [int(x) for x in gk["ext_sizes"].split()]
             assert len(e) == 4
@@ -260,9 +261,9 @@ def main() -> int:
                     struct.pack_into("<Q", img, HDR + 0x2000 + 0x98 + 8 * i, w)
                 if os.environ.get("J81_RT_LINEAR", "0") == "1" and len(ws) > 33:
                     # 2026-12-02 (request 91, batch PH): a LINEAR render target. PBE REG_WORD0 (W+0x158) memlayout bits 32-33 = 0 and linestride (bits 34-49, 2-pixel units) = (w - 1) >> 1; REG_WORD1 (W+0x160) = maxclip: low dword h - 1, high dword w - 1. Without it the target is Morton-twiddled.
-                    w0 = (ws[32] & 0xFFFFFFFF) | ((0x02000000 | (((rw - 1) >> 1) << 2)) << 32)
+                    w0 = (ws[32] & 0xFFFFFFFF) | ((0x02000000 | (((ww - 1) >> 1) << 2)) << 32)
                     struct.pack_into("<Q", img, HDR + 0x2000 + 0x98 + 8 * 32, w0)
-                    struct.pack_into("<Q", img, HDR + 0x2000 + 0x98 + 8 * 33, (rh - 1) | (rw - 1) << 32)
+                    struct.pack_into("<Q", img, HDR + 0x2000 + 0x98 + 8 * 33, (wh - 1) | (ww - 1) << 32)
         img[HDR + 0x3000:HDR + 0x3000 + len(vdm)] = vdm
         img[HDR + 0x4000:HDR + 0x4000 + len(prog)] = prog
     for i, w in enumerate(words):
