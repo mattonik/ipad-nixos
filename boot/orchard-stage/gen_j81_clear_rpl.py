@@ -23,14 +23,15 @@ def page(b):
 def main():
     gfx, dst = sys.argv[1], sys.argv[2]
     pairs = int(sys.argv[sys.argv.index("--pairs") + 1]) if "--pairs" in sys.argv else 1
-    tri = "--tri" in sys.argv
+    full = "--full" in sys.argv   # the whole panel: a j81_gfx_resize.py 1536x2048 --wide-grid --cover g5i gfx, linear target at the PBE, every pixel the triangle colour
+    tri = "--tri" in sys.argv or full
     kv = {}
     for l in open(gfx).read().splitlines():
         if " " in l:
             k, v = l.split(" ", 1)
             kv[k] = v
     w, h = int(kv["rt_w"]), int(kv["rt_h"])
-    assert (w, h) == (32, 32)
+    assert (w, h) == ((1536, 2048) if full else (32, 32))
     vdm = bytearray(bytes.fromhex(kv["vdm_hex"]))
     prog = bytearray(bytes.fromhex(kv["prog_hex"]))
     nz = {o: struct.unpack_from("<I", vdm, o)[0] for o in range(0, 0x1000, 4) if struct.unpack_from("<I", vdm, o)[0]}
@@ -38,11 +39,17 @@ def main():
         assert nz == {0: 0x300, 4: 0x231040, 8: 0xc0000000, 0x40: 0x2000000}, {hex(k): hex(v) for k, v in nz.items()}
         struct.pack_into("<I", vdm, 0, 0x301)            # PPP_STATE0 address MSB = 1 (VA 0x1_00231040)
     else:
-        assert len(nz) == 61, len(nz)
+        assert full or len(nz) == 61, len(nz)
         for o, v in ((0x10, 0x400), (0x20, 0x600), (0x28, 0x200), (0x30, 0x200), (0x38, 0x600), (0x40, 0x900), (0x48, 0x300), (0x50, 0x200), (0x58, 0x400), (0x70, 0x300)):
             assert nz[o] == v and 0x231000 <= nz[o + 4] < 0x232000, (hex(o), hex(nz[o]), hex(nz[o + 4]))
             struct.pack_into("<I", vdm, o, v | 1)        # PPP_STATE0 low byte = the address MSB (bits 39:32): 1 (VA 0x1_00231xxx); PPP_STATE1 (bits 31:2) unchanged
         assert nz[0x78] == 0xc0000000 and nz[0x800] == 0x02000000
+    tx, ty = w // 32, h // 32
+    mx, my = -(-(-(-tx // 4)) // 4) * 4, -(-(-(-ty // 4)) // 4) * 4   # Orchard s8003_rt_derive
+    np2 = 1
+    while np2 < max(4 * mx, 4 * my):
+        np2 *= 2
+    tpc_bytes, rgn_dwords = 8 * np2 * np2, (mx * my * 5 + 3) // 4
     assert struct.unpack_from("<Q", prog, 0x100)[0] == 0x240000
     struct.pack_into("<Q", prog, 0x100, OUT_VA)          # the render target address in the end-of-tile program's data
     if tri:                                              # the vertex USC's marker store: VA 0x0_00203fc0 (mov_imm r2 = 0x203fc0, r3 = high half) -> 0x1_00203fc0
@@ -50,7 +57,7 @@ def main():
         struct.pack_into("<I", prog, 0x528, 0x01200103)
     td32 = [int(x, 16) for x in kv["td_block32_at_W+0x3a0"].split()]
     td64 = [int(x, 16) for x in kv["td_block64_at_W+0x58"].split()]
-    assert len(td32) == 11 and td32[0] == 0x00040004 and td32[7] == 0x202
+    assert len(td32) == 11 and (full or (td32[0] == 0x00040004 and td32[7] == 0x202))
     # --- geometry command (as gen_j81_ta_rpl.py)
     main_g = struct.pack("<IIQQIIII", 40, 0, VDM_VA, 0, 0, 0, 0, 0)
     scr = [SCR_VA + 0x20 + 4 * k for k in range(4)] + [SCR_VA + 0x6240, SCR_VA + 0x6040]
@@ -63,6 +70,8 @@ def main():
     # --- fragment command
     pbe = [(td64[32 + 2 * i], td64[33 + 2 * i], 0) for i in range(8)]
     assert pbe[1] == (0x40, 0x400000000000, 0), pbe[1]
+    if full:   # a LINEAR target (request 91): memlayout 0, linestride (w - 1) >> 1 in 2-pixel units, maxclip h - 1 | (w - 1) << 32
+        pbe[0] = (pbe[0][0] & 0xffffffff | (0x02000000 | (((w - 1) >> 1) << 2)) << 32, (h - 1) | (w - 1) << 32, 0)
     bg = [td64[11] & 0xffffffff, td64[11] >> 32, 0, 0, td64[13] & 0xffffffff, td64[13] >> 32, td64[14] & 0xffffffff, td64[14] >> 32]
     main_f = struct.pack("<I", 376) + struct.pack("<I", 0)
     main_f += struct.pack("<6Q", 0, 0, 0, 0, 0, 0)       # isp_scissor_base, dbias, oclqry, zlsctl, zload_store, stencil_load_store
@@ -79,10 +88,12 @@ def main():
     frag = main_f + ext_f
     assert len(frag) == 376 + 160, len(frag)
     out = [b"A8RPLAY1" + struct.pack("<I", 1), rec(10, ("%s: empty TA + 3D clear on the A8X (gen_j81_clear_rpl.py)" % gfx.split("/")[-1]).encode())]
-    bos = [(VDM_VA, 0x1000, 0, bytes(vdm)), (PROG_VA, 0x1000, 0, bytes(prog)), (SCR_VA, 0x8000, 0, None), (TPC_VA, 0x1000, 0, None),
-           (RGN_VA, 0x2000, 0, None), (MT_VA, 0x1000, 0, None), (VH_VA, 0x1000, 0, None), (RTC_VA, 0x1000, 0, None),
+    tpc_sz, rgn_sz = (0x8000, 0x8000) if full else (0x1000, 0x2000)
+    rgn_step = 0x4000 if full else 0x1000
+    bos = [(VDM_VA, 0x1000, 0, bytes(vdm)), (PROG_VA, 0x1000, 0, bytes(prog)), (SCR_VA, 0x8000, 0, None), (TPC_VA, tpc_sz, 0, None),
+           (RGN_VA, rgn_sz, 0, None), (MT_VA, 0x1000, 0, None), (VH_VA, 0x1000, 0, None), (RTC_VA, 0x1000, 0, None),
            (ML0_VA, 0x10000, 1, None), (ML1_VA, 0x10000, 1, None), (FL0_VA, 0x1000, 1, None), (FL1_VA, 0x1000, 1, None),
-           (OUT_VA, 0x1000, 0, struct.pack("<1024I", *([0xdead0001] * 1024)))]
+           (OUT_VA, w * h * 4 if full else 0x1000, 0, None if full else struct.pack("<1024I", *([0xdead0001] * 1024)))]
     if tri:
         bos.append((0x100203000, 0x1000, 0, struct.pack("<1024I", *([0xdead0001] * 1024))))   # the vertex marker store lands here (0x600d7e50 + i at +0xfc0)
     for i, (va, size, kind, data) in enumerate(bos):
@@ -92,9 +103,9 @@ def main():
             out.append(rec(3, struct.pack("<IIQ", i, 0, 0) + page(data)))
     for n, fl in enumerate((FL0_VA, FL1_VA)):
         out.append(rec(4, struct.pack("<IIQIIII", n, 0, fl, 512, 1024, 128, 80)))
-    hwa = struct.pack("<QIIQQ", TPC_VA, 0x800, 0x800, VH_VA, RTC_VA)
-    hwa += struct.pack("<QQQ", ML0_VA, MT_VA, RGN_VA) + struct.pack("<QQQ", ML1_VA, MT_VA + 0x800, RGN_VA + 0x1000)
-    hwa += struct.pack("<II", 0, 0) + struct.pack("<IIII", w, h, 1, 1) + struct.pack("<6I", 0, 0, 0, 0, 0, 0) + struct.pack("<II", 64, 0)
+    hwa = struct.pack("<QIIQQ", TPC_VA, tpc_bytes if full else 0x800, tpc_bytes if full else 0x800, VH_VA, RTC_VA)
+    hwa += struct.pack("<QQQ", ML0_VA, MT_VA, RGN_VA) + struct.pack("<QQQ", ML1_VA, MT_VA + 0x800, RGN_VA + rgn_step)
+    hwa += struct.pack("<II", 0, 0) + struct.pack("<IIII", w, h, 1, 1) + struct.pack("<6I", 0, 0, 0, 0, 0, 0) + struct.pack("<II", max(64, rgn_dwords) if full else 64, 0)
     assert len(hwa) == 0x88
     out.append(rec(5, struct.pack("<II", 0, 1) + hwa))
     out.append(rec(6, struct.pack("<I", 0)))
@@ -103,7 +114,9 @@ def main():
             out.append(rec(12, b""))                                 # RPL_BARRIER: the first pair is submitted and waited for
         out.append(rec(7, struct.pack("<IIII", 0, 3, n % 2, 0) + geom))   # DRM_PVR_JOB_TYPE_GEOMETRY, FIRST | LAST, HWRT data index n % 2
         out.append(rec(7, struct.pack("<IIII", 1, 0, n % 2, 0) + frag))   # DRM_PVR_JOB_TYPE_FRAGMENT
-    if tri:
+    if full:
+        out.append(rec(13, struct.pack("<QIIIII", OUT_VA, w * h, 0xff00ff00, w * h, 0, 0)))   # RPL_CHECK_COUNTS: every word the triangle colour
+    elif tri:
         out.append(rec(13, struct.pack("<QIIIII", OUT_VA, 1024, 0xff0000ff, 904, 0xff00ff00, 120)))   # RPL_CHECK_COUNTS
     else:
         out.append(rec(8, struct.pack("<QII", OUT_VA, 1024, 0xff0000ff)))

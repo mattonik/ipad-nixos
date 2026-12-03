@@ -641,6 +641,39 @@ static void show_on_panel(const u8 *img)
 	puts_("show: 32x32 render written to /dev/fb0\n");
 }
 
+/* The whole-panel render (1536x2048, linear): R and B swapped back, then one pass to /dev/fb0 when /tmp/j81-show exists */
+static void show_full(u8 *img)
+{
+	int t = (int)sys6(SYS_openat, AT_FDCWD, (long)"/tmp/j81-show", O_RDONLY | O_CLOEXEC, 0, 0, 0);
+	int fb;
+	u32 n;
+	u64 done = 0, total = 1536ull * 2048 * 4;
+
+	if (t < 0)
+		return;
+	sys3(SYS_close, t, 0, 0);
+	fb = (int)sys6(SYS_openat, AT_FDCWD, (long)"/dev/fb0", 1 | O_CLOEXEC, 0, 0, 0);
+	if (fb < 0) {
+		puts_("show: /dev/fb0 not openable\n");
+		return;
+	}
+	for (n = 0; n < 1536u * 2048u; n++) {
+		u32 w = rd32(img + 4 * n);
+
+		w = (w & 0xff00ff00) | ((w >> 16) & 0xff) | ((w & 0xff) << 16);
+		img[4 * n] = w; img[4 * n + 1] = w >> 8; img[4 * n + 2] = w >> 16; img[4 * n + 3] = w >> 24;
+	}
+	while (done < total) {
+		long r = sys3(SYS_write, fb, img + done, total - done);
+
+		if (r <= 0)
+			break;
+		done += r;
+	}
+	sys3(SYS_close, fb, 0, 0);
+	puts_("show: full panel written to /dev/fb0\n");
+}
+
 static int replay(int triangle)
 {
 	struct drm_pvr_job jobs[MAX_JOBS];
@@ -872,6 +905,8 @@ static int replay(int triangle)
 		puts_(c1 == cnt_n1 && c2 == cnt_n2 ? "RESULT compute PASS counts\n" : "RESULT compute FAIL counts\n");
 		if (c1 == cnt_n1 && c2 == cnt_n2 && cnt_nwords == 1024)
 			show_on_panel((const u8 *)(b->map + (cnt_va - b->va)));
+		if (cnt_nwords == 1536u * 2048u)
+			show_full(b->map + (cnt_va - b->va));
 		return c1 == cnt_n1 && c2 == cnt_n2 ? 0 : 1;
 	}
 	if (ta_only) {
