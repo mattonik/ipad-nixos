@@ -1,0 +1,15 @@
+field	where	now	variant 3 (position ramp)	variant 2 (varying)	why	tag
+EVENT_PIXEL_PDS_INFO	3D record W+0x3bc -> 0x628 (replay eot[2] 0x202, kernel doubles to 0x402)	0x402	unchanged	unchanged	only the end-of-tile task uses it; the EOT program does not change	code / capture
+usc_pixel_output_ctrl / W+0x3c4 -> 0x4070	fragment command (replay 0) / kernel	A9 0x408 (patch 14)	unchanged	unchanged	pixel output width stays 2: the one-word integer emit fits in width 2 (Mesa keeps width 2 for the A8 RGBA8UI target)	code
+0xfd8	W+0x3c8	4	unchanged	unchanged	tiles in flight; independent of the program (request 91)	code / capture
+pixel_output_width	fragment extension (replay 0 = 2)	2	unchanged	unchanged	-	code
+pds_bgnd / BGRND0-3	fragment extension	1000/1040, 0, 1060, 0x0080000000800000	unchanged (the background keeps P1; with the integer EOT format its pixels are undefined; under --full --cover none are visible)	unchanged	the background object is separate from the triangle's program	code / inferred
+pds_pr_bgnd	fragment command	0	unchanged	unchanged	partial renders only; the A8 has none yet (Orchard SHADERS.md)	orchard
+end-of-tile block format	programs page +0x108	0x00000002	0x00000008 (integer)	unchanged	conversion field of the EOT block	code / orchard
+ta_program / scratch / context words	geometry extension	0x1140, scratch 0x1_00390020.., ctx0/1	unchanged	unchanged	no TA-side program changes; the vertex output size lives in the VDM stream and OUTPUT_SEL	code
+per-primitive SIZEINFO1	VDM page +0x11c (PPP state)	0x00800000	unchanged	0x00800420	coefficient program sizes	code / orchard
+per-primitive SIZEINFO2	VDM page +0x120	0x00800000	unchanged	unchanged	common store for the uniform DMA (left running, harmless)	code
+SHADERBASE	VDM page +0x114	0x1000	0x16c0	0x16c0	the triangle gets its own fragment program	code
+VARYINGBASE	VDM page +0x124	0x1490	unchanged	0x14a0	-	code
+VDM_STATE4 / TA_OUTPUT_SEL / VARYING0	VDM page +0x08 / +0x144 / +0x104	4 / 04010000 / 0	unchanged	8 / 08010000 / 4	vertex output layout	code
+TPC / region / PM sizes	HWRT dataset	-	unchanged	unchanged (more TSP data per primitive; one triangle stays far inside the default PM pool)	-	inferred

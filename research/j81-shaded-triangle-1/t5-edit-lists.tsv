@@ -1,0 +1,125 @@
+variant	page	offset	old	new	proven?	purpose
+3a	vdm	0x114	00001000	000016c0	form yes, address new	primitive SHADERBASE: the triangle gets its own fragment kick (the background keeps 0x1000)
+3a	prog	0x6c0	00000000	00001700	yes (proven DOUTU data form)	fragment kick data: DOUTU exe_off 0x1700, temps 8
+3a	prog	0x6c4	00000000	00000010	yes (proven DOUTU data form)	fragment kick data: DOUTU exe_off 0x1700, temps 8
+3a	prog	0x6e0	00000000	f4000002	yes	fragment kick code (data + 0x20): DOUTU END, HALT
+3a	prog	0x6e4	00000000	d3000000	yes	fragment kick code (data + 0x20): DOUTU END, HALT
+3a	prog	0x108	00000002	00000008	no (Apple A8 RGBA8UI format word)	end-of-tile format: integer (bytes stored as the shader packs them)
+3a	prog	0x700	00000000	6800211c	no: position read (Mesa, A8 inferred), 1-word emitpix (A8 capture); wait and END yes	pixel USC: r0,r1 = raster x,y (1/16 px); wait; emitpix r0; END. Triangle pixel (x,y) -> 16x + 8 (inferred)
+3a	prog	0x704	00000000	111c004d	no: position read (Mesa, A8 inferred), 1-word emitpix (A8 capture); wait and END yes	pixel USC: r0,r1 = raster x,y (1/16 px); wait; emitpix r0; END. Triangle pixel (x,y) -> 16x + 8 (inferred)
+3a	prog	0x708	00000000	82000900	no: position read (Mesa, A8 inferred), 1-word emitpix (A8 capture); wait and END yes	pixel USC: r0,r1 = raster x,y (1/16 px); wait; emitpix r0; END. Triangle pixel (x,y) -> 16x + 8 (inferred)
+3a	prog	0x70c	00000000	00008000	no: position read (Mesa, A8 inferred), 1-word emitpix (A8 capture); wait and END yes	pixel USC: r0,r1 = raster x,y (1/16 px); wait; emitpix r0; END. Triangle pixel (x,y) -> 16x + 8 (inferred)
+3b-32	vdm	0x114	00001000	000016c0	form yes, address new	primitive SHADERBASE: the triangle gets its own fragment kick (the background keeps 0x1000)
+3b-32	prog	0x6c0	00000000	00001700	yes (proven DOUTU data form)	fragment kick data: DOUTU exe_off 0x1700, temps 8
+3b-32	prog	0x6c4	00000000	00000010	yes (proven DOUTU data form)	fragment kick data: DOUTU exe_off 0x1700, temps 8
+3b-32	prog	0x6e0	00000000	f4000002	yes	fragment kick code (data + 0x20): DOUTU END, HALT
+3b-32	prog	0x6e4	00000000	d3000000	yes	fragment kick code (data + 0x20): DOUTU END, HALT
+3b-32	prog	0x108	00000002	00000008	no (Apple A8 RGBA8UI format word)	end-of-tile format: integer (bytes stored as the shader packs them)
+3b-32	prog	0x700	00000000	6800211c	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x704	00000000	419e004d	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x708	00000000	01010100	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x70c	00000000	01090120	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x710	00000000	14f40120	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x714	00000000	8100019a	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x718	00000000	01200101	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x71c	00000000	01200127	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x720	00000000	419e14f0	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x724	00000000	05010102	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x728	00000000	01090120	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x72c	00000000	14f40120	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x730	00000000	8102019a	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x734	00000000	01200501	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x738	00000000	01200117	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x73c	00000000	019814f0	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x740	00000000	01010104	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x744	00000000	ff008125	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x748	00000000	00380154	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x74c	00000000	01000199	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x750	00000000	00a10500	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x754	00000000	01000199	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x758	00000000	00a10900	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x75c	00000000	0900111c	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-32	prog	0x760	00000000	80008200	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + (8x << 16) + (8y << 8); display red rightwards, green downwards, blue 0x80
+3b-full	vdm	0x114	00001000	000016c0	form yes, address new	primitive SHADERBASE: the triangle gets its own fragment kick (the background keeps 0x1000)
+3b-full	prog	0x6c0	00000000	00001700	yes (proven DOUTU data form)	fragment kick data: DOUTU exe_off 0x1700, temps 8
+3b-full	prog	0x6c4	00000000	00000010	yes (proven DOUTU data form)	fragment kick data: DOUTU exe_off 0x1700, temps 8
+3b-full	prog	0x6e0	00000000	f4000002	yes	fragment kick code (data + 0x20): DOUTU END, HALT
+3b-full	prog	0x6e4	00000000	d3000000	yes	fragment kick code (data + 0x20): DOUTU END, HALT
+3b-full	prog	0x108	00000002	00000008	no (Apple A8 RGBA8UI format word)	end-of-tile format: integer (bytes stored as the shader packs them)
+3b-full	prog	0x700	00000000	6800211c	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x704	00000000	419e004d	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x708	00000000	01010100	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x70c	00000000	010f0120	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x710	00000000	14f40120	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x714	00000000	8100019a	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x718	00000000	01200101	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x71c	00000000	01200121	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x720	00000000	419e14f0	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x724	00000000	05010102	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x728	00000000	010f0120	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x72c	00000000	14f40120	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x730	00000000	8102019a	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x734	00000000	01200501	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x738	00000000	01200111	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x73c	00000000	019814f0	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x740	00000000	01010104	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x744	00000000	ff008125	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x748	00000000	00380154	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x74c	00000000	01000199	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x750	00000000	00a10500	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x754	00000000	01000199	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x758	00000000	00a10900	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x75c	00000000	0900111c	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+3b-full	prog	0x760	00000000	80008200	no: position read, bank-0 shifts/mov_imm/iadd (Mesa bank rule), 1-word emitpix; wait/END yes	pixel USC ramp: word = 0xff000080 + ((x>>3) << 16) + ((y>>3) << 8); display red rightwards, green downwards, blue 0x80
+2	vdm	0x114	00001000	000016c0	form yes, address new	primitive SHADERBASE: the triangle gets its own fragment kick (the background keeps 0x1000)
+2	prog	0x6c0	00000000	00001700	yes (proven DOUTU data form)	fragment kick data: DOUTU exe_off 0x1700, temps 8
+2	prog	0x6c4	00000000	00000010	yes (proven DOUTU data form)	fragment kick data: DOUTU exe_off 0x1700, temps 8
+2	prog	0x6e0	00000000	f4000002	yes	fragment kick code (data + 0x20): DOUTU END, HALT
+2	prog	0x6e4	00000000	d3000000	yes	fragment kick code (data + 0x20): DOUTU END, HALT
+2	vdm	0x008	00000004	00000008	no	VDM_STATE4 vs_output_size 4 -> 8 (x y z w + RGBA)
+2	vdm	0x104	00000000	00000004	no	VARYING0 f32_linear = 4 (one perspective-correct vec4)
+2	vdm	0x11c	00800000	00800420	no (A10-captured value; try 0x00800440 next)	SIZEINFO1: pds_uniformsize 1, pds_varyingsize 1, usc_varyingsize 2
+2	vdm	0x124	00001490	000014a0	no	VARYINGBASE: the coefficient program data at +0x4a0
+2	vdm	0x144	04010000	08010000	no	TA_OUTPUT_SEL vtxsize 8, rhw
+2	prog	0x4a0	00000000	03000000	no (A9/A10 words; A8 same per Mesa)	coefficient data: DOUTI W (set 0), DOUTI colour 4D perspective, TSP offset 2, set 1, last
+2	prog	0x4a8	00000000	030d0202	no (A9/A10 words; A8 same per Mesa)	coefficient data: DOUTI W (set 0), DOUTI colour 4D perspective, TSP offset 2, set 1, last
+2	prog	0x4ac	00000000	80400000	no (A9/A10 words; A8 same per Mesa)	coefficient data: DOUTI W (set 0), DOUTI colour 4D perspective, TSP offset 2, set 1, last
+2	prog	0x4b0	00000000	f0000004	no (DOUTI never run on J81)	coefficient code: DOUTI c64 reg 0, DOUTI END c64 reg 1, HALT
+2	prog	0x4b4	00000000	f4000104	no (DOUTI never run on J81)	coefficient code: DOUTI c64 reg 0, DOUTI END c64 reg 1, HALT
+2	prog	0x4b8	00000000	d3000000	no (DOUTI never run on J81)	coefficient code: DOUTI c64 reg 0, DOUTI END c64 reg 1, HALT
+2	prog	0x5c8	0008151e	03020198	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5cc	010a151e	01200103	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5d0	151e0001	00380154	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5d4	0002010c	03043199	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5d8	c10e155e	00c80500	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5dc	c0000003	0306519e	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5e0	c000c000	01200101	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5e4	c000c000	01200103	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5e8	c000c000	019814f4	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5ec	c000c000	01010302	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5f0	c000c000	3f808121	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5f4	c000c000	00380154	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5f8	c000c000	03043199	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x5fc	c000c000	00a20508	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x600	00008000	03063199	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x604	00000000	00a2050c	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x608	00000000	0008151e	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x60c	00000000	010a151e	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x610	00000000	151e0001	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x614	00000000	0002010c	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x618	00000000	010e151e	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x61c	00000000	151e0003	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x620	00000000	00040104	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x624	00000000	0106151e	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x628	00000000	151e0005	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x62c	00000000	0006010c	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x630	00000000	c10e155e	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x634	00000000	c0000007	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x638	00000000	c000c000	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x63c	00000000	c000c000	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x640	00000000	00008000	compute ALU forms yes (bank 1); vout slots 4-7 no	vertex USC tail: R = (i & 1) * 1.0, G = (i >> 1) * 1.0, B = 0.5, A = 1.0 as outputs 4-7 (last = 7), padding, END at +0x640
+2	prog	0x700	00000000	a1000118	no: narrow iterator (A8 capture); wait, emitpix 2, END yes	pixel USC: iterate the colour (4 x f16, slot 1) into halves 0..3, wait, emitpix 2 words, END
+2	prog	0x704	00000000	00040104	no: narrow iterator (A8 capture); wait, emitpix 2, END yes	pixel USC: iterate the colour (4 x f16, slot 1) into halves 0..3, wait, emitpix 2 words, END
+2	prog	0x708	00000000	211c004d	no: narrow iterator (A8 capture); wait, emitpix 2, END yes	pixel USC: iterate the colour (4 x f16, slot 1) into halves 0..3, wait, emitpix 2 words, END
+2	prog	0x70c	00000000	82000900	no: narrow iterator (A8 capture); wait, emitpix 2, END yes	pixel USC: iterate the colour (4 x f16, slot 1) into halves 0..3, wait, emitpix 2 words, END
+2	prog	0x710	00000000	00008000	no: narrow iterator (A8 capture); wait, emitpix 2, END yes	pixel USC: iterate the colour (4 x f16, slot 1) into halves 0..3, wait, emitpix 2 words, END

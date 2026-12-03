@@ -1,0 +1,24 @@
+page offset (GPU VA 0x3_00001000 + off)	words / bytes	program	purpose	decode	proven on J81?	tag
++0x000..0x01f	00001200 00000010 0 0 (+16 zero bytes)	pixel-shader PDS data (PDS_BGRND0.shader_addr 0x1000 AND primitive SHADERBASE 0x1000)	fragment kick data, shared by the background object and the triangle	DOUTU_SRC0: USC exe_off 0x1200, temps 8, sample rate INSTANCE; fixed 2x128-bit data segment	yes (clear and triangle render)	code / capture
++0x020	f4000002 d3000000	pixel-shader PDS code (data + 0x20)	start the fragment USC	DOUT END, src0 const64 reg 0 (dwords 0-1), dst DOUTU; HALT	yes	code / capture
++0x040	f4020000 d3000000	uniform DMA PDS code (PDS_BGRND0.texunicode_addr AND primitive TEXUNICODEBASE 0x1040)	DMA 4 dwords into common store 0..3	DOUTD END: address = dwords 0-1, control = dword 2; HALT	yes	code / capture
++0x060	00001080 00000003 90000004 00000000	background uniform data (PDS_BGRND2 0x1060)	source of the clear colour	DOUTD src0 = 0x3_00001080; src1 last, COMMON_STORE, bsize 4	yes	code / capture
++0x080	3f800000 0 0 3f800000	clear colour	f32 (1, 0, 0, 1)	stored 0xff0000ff (byte 0 = channel 0)	yes	capture
++0x0c0	00001100 00000003 90000004 0 / 00001280 00000010 0 0	end-of-tile PDS data (EVENT_PIXEL_PDS_DATA 0x10c0, const_size 2)	DMA the EOT block into common 0..3, then start the EOT USC	DOUTD src0/src1 as above; DOUTU exe_off 0x1280, temps 8	yes	code / capture
++0x0e0	f0020000 f4000202 d3000000	end-of-tile PDS code (EVENT_PIXEL_PDS_CODE 0x10e0)	-	DOUTD (no END), DOUTU from const64 reg 2 (dwords 4-5) END, HALT	yes	code / capture
++0x100	<target VA lo> <hi> 00000002 00000000	end-of-tile block (common 0..3)	render target address and format	the generator writes the VA; format = packmode U8U8U8U8 (0) << 16 | conversion 2 (UNORM)	yes	code / capture
++0x140 / +0x160	00001300 00000010 0 0 / f4000002 d3000000	TA end-of-stream PDS (TA record ta_program 0x1140)	start the TA end program	DOUTU exe_off 0x1300 / DOUTU END, HALT	yes	code / capture
++0x200..0x247	8a 01 hh 01 01 01 a0 01 (4c+1) 01 40 41 04 01 b0 00 x4; 1c 21 00 09 00 82; 00 80	USC P1: the fragment program (background object AND triangle)	flat colour: 4 x (f32 common dword c -> f16 output half h, c = h = 3..0), emitpix 2 words from half 0, END	A8 clear program (Mesa g5p_mrt_clear_usc, Apple's bytes); destination byte 0x01 = register bank 0	yes	code / capture
++0x280..0x2c1	1e 01 00 70; 00 01 3c 01 00 00; 00 c0 x27; 00 80	USC P2: end of tile	PBE emit from the common-store block, branch to byte 64, END	Apple's A8 EOT program	yes	code / capture
++0x300..0x343	00 01 40 01 00 00; 00 c0 x29; 5e 01 00 a0	USC P5: TA end-of-stream	branch, padding, task end	g5p_usc_task_end	yes	code / capture
++0x400	00001500 00000010 80000000 00000000	vertex PDS data (VDM_STATE2 vs_pds_data_base 0x1400)	DOUTU word + DOUTW control	DOUTU exe_off 0x1500, temps 8; DOUTW control 0x80000000 (last, unified store, offset 0)	yes	code / capture
++0x420	f0024001 fc000002 d3000000	vertex PDS code (VDM_STATE3 vs_pds_code_base 0x1420)	vertex index into r0, start the vertex USC	DOUTW (src1 dword 2, src0 0x40 = temp t0 = the vertex index), DOUTU cc+END, HALT	yes	code / capture
++0x440	00001460 00000003 90000004 00000000	triangle uniform data (primitive UNIFORMDATABASE 0x1440)	DMA the triangle colour into common 0..3	as +0x060, source 0x3_00001460	yes (triangle renders green)	capture
++0x460	0 3f800000 0 3f800000	triangle colour	f32 (0, 1, 0, 1)	stored 0xff00ff00	yes	capture
++0x480 / +0x490	16 zero bytes / d3000000	device HALT program (STREAM_OUT2 data 0x1480; primitive VARYINGBASE 0x1490 = its code)	no coefficient program (pds_varyingsize 0), stream-out HALT	-	yes	code
++0x500..0x54d	marker: r1 = r0 << 2; r2 = 0x203fc0; r2 += r1; r3 = 0 (+0x528 patched to VA hi 1 by the generator); r4 = 0x600d7e50; r4 += r0; store r4 -> [r2:r3]	vertex USC part 1	vertex-task marker (word 0x600d7e50 + index at 0x1_00203fc0 + 4i)	library forms, bank 1 (dest byte 0x03)	yes	code / capture
++0x54e..0x5c7	r1 = 1; r2 = r0 & r1; r3 = r0 >> 1; r5 = 0x80000000; r2 *= r5; r3 *= r5; r6 = 0xbf000000; r4 = r2 + r6 (x); r5 = r3 + r6 (y); r6 = 0x3f000000 (z 0.5); r7 = 0x3f800000 (w 1.0)	vertex USC part 2	positions from the vertex index: x = -0.5 + 1.0 * (i & 1), y = -0.5 + 1.0 * (i >> 1) as float bits	imul on the float bit pattern (0x80000000 * 1 = the 1.0 step from 0xbf000000 to 0x3f000000)	yes	code / capture
++0x5c8..0x5dd	1e 15 08 00 / 1e 15 0a 01 01 00 / 1e 15 0c 01 02 00 / 5e 15 0e c1 03 00	vertex outputs 0..3	x, y, z, w (temp form 0x15); the last one ends the vertex task	g5p_usc_vout(temp = true)	yes	code / capture
++0x5de..0x5ff / +0x600	00 c0 x17 / 00 80	padding, END	-	-	yes	code
++0xc00..0xc17	bf800000 bf800000 40400000 bf800000 bf800000 40400000	unused (left from g5amt's fetch version)	not read by g5i	-	-	code
+free	+0x180..0x1ff, +0x250..0x27f, +0x2d0..0x2ff, +0x350..0x3ff, +0x4a0..0x4ff, +0x642..0xbff, +0xc20..0xfff	-	room for new programs (PDS 16-byte, USC 64-byte aligned)	-	-	code
