@@ -1,0 +1,7 @@
+candidate	duration	evidence	verdict	tag
+drm-scheduler job timeout	5000 ms (APPLE_QUEUE_TIMEOUT_MS, pvr_apple_queue.c:25)	the second pair's TA is published (the work ring was idle) but never taken; its fence times out	the 5 s of the 5.7 s (inferred; check the r2 dmesg for 'hang: geometry' then 'resetting the GPU')	code, inferred
+pvr_apple_reset + firmware restart	about 0.7 s (gate_off_ms = 40, T7000_CHIP_COMMON P:7811 plus the firmware boot and alive wait, S8003_ALIVE_TIMEOUT_US upper bound 3 s)	reset cancels every fence with -ETIMEDOUT (pvr_apple.c:2267-2303)	the rest of the 5.7 s (inferred)	code, inferred
+DC timeout 3 s	S8003_DC_TIMEOUT_US P:212	no DC is sent inside one VM: s8003_vm_attach returns at once when vm->attached == gen (P:1900)	not part of r2 (unless the reset's new generation re-attached and that DC timed out: then the total would be > 8 s)	code
+firmware watchdog	off: PLATFORM +0x254 not set for 19H394 (P:4129-4136)	no type-4 record posted	not it	code
+why pair 2 'PASS'es	a8-gpu-drm.c submit_batch (line 551) and RPL_BARRIER (line 765)	the barrier does not refill the target with a sentinel and the runner ignores fence errors: the second check reads pair 1's pixels	false pass: pair 2 never rendered	code
+what it says	-	the TA work ring (DM0) is dead after the first 3D just like the DC ring: the wedge is the DM0 pass not running, not a DC-handler problem and not caused by the park or a new VM	same wedge, without any DC	inferred, code
