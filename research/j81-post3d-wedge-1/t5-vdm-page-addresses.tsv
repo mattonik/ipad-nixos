@@ -1,0 +1,89 @@
+offset	word	meaning	is address?	MSB location	relocated value	tag
++0x000	0x44002f80	VDM_STATE0: VDM_STATE_UPDATE, vs_other_present (bit 26), cam_size 95; words STATE3/4/5 follow	no	-	unchanged	code / capture
++0x004	0x00001420	VDM_STATE3 vs_pds_code_base_addr = 0x1420 (fetch PDS code, programs page +0x420)	PDS-relative offset (bits 31:4, no MSB; base = PDS exec base 0x3_00000000)	none	unchanged	code / capture
++0x008	0x00000004	VDM_STATE4 vs_output_size = 4 dwords (x, y, z, w)	no	-	unchanged	code
++0x00c	0x00001082	VDM_STATE5: vs_pds_data_size 2 (32 B), vs_pds_temp_size 2, vs_usc_unified_size 4 (Mesa g5p constant 0x1082)	no	-	unchanged	code / orchard
++0x010	0x00000400	PPP_STATE0: word_count 4, addrmsb = bits 7:0 (0x00) of the block address (-> page +0x100)	yes: address bits 39:32	this word, bits 7:0	0x00000401	code / capture (request 45: 0x300 -> 0x301)
++0x014	0x00231100	PPP_STATE1: addrlsb = address bits 31:2 of the block at page +0x100	yes: address bits 31:2	previous word (+0x010) bits 7:0	unchanged (low 32 bits equal at 0x1_00231000)	code / capture
++0x018	0x48002f80	VDM_STATE0: vs_data_addr_present (bit 27), cam_size 95; word STATE2 follows	no	-	unchanged	code / capture
++0x01c	0x00001400	VDM_STATE2 vs_pds_data_base_addr = 0x1400 (fetch PDS data, programs page +0x400)	PDS-relative offset (no MSB)	none	unchanged	code / capture
++0x020	0x00000600	PPP_STATE0: word_count 6, addrmsb = bits 7:0 (0x00) of the block address (-> page +0x110)	yes: address bits 39:32	this word, bits 7:0	0x00000601	code / capture (request 45: 0x300 -> 0x301)
++0x024	0x00231110	PPP_STATE1: addrlsb = address bits 31:2 of the block at page +0x110	yes: address bits 31:2	previous word (+0x020) bits 7:0	unchanged (low 32 bits equal at 0x1_00231000)	code / capture
++0x028	0x00000200	PPP_STATE0: word_count 2, addrmsb = bits 7:0 (0x00) of the block address (-> page +0x130)	yes: address bits 39:32	this word, bits 7:0	0x00000201	code / capture (request 45: 0x300 -> 0x301)
++0x02c	0x00231130	PPP_STATE1: addrlsb = address bits 31:2 of the block at page +0x130	yes: address bits 31:2	previous word (+0x028) bits 7:0	unchanged (low 32 bits equal at 0x1_00231000)	code / capture
++0x030	0x00000200	PPP_STATE0: word_count 2, addrmsb = bits 7:0 (0x00) of the block address (-> page +0x140)	yes: address bits 39:32	this word, bits 7:0	0x00000201	code / capture (request 45: 0x300 -> 0x301)
++0x034	0x00231140	PPP_STATE1: addrlsb = address bits 31:2 of the block at page +0x140	yes: address bits 31:2	previous word (+0x030) bits 7:0	unchanged (low 32 bits equal at 0x1_00231000)	code / capture
++0x038	0x00000600	PPP_STATE0: word_count 6, addrmsb = bits 7:0 (0x00) of the block address (-> page +0x150)	yes: address bits 39:32	this word, bits 7:0	0x00000601	code / capture (request 45: 0x300 -> 0x301)
++0x03c	0x00231150	PPP_STATE1: addrlsb = address bits 31:2 of the block at page +0x150	yes: address bits 31:2	previous word (+0x038) bits 7:0	unchanged (low 32 bits equal at 0x1_00231000)	code / capture
++0x040	0x00000900	PPP_STATE0: word_count 9, addrmsb = bits 7:0 (0x00) of the block address (-> page +0x170)	yes: address bits 39:32	this word, bits 7:0	0x00000901	code / capture (request 45: 0x300 -> 0x301)
++0x044	0x00231170	PPP_STATE1: addrlsb = address bits 31:2 of the block at page +0x170	yes: address bits 31:2	previous word (+0x040) bits 7:0	unchanged (low 32 bits equal at 0x1_00231000)	code / capture
++0x048	0x00000300	PPP_STATE0: word_count 3, addrmsb = bits 7:0 (0x00) of the block address (-> page +0x1a0)	yes: address bits 39:32	this word, bits 7:0	0x00000301	code / capture (request 45: 0x300 -> 0x301)
++0x04c	0x002311a0	PPP_STATE1: addrlsb = address bits 31:2 of the block at page +0x1a0	yes: address bits 31:2	previous word (+0x048) bits 7:0	unchanged (low 32 bits equal at 0x1_00231000)	code / capture
++0x050	0x00000200	PPP_STATE0: word_count 2, addrmsb = bits 7:0 (0x00) of the block address (-> page +0x1b0)	yes: address bits 39:32	this word, bits 7:0	0x00000201	code / capture (request 45: 0x300 -> 0x301)
++0x054	0x002311b0	PPP_STATE1: addrlsb = address bits 31:2 of the block at page +0x1b0	yes: address bits 31:2	previous word (+0x050) bits 7:0	unchanged (low 32 bits equal at 0x1_00231000)	code / capture
++0x058	0x00000400	PPP_STATE0: word_count 4, addrmsb = bits 7:0 (0x00) of the block address (-> page +0x1c0)	yes: address bits 39:32	this word, bits 7:0	0x00000401	code / capture (request 45: 0x300 -> 0x301)
++0x05c	0x002311c0	PPP_STATE1: addrlsb = address bits 31:2 of the block at page +0x1c0	yes: address bits 31:2	previous word (+0x058) bits 7:0	unchanged (low 32 bits equal at 0x1_00231000)	code / capture
++0x060	0x6e000600	INDEX_LIST0: count/instance/offset present, index_addr_present 0, TRI_LIST; bits 7:0 = index_base_addrmsb (ignored: no index buffer)	no (would be an address MSB if bit 28 were set)	this word bits 7:0 (unused)	unchanged	code / capture
++0x064	0x00000003	INDEX_LIST2 index_count = 3 (auto-generated indices 0, 1, 2)	no	-	unchanged	code / capture
++0x068	0x00000000	INDEX_LIST3 instance_count = 0 (Mesa A8 form; worked in PG)	no	-	unchanged	code / capture
++0x06c	0x00000000	INDEX_LIST4 index_offset = 0	no	-	unchanged	code
++0x070	0x00000300	PPP_STATE0: word_count 3, addrmsb = bits 7:0 (0x00) of the block address (-> page +0x800)	yes: address bits 39:32	this word, bits 7:0	0x00000301	code / capture (request 45: 0x300 -> 0x301)
++0x074	0x00231800	PPP_STATE1: addrlsb = address bits 31:2 of the block at page +0x800	yes: address bits 31:2	previous word (+0x070) bits 7:0	unchanged (low 32 bits equal at 0x1_00231000)	code / capture
++0x078	0xc0000000	STREAM_TERMINATE (block type 6, context 0); no address	no	-	unchanged	code
++0x100	0x001c0000	STATE_HEADER pres_varying_word0/1/2 (bits 18-20)	no	-	unchanged	code / capture
++0x104	0x00000000	STATE_VARYING0 = 0	no	-	unchanged	code / capture
++0x108	0x00000000	STATE_VARYING1 = 0	no	-	unchanged	code / capture
++0x10c	0x00000000	STATE_VARYING2 = 0	no	-	unchanged	code / capture
++0x110	0x000000c0	STATE_HEADER pres_pds_state_ptr0 | ptr1 (bits 6, 7)	no	-	unchanged	code / capture
++0x114	0x00001000	PDS SHADERBASE 0x1000 (fragment kick, = PDS_BGRND0 shader)	PDS-relative offset (bits 31:4, no MSB)	none	unchanged	code / capture
++0x118	0x00001040	PDS TEXUNICODEBASE 0x1040 (uniform DMA code)	PDS-relative offset (bits 31:4, no MSB)	none	unchanged	code / capture
++0x11c	0x00800000	PDS SIZEINFO1 0x00800000 (pds_uniformsize 1)	no	-	unchanged	code / capture
++0x120	0x00800000	PDS SIZEINFO2 0x00800000 (usc_sharedsize 1)	no	-	unchanged	code / capture
++0x124	0x00001490	PDS VARYINGBASE 0x1490 (the HALT code)	PDS-relative offset (bits 31:4, no MSB)	none	unchanged	code / capture
++0x130	0x00000200	STATE_HEADER pres_pds_state_ptr3 (bit 9)	no	-	unchanged	code / capture
++0x134	0x00001440	PDS UNIFORMDATABASE 0x1440 (DOUTD data -> colour at 0x3_00001460)	PDS-relative offset (bits 31:4, no MSB)	none	unchanged	code / capture
++0x140	0x00020000	STATE_HEADER pres_outselects (bit 17)	no	-	unchanged	code / capture
++0x144	0x04010000	OUTPUT_SEL vtxsize 4, rhw_pres	no	-	unchanged	code / capture
++0x150	0x0000001f	STATE_HEADER pres_ispctl | fa | fb | ba | bb (bits 0-4)	no	-	unchanged	code / capture
++0x154	0x03c40000	ISPCTL upass 15, bpres	no	-	unchanged	code / capture
++0x158	0x003e0f00	ISPA front: TRIANGLE, OPAQUE, ALWAYS, dwritedisable	no	-	unchanged	code / capture
++0x15c	0x0e000000	ISPB front: scmp ALWAYS	no	-	unchanged	code / capture
++0x160	0x00100f00	ISPA back (BA)	no	-	unchanged	code / capture
++0x164	0x00000000	ISPB back (BB) = 0	no	-	unchanged	code / capture
++0x170	0x00000c00	STATE_HEADER pres_region_clip | pres_viewport (bits 10, 11), view_port_count 0 (one)	no	-	unchanged	code / capture
++0x174	0x80000000	REGION_CLIP0 mode OUTSIDE, left 0, right 0 (tiles)	no	-	unchanged	code / capture
++0x178	0x00000000	REGION_CLIP1 top 0, bottom 0	no	-	unchanged	code / capture
++0x17c	0x41800000	viewport a0 = 16.0 (f32)	no	-	unchanged	code / capture
++0x180	0x41800000	viewport m0 = 16.0	no	-	unchanged	code / capture
++0x184	0x41800000	viewport a1 = 16.0	no	-	unchanged	code / capture
++0x188	0x41800000	viewport m1 = 16.0	no	-	unchanged	code / capture
++0x18c	0x00000000	viewport a2 = 0.0	no	-	unchanged	code / capture
++0x190	0x3f800000	viewport m2 = 1.0	no	-	unchanged	code / capture
++0x1a0	0x00210000	STATE_HEADER pres_wclamp (bit 16) | pres_ppp_ctrl (bit 21): a header, NOT an address (equal to the module's region-header VA 0x210000 by coincidence)	no	-	unchanged	code / capture
++0x1a4	0x1e3ce508	WCLAMP 0x1e3ce508 (f32 bits)	no	-	unchanged	code / capture
++0x1a8	0x000006a0	PPP_CTRL 0x6a0 (A8 form)	no	-	unchanged	code / capture
++0x1b0	0x00000020	STATE_HEADER pres_ispctl_dbsc (bit 5)	no	-	unchanged	code / capture
++0x1b4	0x00000000	ISPDBSC dbindex 0, scindex 0	no	-	unchanged	code / capture
++0x1c0	0x00c00000	STATE_HEADER pres_stream_out_size | pres_stream_out_program (bits 22, 23)	no	-	unchanged	code / capture
++0x1c4	0x00000001	STREAM_OUT0 stream0_ta_output	no	-	unchanged	code / capture
++0x1c8	0x00000011	STREAM_OUT1 pds_data_size 1, pds_temp_size 1 (A8 0x11)	no	-	unchanged	code / capture
++0x1cc	0x00001480	STREAM_OUT2 pds_data_addr 0x1480 (HALT data)	PDS-relative offset (bits 31:4, no MSB)	none	unchanged	code / capture
++0x800	0x02000000	STATE_HEADER pres_terminate (bit 25): the terminate block's header, not vertex data	no	-	unchanged	code / capture (request 96)
++0x804	0x00000000	STATE_TERMINATE0 = 0: clip_right/top/bottom 0 = one 32x32 tile (the real TERMINATE0)	no	-	unchanged	code / capture (request 96)
++0x808	0x00000000	STATE_TERMINATE1 = 0: clip_left 0, render_target 0	no	-	unchanged	code / capture (request 96)
++0x7c..+0xfc, +0x1d0..+0x7fc, +0x80c..+0xffc	0x00000000	zero; not referenced by the stream	no	-	unchanged	code
+prog+0x000	0x00001200	DOUTU src0 lo: USC exec offset 0x1200 (fragment program); +0x004 0x10 = temps	USC-relative offset	none	unchanged	code / capture
+prog+0x060	0x00001080	DOUTD src0 lo (clear colour source 0x3_00001080)	yes: bits 31:0	prog+0x064 bits 7:0 (= 0x03; bits 8-31 doffset/SLC mode)	unchanged (programs page stays at 0x3_00001000)	code / capture
+prog+0x064	0x00000003	DOUTD src0 hi: address bits 39:32 = 3	yes: MSB byte	this word bits 7:0	unchanged	code / capture
+prog+0x0c0	0x00001100	DOUTD src0 lo (EOT block source 0x3_00001100)	yes	prog+0x0c4 bits 7:0 (= 0x03)	unchanged	code / capture
+prog+0x0d0	0x00001280	DOUTU (end-of-tile USC 0x1280)	USC-relative offset	none	unchanged	code
+prog+0x100	0x00240000	EOT block word 0: render target address lo (module 0x240000)	yes: bits 31:0 (A8 form: full u64)	prog+0x104 (whole dword)	0x003a0000 (OUT BO 0x1_003a0000, as gen_j81_clear_rpl.py)	code / capture (stage C3)
+prog+0x104	0x00000000	EOT block word 1: render target address hi	yes: bits 63:32	this word	0x00000001	code / capture (stage C3)
+prog+0x140	0x00001300	DOUTU (TA program USC 0x1300; TA kick data 0x1140)	USC-relative offset	none	unchanged	code
+prog+0x400	0x00001500	fetch PDS data: DOUTU const64 0 = USC 0x1500 (vertex program), +0x404 = 0x10 temps	USC-relative offset	none	unchanged	code / capture
+prog+0x408	0x80000000	fetch PDS data const32 2: DOUTW control (LAST, unified store, AO 0)	no	-	unchanged	code
+prog+0x420	0xf0024001	fetch PDS code: DOUTW of PDS temp64 0 into the USC unified store (the vertex index, inferred: the USC computes positions from r0), then cc DOUTU END (+0x424), HALT (+0x428): NO vertex-buffer DMA	no	-	unchanged	code / capture
+prog+0x440	0x00001460	DOUTD src0 lo (triangle colour 0x3_00001460, UNIFORMDATABASE data)	yes	prog+0x444 bits 7:0 (= 0x03)	unchanged	code
+prog+0x50c..+0x519	0x219814f0	vertex USC mov_imm(r2, 0x203FC0): marker store address lo (encoded in halfwords +0x50e..+0x518)	yes: an absolute VA in USC code	r3 (set by mov_imm(r3, 0) at prog+0x524..+0x52f)	unchanged (low half 0x203FC0 kept)	code (g5w.py) / capture (markers land at 0x203FC0)
+prog+0x528	0x01200101	vertex USC mov_imm(r3, 0), halfword 2 = 0x0101 | imm[5:0] << 1: the marker address bits 63:32 = 0	yes: MSB of the marker store	this word, bits 1..6 (imm 5:0)	0x01200103 (r3 = 1: marker at 0x1_00203FC0..+0x8; map a 4 KiB BO at 0x1_00203000)	code (encoder form as mov_imm(r1, 1) at prog+0x54e, which runs) / inferred
+prog+0xc00..+0xc14	0xbf800000	f32 (-1,-1) (3,-1) (-1,3): leftover g5amt data, referenced by nothing	no	-	unchanged	code / inferred
