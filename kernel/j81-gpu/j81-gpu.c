@@ -754,6 +754,8 @@ static int step_at(void)
 #define F3_TGTBIG	0x480000u	/* h118 (blob flag bit 27): a 256 KiB render target (256 x 256 x 4) at VM VA 0x240000..0x27ffff */
 static u32 f3_tgt_off = F3_TGT;	/* the render target's offset in the DMA region (F3_TGT, or F3_TGTBIG) */
 static bool f3_tgt_big;
+#define F3_TGTHUGE	0x600000u	/* h120 (blob flag bit 29): a 1 MiB render target (512 x 512 x 4) at VM VA 0x240000..0x33ffff, DMA offset 0x600000..0x6fffff (free) */
+static bool f3_tgt_huge;
 #define F3_PROG		0x457000u	/* programs page, GPU VA 0x3_00001000 */
 #define F3_FBPD		0x460000u	/* h109 (request 82): PD for PC[1] (GPU VA 0x4000_0000 = the display framebuffer), PT pages at +0x1000.. (up to 8) */
 #define F3_FBPT		0x461000u
@@ -989,13 +991,14 @@ static int f3_load(void)
 		f3_put64(F3_PT0B + 8 * 0x30, (f3.dma + F3_TPC) | wfl);	/* tail pointer cache 0x230000 */
 		f3_put64(F3_PT0B + 8 * 0x31, (f3.dma + F3_VDM) | wfl);	/* VDM stream 0x231000 */
 		f3_tgt_big = (f3_rd(F3_FLAGS) & 0x8000000) != 0;	/* h118 (blob flag bit 27): the 256 KiB target for a 256 x 256 render */
-		f3_tgt_off = f3_tgt_big ? F3_TGTBIG : F3_TGT;
-		for (i = 0; i < (f3_tgt_big ? 64 : 4); i++)		/* target 0x240000, 16 KiB (256 KiB with flag 27) */
+		f3_tgt_huge = (f3_rd(F3_FLAGS) & 0x20000000) != 0;	/* h120 (blob flag bit 29): the 1 MiB target for a 512 x 512 render */
+		f3_tgt_off = f3_tgt_huge ? F3_TGTHUGE : f3_tgt_big ? F3_TGTBIG : F3_TGT;
+		for (i = 0; i < (f3_tgt_huge ? 256 : f3_tgt_big ? 64 : 4); i++)		/* target 0x240000, 16 KiB (256 KiB with flag 27) */
 			f3_put64(F3_PT0B + 8 * (0x40 + i), (f3.dma + f3_tgt_off + (u64)i * 0x1000) | wfl);
 		f3_put64(F3_PT4 + 8, (f3.dma + F3_PROG) | wfl);		/* programs page 0x3_00001000 */
 		memcpy(f3.cpu + F3_VDM, f3.cpu + F3_BLOB + 0x1000, 0x1000);
 		memcpy(f3.cpu + F3_PROG, f3.cpu + F3_BLOB + 0x2000, 0x1000);
-		for (i = 0; i < (f3_tgt_big ? 0x40000 : 0x1000); i += 4)
+		for (i = 0; i < (f3_tgt_huge ? 0x100000 : f3_tgt_big ? 0x40000 : 0x1000); i += 4)
 			writel(0xdead0001u, f3.cpu + f3_tgt_off + i);	/* sentinel (first page, or the whole big target; the rest is filled by g1ta) */
 		f3.gfx = true;
 	}
@@ -2812,7 +2815,7 @@ static int f3_g2fr(void)
 		return fail(-EBUSY, "g2fr-lane-busy");
 	f3_drain();
 	f3.tq = 0;
-	for (i = 0; i < (f3_tgt_big ? 0x40000u : 0x4000u); i += 4)	/* the render target: sentinel */
+	for (i = 0; i < (f3_tgt_huge ? 0x100000u : f3_tgt_big ? 0x40000u : 0x4000u); i += 4)	/* the render target: sentinel */
 		writel(0xdead0001u, f3.cpu + f3_tgt_off + i);
 	memset(f3.cpu + ch, 0, 0x3000);
 	/* channel init, as g1ta */
@@ -3063,7 +3066,7 @@ static int f3_g2r(void)
 {
 	u32 nw = f3_rd(F3_BLOB + 0x14), exp = f3_rd(F3_BLOB + 0x10), i, v = 0, good = 0, sent = 0, other = 0, first = 0xffffffffu, fval = 0, w;
 
-	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 65536)
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 262144)
 		return -EBUSY;
 	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
 		return fail(-EBUSY, "g2r-not-state-1");
@@ -3857,7 +3860,7 @@ static int f3_g2tgt(void)
 {
 	u32 nw = f3_rd(F3_BLOB + 0x14), i;
 
-	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 65536)
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 262144)
 		return -EBUSY;
 	if (g2tgt_call * 8 >= nw)
 		g2tgt_call = 0;
@@ -4109,7 +4112,7 @@ static const BIN_ATTR_WO(f3_img, F3_IMGMAX);
 /* f3_tgt (read-only binary attribute, h118): the render target's bytes (up to 256 KiB), so that the host can copy a big target to /dev/fb0 (the console layer keeps what is written through /dev/fb0) */
 static ssize_t f3_tgt_read(struct file *file, struct kobject *kobj, const struct bin_attribute *attr, char *buf, loff_t off, size_t count)
 {
-	size_t len = f3_tgt_big ? 0x40000 : 0x4000;
+	size_t len = f3_tgt_huge ? 0x100000 : f3_tgt_big ? 0x40000 : 0x4000;
 
 	if (!f3.cpu || !f3.gfx || off < 0 || (size_t)off >= len)
 		return 0;
@@ -4118,7 +4121,7 @@ static ssize_t f3_tgt_read(struct file *file, struct kobject *kobj, const struct
 	memcpy(buf, f3.cpu + f3_tgt_off + off, count);
 	return count;
 }
-static const BIN_ATTR_RO(f3_tgt, 0x40000);
+static const BIN_ATTR_RO(f3_tgt, 0x100000);
 
 static int step_h(int n, int mode)
 {
