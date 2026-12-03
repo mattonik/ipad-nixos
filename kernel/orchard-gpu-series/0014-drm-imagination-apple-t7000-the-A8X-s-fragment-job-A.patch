@@ -1,4 +1,4 @@
-From 71dc38e0c88d72a536f86f8dade422567cc25ed9 Mon Sep 17 00:00:00 2001
+From 4cf4126ac64dfaabc37f0403a8ee67d900d34e44 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 19:23:28 +0100
 Subject: [PATCH] drm/imagination: apple: t7000: the A8X's fragment job (A9 3D
@@ -28,11 +28,11 @@ two items; not run with them.
 
 Signed-off-by: Martin Puskac <martin@example.invalid>
 ---
- drivers/gpu/drm/imagination/pvr_apple_s8003.c | 147 +++++++++++++++++-
- 1 file changed, 139 insertions(+), 8 deletions(-)
+ drivers/gpu/drm/imagination/pvr_apple_s8003.c | 178 ++++++++++++++++--
+ 1 file changed, 166 insertions(+), 12 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index b16f9d4caf873..36dc0450af5f6 100644
+index b16f9d4caf873..edc70c3818549 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -401,6 +401,7 @@ struct s8003_variant {
@@ -61,18 +61,41 @@ index b16f9d4caf873..36dc0450af5f6 100644
  {
  	struct s8003_job_slot at = s8003_slot_of(seq, frag);
  	u32 w = addr + at.w, record = pm + S8003_PM_RECORD;
-@@ -2574,15 +2577,22 @@ static void s8003_job_write(u8 *p, u32 addr, u32 global, u32 pm, u32 pm_id, u32
- 			w + 0x878, addr, w, slot, 0, pm_id, get32(work + 0x800), 0, 1, w + 0x6d8,
- 			get32(work + 0x87c), get32(work + 0x884), 0, seq,
+@@ -2569,20 +2572,41 @@ static void s8003_job_write(u8 *p, u32 addr, u32 global, u32 pm, u32 pm_id, u32
+ 	put32(work + (frag ? 0x8a0 : 0x544), seq);
+ 
+ 	if (frag) {
++		/*
++		 * The A8X's 19H394 firmware retires the 3D through the stamp block at
++		 * record +0x878 (request 102): the A9 form's block sits at +0x888, so its
++		 * store went to a zero address. Apple's start/finish words point 0x10
++		 * lower too (W+0x868), at a word that must stay 0 (op 0x26 branches on it).
++		 */
++		const u32 w87c = get32(work + 0x87c), w884 = get32(work + 0x884);
++		const u32 stamp_at = op_f ? w + 0x868 : w + 0x878;
+ 		const u32 start[] = {
+ 			0x25, w + 0x3a0, w + 0x58, record, global + 0x724, w + 0x7f0, w + 0x7f4,
+-			w + 0x878, addr, w, slot, 0, pm_id, get32(work + 0x800), 0, 1, w + 0x6d8,
+-			get32(work + 0x87c), get32(work + 0x884), 0, seq,
++			stamp_at, addr, w, slot, 0, pm_id, get32(work + 0x800), 0, 1, w + 0x6d8,
++			w87c, w884, 0, seq,
  		};
 +		const u32 op_f_words[] = { 0xf, global + 0x724, 0x14 };
  		const u32 finish[] = {
- 			0x26, seq, stamp + 4, seq, record, pm, 1, global + 0x724, w + 0x878,
- 			w + 0x7f0, addr, w, slot, w + 0x6d8, 0, get32(work + 0x87c),
+-			0x26, seq, stamp + 4, seq, record, pm, 1, global + 0x724, w + 0x878,
+-			w + 0x7f0, addr, w, slot, w + 0x6d8, 0, get32(work + 0x87c),
 -			get32(work + 0x884), (u32)-0x104,
-+			get32(work + 0x884), (u32)-(0x104 + (op_f ? 4 * ARRAY_SIZE(op_f_words) : 0)),
++			0x26, seq, stamp + 4, seq, record, pm, 1, global + 0x724, stamp_at,
++			w + 0x7f0, addr, w, slot, w + 0x6d8, 0, w87c,
++			w884, (u32)-(0x104 + (op_f ? 4 * ARRAY_SIZE(op_f_words) : 0)),
  		};
  
++		if (op_f) {
++			put32(work + 0x868, 0);
++			put32(work + 0x878, stamp);
++			put32(work + 0x87c, stamp + 4);
++			put32(work + 0x880, seq);
++		}
  		useq = useq_put(useq, start, ARRAY_SIZE(start));
  		useq = useq_put(useq, time_start, ARRAY_SIZE(time_start));
 -		useq = useq_put(useq, s8003_3d_wait, ARRAY_SIZE(s8003_3d_wait));
@@ -86,7 +109,7 @@ index b16f9d4caf873..36dc0450af5f6 100644
  		useq = useq_put(useq, time_end, ARRAY_SIZE(time_end));
  		useq = useq_put(useq, finish, ARRAY_SIZE(finish));
  	} else {
-@@ -2967,7 +2977,7 @@ static int s8003_submit_geom(struct pvr_apple *apple, struct s8003_vm *vm, struc
+@@ -2967,7 +2991,7 @@ static int s8003_submit_geom(struct pvr_apple *apple, struct s8003_vm *vm, struc
  			s8003_object_addr(&s->layout, S8003_CHANNEL),
  			s8003_meta_addr(s8003_pm_set_va(pm, 0)), pm->set + 1, vm->slot[0], false,
  			seq, s8003_channel_addr(s, APPLE_ENGINE_GEOM) + S8003_CH_STAMP + 4,
@@ -95,7 +118,7 @@ index b16f9d4caf873..36dc0450af5f6 100644
  	if (pm_record)
  		pm->rec_seq = seq;
  	pm->hwrt = job->hwrt;
-@@ -3024,7 +3034,7 @@ static int s8003_submit_frag(struct pvr_apple *apple, struct s8003_vm *vm, struc
+@@ -3024,7 +3048,7 @@ static int s8003_submit_frag(struct pvr_apple *apple, struct s8003_vm *vm, struc
  	s8003_job_write(p, s8003_channel_addr(s, APPLE_ENGINE_FRAG),
  			s8003_object_addr(&s->layout, S8003_CHANNEL + 1),
  			s8003_meta_addr(s8003_pm_set_va(pm, 0)), pm->set + 1, vm->slot[1], true, seq,
@@ -104,7 +127,7 @@ index b16f9d4caf873..36dc0450af5f6 100644
  	pm->td_seq = seq;
  	WRITE_ONCE(s->set_frag[pm->set], seq);
  	apple->frag_seq = seq;
-@@ -6143,7 +6153,7 @@ static int t7001_submit_geom(struct pvr_apple *apple, struct s8003_vm *vm, struc
+@@ -6143,7 +6167,7 @@ static int t7001_submit_geom(struct pvr_apple *apple, struct s8003_vm *vm, struc
  	s8003_fill_ta(p + s8003_slot_of(seq, false).w, job->cmd, job->hwrt, &rt);
  	s8003_job_write(p, addr, s8003_object_addr(&s->layout, S8003_CHANNEL),
  			s8003_meta_addr(S8003_ROOT_VA + t7000_pm_control_va(vm)), vm->slot[0],
@@ -113,7 +136,7 @@ index b16f9d4caf873..36dc0450af5f6 100644
  	vm->t7000.open = true;
  	vm->t7000.hwrt = job->hwrt;
  	vm->t7000.ta_seq = seq;
-@@ -6153,6 +6163,92 @@ static int t7001_submit_geom(struct pvr_apple *apple, struct s8003_vm *vm, struc
+@@ -6153,6 +6177,92 @@ static int t7001_submit_geom(struct pvr_apple *apple, struct s8003_vm *vm, struc
  	return seq;
  }
  
@@ -206,7 +229,7 @@ index b16f9d4caf873..36dc0450af5f6 100644
  /* The A8's records */
  #define T7000_TA_W_SIZE			0x568
  #define T7000_3D_W_SIZE			0x8b0
-@@ -7512,6 +7608,40 @@ static const struct s8003_variant s8003_variant_a7 = {
+@@ -7512,6 +7622,49 @@ static const struct s8003_variant s8003_variant_a7 = {
  	.event_fault = t7000_event_fault,
  };
  
@@ -241,13 +264,22 @@ index b16f9d4caf873..36dc0450af5f6 100644
 +			S8003_CHANNEL + e, get32(obj + 0x724), get32(obj + 0x728), get32(obj + 0x72c),
 +			get32(obj + 0x734), get32(obj + 0x75c), get32(obj + 0x77c), get32(obj + 0x830));
 +	}
++	{	/* request 102 rank 0: the DM0 gate inputs and the last 3D record's tail */
++		u8 *pol = s8003_object(s, S8003_POLICY), *o4b = s8003_object(s, 0x4b);
++		u8 *w = s8003_channel(s, APPLE_ENGINE_FRAG) + T7000_RCH_W;
++
++		dev_err(apple_dev(apple), "DC: POLICY +8 %#x +0xc %#x +0x34 %#x; CONTROL +0x1c %#x; obj4b %*ph\\n",
++			get32(pol + 8), get32(pol + 0xc), get32(pol + 0x34), get32(control + 0x1c),
++			40, o4b);
++		dev_err(apple_dev(apple), "DC: 3D tail +0x868 %*ph\\n", 0x58, w + 0x868);
++	}
 +	t7000_report_hang(apple);
 +}
 +
  /*
   * The A8X: the A8's SoC steps, boot and objects in the kernel VM, the A9's
   * INIT, CONTROL, POLICY and channels, its own PLATFORM (t7001_init_chip()).
-@@ -7525,7 +7655,8 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7525,7 +7678,8 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.fws = t7001_fw_layouts,
  	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
  	.prepare = t7001_pmgr_prepare,
@@ -257,7 +289,7 @@ index b16f9d4caf873..36dc0450af5f6 100644
  	.page_size = SZ_4K,
  	.image_layout = t7000_ldr_layout,	/* image size, segments, core memory */
  	.root_size = T7000_ROOT_SIZE,
-@@ -7563,7 +7694,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7563,7 +7717,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.engine_done = t7000_engine_done,
  	.prepare_job = t7000_prepare_job,
  	.submit_geom = t7001_submit_geom,

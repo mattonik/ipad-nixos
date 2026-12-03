@@ -766,6 +766,18 @@ static int replay(int triangle)
 			if (submit_batch(jobs, njobs, ta_only, triangle))
 				return 1;
 			njobs = 0;
+			if (check_va) {	/* request 102: refill the target so a later pair that never renders cannot pass on the earlier pair's pixels */
+				u64 nw = cnt_va == check_va && cnt_nwords ? cnt_nwords : check_count ? check_count : (u64)TRI_DIM * TRI_DIM;
+				struct bo *tb = bo_at(check_va, 4 * nw);
+
+				if (tb) {
+					u32 *q = (u32 *)(tb->map + (check_va - tb->va));
+					u64 k;
+
+					for (k = 0; k < nw; k++)
+						q[k] = 0x5a5a5a5a;
+				}
+			}
 			break;
 		case RPL_CHECK_COUNTS:
 			cnt_va = rd64(d);
