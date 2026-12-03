@@ -1,0 +1,4 @@
+#!/bin/bash
+# Batch EXT (module h121, resize tool v2, request 97 ranks 1 and 3; flags 0x38000000). The blobs carry the ext block (EXT1 at the header page + 0x300): the module maps ceil(region bytes / 4096) header pages and moves the TPC to its own window at GPU VA 0x220000 (DMA 0x700000). Shots: 1 = 512 x 512 (the plumbing check: same sizes as the old fixed values, only the TPC moved; must pass), 2 = 544 x 480 (the first macrotile jump: mx 8, 0xf18 = 0x00080004, ISP_RGN 0x28, 8 KiB TPC, 2560 B headers; fits the 1 MiB window), 3 = 544 x 480 with ISP_RGN left at 0x14 (a control the researcher expects to stall the 3D; LAST because a failing step resets the iPad). Show with boot/j81_show_big.py 64 1152 544x480.
+cd "$(dirname "$0")/.." && KEEPDASH=${KEEPDASH-1} MOD=${MOD:-artifacts/live/gcroot-j81-gpu-h121} exec boot/j81_multishot_run.sh "$1" \
+  g5i512EXT_spin256prog:spin256prog:ff g5i544x480EXT_spin256prog:spin256prog:ff g5i544x480R14_spin256prog:spin256prog:ff
