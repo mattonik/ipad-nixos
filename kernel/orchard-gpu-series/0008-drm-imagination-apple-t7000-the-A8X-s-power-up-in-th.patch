@@ -1,8 +1,8 @@
-From 4e87a312ec51f1c498b4030316fe3afb1c53fd90 Mon Sep 17 00:00:00 2001
+From 5a917648b07131bc94783b35a9cc00769822dbe2 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:08:14 +0100
-Subject: [PATCH] drm/imagination: apple: t7000: the A8X's power-up, in the
- order the J81 bring-up proved
+Subject: [PATCH 08/10] drm/imagination: apple: t7000: the A8X's power-up, in
+ the order the J81 bring-up proved
 
 The A8X's power domain is a genpd, as the A7's, but the A8X also needs PMGR
 stores before the domain goes on: two PLL words, five memory-controller bank
@@ -21,7 +21,7 @@ Signed-off-by: Martin Puskac <martin@example.invalid>
  1 file changed, 121 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index d46613167ede1..73dffef2ea4e1 100644
+index 0149861df0ac7..6f40289256791 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -249,12 +249,28 @@ struct s8003_vm;
@@ -208,15 +208,6 @@ index d46613167ede1..73dffef2ea4e1 100644
  	.page_size = SZ_4K,
  	.image_layout = t7000_ldr_layout,	/* image size, segments, core memory */
  	.root_size = T7000_ROOT_SIZE,
-
-base-commit: 9eebaa9993c0cab757199458ec6b9ea6984535f2
-prerequisite-patch-id: efc77ca916745912e821df4a1caac08c0a69820b
-prerequisite-patch-id: 22a431a22b70cd425a96b240563d5c5446dc9477
-prerequisite-patch-id: a52fcf2680df7f09fd45ed2693c0d5a4e61dca47
-prerequisite-patch-id: 2bea04d7a5ff7dd5aff13c5ffb9a716e12448baf
-prerequisite-patch-id: 5d259b30e6f37ce91e43a89caf6f8b66058b8e75
-prerequisite-patch-id: 5e0a418b79fa4278d257468425a3ae97d6e1b3e6
-prerequisite-patch-id: 3ce85eb110b06bf538aa333801ad983f04b54f2e
 -- 
 2.56.1
 

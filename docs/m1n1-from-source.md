@@ -103,3 +103,7 @@ link at `bootm` as usual, and Linux answered on 172.16.42.1 about 12 s later.
 Not covered: Wi-Fi with the private overlay, and the NixOS hand-off payload.
 Both use the same m1n1 and the same `mkJ81BasePayload` path, so they are
 expected to behave the same, but neither has run yet.
+
+## A8X GPU bridge settings (2026-12-03, patch 0003)
+
+`boot/m1n1/patches/0003-forward-a8x-gpu-bridge-settings.patch` adds `dt_set_gpu_bridges()` to `src/kboot.c`: for a DTB with an `apple,t7001-gpu` node it copies the J81 ADT's `/arm-io/pmgr` `bridge-settings-9` and `bridge-settings-10` (264 bytes each = 33 little-endian {offset, value} pairs) into the FDT property `apple,bridge-settings` as 66 big-endian {offset, value} rows, the second bridge's offsets +0x80000, relative to the node's `bridges` region (so the region is 0xc1000 bytes, not the A8's 0x81000: the second bridge's table is at +0xc0000). No bridge value lives in the repository. Evidence: the two ADT properties are byte-identical to the pinned plan the bring-up module replays on the J81 (`gfx-bridge-plan.bin`, sha256 1c7b3839...6435); the module writes bridge 0 at 0x201f00000 and bridge 1 at 0x201f80000. If the ADT lacks the node or a property is not 264 bytes the loader prints a line and adds nothing (the driver then refuses to probe). Built with `nix build .#m1n1` (Mac, ~1 min); the strings are in the binary; not run on the iPad yet (needs the Orchard series' stage B payload).

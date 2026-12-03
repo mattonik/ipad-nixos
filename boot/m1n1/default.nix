@@ -33,6 +33,7 @@ stdenv.mkDerivation {
   patches = [
     ./patches/0001-orchard-fill-in-a9-a11-device-data-generically.patch
     ./patches/0002-orchard-forward-touchscreen-proximity-calibration.patch
+    ./patches/0003-forward-a8x-gpu-bridge-settings.patch
   ];
 
   cargoRoot = "rust";

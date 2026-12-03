@@ -1,7 +1,7 @@
-From a42018cd074ea95cc9b3fe6e02ec992c5c5c12e2 Mon Sep 17 00:00:00 2001
+From 2134032044c6167782899189d067bae59de9efdc Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:03:32 +0100
-Subject: [PATCH] drm/imagination: apple: t7000: add the A8X chip
+Subject: [PATCH 07/10] drm/imagination: apple: t7000: add the A8X chip
  (apple,t7001-gpu)
 
 pvr_apple_chip_t7001 is the A8's chip (the fields are shared through
@@ -33,7 +33,7 @@ index c15f51c55fc35..1a22c67ad57bd 100644
  
  /*
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index a769eb277baf7..d46613167ede1 100644
+index 18df3cd1733b6..0149861df0ac7 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -3469,6 +3469,7 @@ static int pvr_apple_s8003_prepare_job(struct pvr_apple *apple, struct pvr_job *
@@ -242,14 +242,6 @@ index 75640c93301f9..48bf0ced4adf3 100644
  	{
  		.compatible = "apple,s5l8960x-gpu",
  		.data = &pvr_device_data_apple_s5l8960x,
-
-base-commit: 9eebaa9993c0cab757199458ec6b9ea6984535f2
-prerequisite-patch-id: efc77ca916745912e821df4a1caac08c0a69820b
-prerequisite-patch-id: 22a431a22b70cd425a96b240563d5c5446dc9477
-prerequisite-patch-id: a52fcf2680df7f09fd45ed2693c0d5a4e61dca47
-prerequisite-patch-id: 2bea04d7a5ff7dd5aff13c5ffb9a716e12448baf
-prerequisite-patch-id: 5d259b30e6f37ce91e43a89caf6f8b66058b8e75
-prerequisite-patch-id: 5e0a418b79fa4278d257468425a3ae97d6e1b3e6
 -- 
 2.56.1
 

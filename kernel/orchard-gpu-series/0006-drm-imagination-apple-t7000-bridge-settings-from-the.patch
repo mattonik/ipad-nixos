@@ -1,7 +1,7 @@
-From b819fb410325db08f36b155806fcfded312524f6 Mon Sep 17 00:00:00 2001
+From 8a1d39f88241fbc627bb4a5620d3f52672ef4c1d Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:52:51 +0100
-Subject: [PATCH] drm/imagination: apple: t7000: bridge settings from the
+Subject: [PATCH 06/10] drm/imagination: apple: t7000: bridge settings from the
  device tree for the A8X
 
 The A8 path writes one store and a table of 32 words (Apple's values for the A8's
@@ -17,7 +17,7 @@ Signed-off-by: Martin Puskac <martin@example.invalid>
  1 file changed, 32 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 958c6b3519522..a769eb277baf7 100644
+index 958c6b3519522..18df3cd1733b6 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -256,6 +256,7 @@ struct t7000_soc {
@@ -51,7 +51,7 @@ index 958c6b3519522..a769eb277baf7 100644
   * Apple's bridge settings for the GPU (0x84a0098, from the ADT): one store to
   * bridge 10, 32 to bridge 11, after the GPU powers on.
   */
-+#define T7001_BRIDGES_SIZE		0x81000	/* the "bridges" region the node maps */
++#define T7001_BRIDGES_SIZE		0xc1000	/* the "bridges" region the node maps: the second bridge's table is at +0xc0000 */
 +#define T7001_BRIDGE_ROWS_MAX		128u
 +
  static const u32 t7000_bridge11[32] = {
@@ -96,13 +96,6 @@ index 958c6b3519522..a769eb277baf7 100644
  	err = request_firmware(&border, s->v->soc->border_fw, dev);
  	if (err)
  		return dev_err_probe(dev, err, "no %s\n", s->v->soc->border_fw);
-
-base-commit: 9eebaa9993c0cab757199458ec6b9ea6984535f2
-prerequisite-patch-id: efc77ca916745912e821df4a1caac08c0a69820b
-prerequisite-patch-id: 22a431a22b70cd425a96b240563d5c5446dc9477
-prerequisite-patch-id: a52fcf2680df7f09fd45ed2693c0d5a4e61dca47
-prerequisite-patch-id: 2bea04d7a5ff7dd5aff13c5ffb9a716e12448baf
-prerequisite-patch-id: 5d259b30e6f37ce91e43a89caf6f8b66058b8e75
 -- 
 2.56.1
 
