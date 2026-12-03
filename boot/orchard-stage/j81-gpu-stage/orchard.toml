@@ -1,0 +1,9 @@
+# orchard.toml: j81-gpu-stage, minimal-boot with a USB serial shell (constant serial), the kernel's modules
+# (powervr and its dependencies) and the A8X GPU stage script (rootfs/usr/bin/j81-gpu-stage). The GPU is not
+# touched until j81-gpu-stage runs. Firmware files are staged by ./build.sh and are git-ignored.
+name = "j81-gpu-stage"
+
+[payload]
+transport = false
+modules = true
+tools = []

@@ -1,0 +1,39 @@
+#!/bin/sh
+# j81-gpu-stage a0|a1|b: the first boots of the A8X (J81) GPU driver, one stage at a time.
+#   a0  no firmware needed: the probe stops at the device tree check ("bad or missing apple,bridge-settings")
+#       when the loader did not add the bridge settings; nothing is written to the GPU.
+#   a1  /lib/firmware/apple/gfx-t7001.bin must NOT be the real LDR: expect "unknown GFX firmware sha256 ..."
+#       and -ENODEV; no GPU or PMGR register is written before that check.
+#   b   the real 19H394 LDR (sha256 55018c7e...) and the border file: the first real driver boot (writes PMGR
+#       stores, powers the GPU, boots the firmware). Needs a fresh boot (no j81-gpu.ko, GFX domain off).
+set -u
+stage=${1:-}
+real=55018c7eacef950ff438461f79ac6513e50b0c8528b191e8e064dfae40092c2f
+dt=/proc/device-tree/soc/gpu@201000000
+fw=/lib/firmware/apple/gfx-t7001.bin
+case "$stage" in a0|a1|b) ;; *) echo "usage: j81-gpu-stage a0|a1|b"; exit 2;; esac
+echo "== j81-gpu-stage $stage: $(uname -r)"
+echo "gpu node status: $(tr -d '\0' < $dt/status 2>/dev/null || echo missing)"
+if [ -r "$dt/apple,bridge-settings" ]; then
+    echo "apple,bridge-settings: $(wc -c < "$dt/apple,bridge-settings") bytes"
+else
+    echo "apple,bridge-settings: absent"
+fi
+sum=$(sha256sum "$fw" 2>/dev/null | cut -d' ' -f1)
+echo "gfx-t7001.bin sha256: ${sum:-missing}"
+case "$stage" in
+a1) [ "$sum" != "$real" ] || { echo "REFUSED: stage a1 needs a firmware file that is not the real LDR"; exit 1; } ;;
+b)  [ "$sum" = "$real" ] || { echo "REFUSED: stage b needs the real LDR ($real)"; exit 1; }
+    [ -f /lib/firmware/apple/gfx-t7001-border.bin ] || { echo "REFUSED: no border file"; exit 1; } ;;
+esac
+if grep -q '^powervr ' /proc/modules; then echo "powervr already loaded: reboot first"; exit 1; fi
+m=/lib/modules/$(uname -r); [ -d "$m" ] || m=/usr/lib/modules/$(uname -r)
+echo "modprobe powervr exp_hw_support=1"
+if ! modprobe powervr exp_hw_support=1 && ! grep -q '^powervr ' /proc/modules; then
+    deps=$(sed -n 's|^\(.*/powervr.ko\):\(.*\)|\2|p' "$m/modules.dep")
+    for k in $deps $deps; do insmod "$m/$k" 2>/dev/null; done
+    insmod "$m/kernel/drivers/gpu/drm/imagination/powervr.ko" exp_hw_support=1
+fi
+echo "powervr loaded: $(grep -c '^powervr ' /proc/modules)"
+dmesg | grep -i -E "powervr|pvr|apple.*gpu|gfx|bridge|sha256|t7001|a8x" | tail -40
+ls /dev/dri 2>/dev/null
