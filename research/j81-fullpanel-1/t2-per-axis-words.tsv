@@ -1,0 +1,30 @@
+word	offset (record / page)	formula in W, H (tx = ceil(W/32), ty = ceil(H/32), mx/my = round_up(ceil(tx/4), 4) / same for y)	value at 1536x2048	field width (source)	overflow at 48x64 tiles?	who writes it today / what must change	tag
+rt_w / rt_h	.gfx keys -> GFX header +0x8 / +0xc	W, H	1536 / 2048	u32	no	resize tool writes both from one SIZE: take W and H separately	code
+target words	GFX header +0x14	W*H	3145728 (0x300000)	u32	no	builder rw*rh; module sentinel fill and g2r loop are sized by f3_tgt_huge/big flags, not by this word: size them from it	code
+PPP_SCREEN 0xc98	TA W+0x3ac (TA block word 2)	(H-1) << 16 | (W-1)	0x07ff05ff	pixxmax 0-14, pixymax 16-30 (cr.xml)	no (15 bits = 32767 px)	resize tool, square: write (H-1) << 16 | (W-1)	code, fwdis (TA block +8 -> 0xc98, request t8)
+TE_SCREEN 0xc18	TA W+0x3b0 (word 3)	(ty-1) << 12 | (tx-1)	0x0003f02f	xmax 0-8, ymax 12-20 (cr.xml; A10 mask 0x1ff1ff)	no (9 bits = 512 tiles)	resize tool (square): write ty and tx separately	code, orchard
+TE_MTILE1 0xc08	TA W+0x3b4 (word 4)	mx << 18 | 2mx << 9 | 3mx	0x00303024 (12, 24, 36 tiles)	x1 18-26, x2 9-17, x3 0-8	no (3mx = 36)	NOT edited by the tool (kept 0x0010100c): must follow mx above 16 tiles	code, orchard
+TE_MTILE2 0xc10	TA W+0x3b8 (word 5)	my << 18 | 2my << 9 | 3my	0x00404030 (16, 32, 48 tiles)	y1 18-26, y2 9-17, y3 0-8	no (3my = 48)	NOT edited (kept 0x0010100c): must follow my	code, orchard
+0xc20 (mx*my, region headers per macrotile)	TA W+0x3bc (word 6)	mx * my	0xc0 (192)	19 bits (Orchard A10 mask test)	no	NOT edited (kept 0x10)	code, orchard
+TE_PSG 0xc28	TA W+0x3c0 (word 7)	0x20000 (completeonterminate), region_stride 0	0x00020000	region_stride 0-10 in 4 KiB units (layers only)	no	unchanged	code
+TPC size	TA W+0x44c	8 * next_pow2(max(4mx, 4my))^2	0x8000 (32768)	u32	no	module hard-codes 0x800 (f3_g1ta): read it from the GFX header	code
+TPC base	TA W+0x30 and W+0x444 (-> 0xc40)	address, 64-byte aligned ([39:6])	proposed 0x220000	40 bits	no	module hard-codes 0x230000 (one 4 KiB page, VDM page right after it)	code, orchard
+region header base	TA W+0x28 (-> 0xc38), 3D W+0x20	address, 64-byte aligned	0x210000 (unchanged)	40 bits	no	module; the array now needs 15360 B = 4 pages (PT0B 0x10..0x13)	code
+ISP_MTILE_SIZE 0xf18	3D W+0x3a0 (td_block32 word 0) and W+0x34 (module copies blob +0x60)	mx << 16 | my	0x000c0010	x 16-25, y 0-9 (cr.xml)	no	NOT edited by the tool (kept 0x00040004)	code, fwdis (loader map)
+region bytes per macrotile	3D W+0x38	mx * my * 5	960	u32	no	module hard-codes 80 (f3_g2fr): derive or read from the GFX header	code (Orchard W+0x38 = rt->region)
+ISP_RGN 0xf28	3D W+0xa8 (td_block64 word 10)	mx * my * 5 / 4 (dwords)	0xf0	size 0-23, unit 4 B (cr.xml)	no	NOT edited (kept 0x14). Orchard A10: a fixed 0x14 hangs every render above 512 px	code, orchard (tested on A10)
+3D scale pair 0	3D W+0x3c / W+0x40, copy W+0x3d0 (u64), W+0x3e4 (= low half)	f32(A/W) , f32(A/H), A = 0x3e89309c (tan 15 deg)	0x3936eb7b / 0x3909309c	f32	no	builder from rt_w/rt_h (already per axis)	code
+3D scale pair 1	3D W+0x44 / W+0x48, copy W+0x3d8	f32(B/W), f32(B/H), B = 0x3fddb3d9 (tan 60 deg)	0x3a93cd3b / 0x3a5db3d9	f32	no	builder (per axis)	code
+3D scale pair 2	3D W+0x4c / W+0x50, copy W+0x3e0 (= low half)	f32(W) + (4 << 23), f32(H) + (4 << 23) = f32(16W), f32(16H)	0x46c00000 (24576.0) / 0x47000000 (32768.0)	f32	no	builder (per axis). Target registers on the A8X unknown (not in the 3D loader map; A10: 0x11d0.. line rasterisation): affects lines, not triangles (inferred)	code, orchard, inferred
+0xfd8	3D W+0x3c8 (td_block32 word 10)	4 (kext: (PIPE_NUM + 1) >> 1 capped, size not an input)	4	5 bits used	no	builder default; held 32..512 (capture), so not ISP_ZLS_PIXELS-style on this core	fwdis, capture
+EVENT_PIXEL_PDS_INFO 0x628	3D W+0x3bc	0x402	0x402	-	no	builder default; not size-dependent	capture
+PBE REG_WORD0	3D W+0x158 (td_block64 word 32, -> 0x1510)	tilerelative | swizzle | memlayout 0 | linestride = stride_px/2 - 1 at bits 34-49	0x02000bfc68800000 (RGBA bytes) / 0x02000bfc60a00000 (BGRA, display order)	linestride 16 bits, 2-px units ("0 == 2")	no (767)	builder J81_RT_LINEAR uses rw: right for an own buffer of width W; a sub-rectangle of a wider buffer needs the buffer's stride, not W	code (pbestate.xml, Mesa A8 packer)
+PBE REG_WORD1	3D W+0x160 (word 33, -> 0x1550)	(H-1) | (W-1) << 32 (log2 sizes 0 when linear)	0x000005ff000007ff	maxclip_y 0-13, maxclip_x 32-45	no (14 bits = 16383)	builder (per axis)	code
+EOT target address	programs page +0x100 {VA lo, VA hi, 0x2, 0}	byte VA of pixel (0, 0) of the target	0x40000000 (proposed) or 0x80000000	2 x u32	no	in the .gfx programs page (0x240000 today): must follow the target VA when the target moves out of PT0B	code, capture
+TERMINATE0	VDM page +0x804	(tx-1) << 18 | 0 << 9 | (ty-1)	0x00bc003f (= Apple A10 iPadOS 1536x2048 capture)	clip_right 18-26, clip_top 9-17, clip_bottom 0-8	no (47, 63 < 511)	resize tool (square: same t for both): take tx, ty	code, orchard (capture on A10)
+TERMINATE1	VDM page +0x808	clip_left 0 << 23 | render_target 0	0	clip_left 23-31	no	unchanged	code
+REGION_CLIP0	VDM page +0x174	0x80000000 (mode) | 0 << 16 (left) | (tx-1)	0x8000002f	left 16-24, right 0-8	no	resize tool: tx	code
+REGION_CLIP1	VDM page +0x178	0 << 16 (top) | (ty-1)	0x0000003f	top 16-24, bottom 0-8	no	resize tool: ty	code
+viewport a0 / m0 (x offset, x scale)	VDM page +0x17c / +0x180	f32(W/2), f32(W/2)	0x44400000 (768.0)	f32	no	resize tool writes size/2 to all four: split x and y	code, orchard
+viewport a1 / m1 (y offset, y scale)	VDM page +0x184 / +0x188	f32(H/2), f32(H/2)	0x44800000 (1024.0)	f32	no	resize tool: H	code, orchard
+ISP_CTL 0xf38	3D W+0x3c0	0x0023000f; Apple's A10 npot capture (100x60) adds bit 16 when a side is not a multiple of 32	0x0023000f	-	no	only for sides that are not multiples of 32 (all ladder sizes are), inferred	orchard, inferred
