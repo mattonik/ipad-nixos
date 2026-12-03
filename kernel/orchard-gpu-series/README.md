@@ -42,3 +42,11 @@ Patches 1-4 sound; six walker bugs in 0004 (none reachable while the hash pins t
 | 7 | the A8X chip: `pvr_apple_chip_t7001` (shared fields via `T7000_CHIP_COMMON`, firmware `apple/gfx-t7001.bin`), `rev_ok` for 0x00070500, chip info from the SoC data, compatible registered, BVNC 7.5.8.3 EXPERIMENTAL (needs `powervr.exp_hw_support=1`) |
 | 8 | the A8X power-up: `prepare` hook at the end of the probe (after the hash/layout checks, GPU still off) runs the module's PMGR stores (PLL1/PLL4, five MCC banks, MISC_ACG, SOC_TVM + 0x2d100 poll) with old-value guards; AUTO_PM_EN (PS bit 28) after the domain is on |
 Next: 9 (SLC word), 10 (dts), then the two-stage first boot (stage A with a file of another hash, stage B with the real 19H394 LDR); 11 ring lane (keep 0x30), 12 A9-form records, 13 TEXAS.
+
+## Patches 9-10 (2026-12-03), compile-checked (driver links; the J81 dtb builds with the kernel's dtc, no warning on the GPU node; `dtbs_check` not run)
+| # | patch |
+|---|---|
+| 9 | `slc_misc` per SoC: the A8 keeps 0x200001, the A8X boots with the 64-bit word 0x0003550000300001 |
+| 10 | `arm64: dts: apple: t7001: add the GPU node` (`apple,t7001-gpu`, 4 reg regions, `ps_gfx`, AIC 134-138, `apple/gfx-t7001.bin`; disabled in the SoC file, enabled on the J81). `apple,bridge-settings` is NOT in the dts: it is the device's own data, the loader must add it from the ADT; until then the driver refuses to probe (-EINVAL), harmless |
+
+State: patches 1-10 = everything the researcher listed before the first hardware boot (request 98 t5). NEXT (needs the user's go and DFU): the two-stage first driver boot. Stage A: a firmware file whose sha256 is NOT 55018c7e... must end in the "unknown GFX firmware sha256" -ENODEV with no GPU/PMGR register written. Stage B: the real 19H394 file, with the loader adding `apple,bridge-settings` from the ADT and `powervr.exp_hw_support=1`: expect the "A8X GPU: CORE_REVISION 0x00070500 CORE_ID 0x011b0803" line, the alive event within 3 s, /dev/dri/renderD128. Open for the loader: filling `apple,bridge-settings` (2 x 33 rows at 0x201f00000/0x201f80000 per the researcher) from the ADT.
