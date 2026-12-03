@@ -4,11 +4,11 @@
 usage: gen_j81_ta_rpl.py GFX OUT.rpl
 
 What userspace would send for a geometry job alone (no fragment job): a render context, two free lists, a HWRT dataset, and one geometry job whose command stream is the Rogue geometry command + the Apple G5P extension (pvr_stream.c / pvr_stream_defs.c: main = vdm_ctrl_stream_base, tpu_border, ppp_ctrl, te_psg, vdm_context_resume_task0_size, view_idx = 40 bytes; ext header (GEOM_G5P = type 2, REGS bit 0) = 0x40000001, then scratch_base, scratch_ptr[6], ta_program, sample_positions, context_pds[2][6], resume_pds[2][4], ta_pds[4] = 216 bytes). The values are the module's working empty TA (j81-gpu.c f3_g2fr / s8003_fill_ta): ta_program 0x1140 (the TA end-of-stream program in the programs page), context PDS words {0x24001002, 0x00030005, HALT 0x1490, 0, 0x4820, 0x1480} / {0x21001002, 0x00030021, ...}, scratch pointers at scratch + 0x20 + 4k, scratch + 0x6240, scratch + 0x6040.
-Heaps (t7000_heaps): general 0x1_00000000, PDS 0x3_00000000, region headers 0x5_00000000: the module's low VAs cannot be mapped, so the VDM page is moved to 0x1_00231000 (its link address 0x231040 keeps its low 32 bits, the VDMCTRL link header gets address MSB 1: word +8 0xc0000000 -> 0xc0000001) and the programs page keeps its PDS-heap VA 0x3_00001000.
+Heaps (t7000_heaps): general 0x1_00000000, PDS 0x3_00000000 (the RGNHDR heap 0x5_00000000 is hidden unless the device has quirk 63142, so the region headers sit in the general heap): the module's low VAs cannot be mapped, so the VDM page is moved to 0x1_00231000 (the PPP block address in PPP_STATE1 (0x231040) keeps its low 32 bits and PPP_STATE0 (+0, 0x300: size 3 words) gets address MSB 1 -> 0x301; +8 is STREAM_TERMINATE 0xc0000000, +0x40 the PPP terminate block) and the programs page keeps its PDS-heap VA 0x3_00001000.
 Pass = the job retires (the syncobj signals); the first region-header dwords are printed."""
 import struct, sys
 
-VDM_VA, PROG_VA, SCR_VA, TPC_VA, RGN_VA = 0x100231000, 0x300001000, 0x100390000, 0x100300000, 0x500000000
+VDM_VA, PROG_VA, SCR_VA, TPC_VA, RGN_VA = 0x100231000, 0x300001000, 0x100390000, 0x100300000, 0x100380000
 MT_VA, VH_VA, RTC_VA, ML0_VA, ML1_VA, FL0_VA, FL1_VA = 0x100310000, 0x100320000, 0x100330000, 0x100340000, 0x100350000, 0x100360000, 0x100370000
 HALT, HDATA = 0x1490, 0x1480
 
@@ -32,7 +32,7 @@ def main():
     assert int(kv["vdm_va"], 0) == 0x231000 and int(kv["prog_va"], 0) == PROG_VA
     nz = {o: struct.unpack_from("<I", vdm, o)[0] for o in range(0, 0x1000, 4) if struct.unpack_from("<I", vdm, o)[0]}
     assert nz == {0: 0x300, 4: 0x231040, 8: 0xc0000000, 0x40: 0x2000000, 0x44: 0x40001}, "not the empty-TA VDM stream: " + str({hex(k): hex(v) for k, v in nz.items()})
-    struct.pack_into("<I", vdm, 8, 0xc0000001)          # link header: address MSB = 1 (VA 0x1_00231040)
+    struct.pack_into("<I", vdm, 0, 0x301)               # PPP_STATE0: its low byte is the address MSB of the PPP block (VA 0x1_00231040 = PPP_STATE1 0x231040 + MSB 1); +8 is STREAM_TERMINATE 0xc0000000
     # the command stream
     main_stream = struct.pack("<IIQQIIII", 40, 0, VDM_VA, 0, 0, 0, 0, 0)
     assert len(main_stream) == 40

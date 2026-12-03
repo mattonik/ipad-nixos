@@ -621,8 +621,18 @@ static int replay(int triangle)
 				.size = rd64(d + 16),
 			};
 
-			if (ioc(DRM_IOCTL_PVR_VM_MAP, &m, "VM_MAP"))
+			if (ioc(DRM_IOCTL_PVR_VM_MAP, &m, "VM_MAP")) {
+				puts_("a8-gpu-drm: BO ");
+				putu(rd32(d));
+				puts_(" kind ");
+				putu(b->kind);
+				puts_(" va ");
+				puth(m.device_addr);
+				puts_(" size ");
+				puth(m.size);
+				putch('\n');
 				return 2;
+			}
 			if (!b->va)
 				b->va = m.device_addr;
 			break;
