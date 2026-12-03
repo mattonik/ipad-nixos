@@ -1530,3 +1530,5 @@ Baseline g5i64b0 with: shot 1 REGION_CLIP 0x80000001/1 (g5i64br), 2 TERMINATE0 0
 
 ### Batch TERMBITS (prepared 2026-12-03, not run)
 TERMINATE0 bit isolation on the BS1 baseline: 0x001c0001 (bit 0), 0x00180000 (bit 18 cleared), 0x00140000 (bit 19 cleared), 0x000c0000 (bit 20 cleared); `boot/j81_batch_termbits.sh`. Known: 0x001c0000 passes, 0x00040000 and 0x00040001 hang.
+
+**Batch TERMBITS result (TB1, 2026-12-03).** Shot 1 TERMINATE0 0x001c0001 **fails** g2fr-ta-not-done (0 pool pages); shots 2-4 (bits 18/19/20 cleared) never ran. So **setting bit 0 alone hangs the TA** (0x001c0000 passes, 0x001c0001 hangs). TERMINATE0 values seen: 0x001c0000 pass; 0x001c0001, 0x00040000, 0x00040001 hang. So bit 0 must be 0, and bits 18-20 = 1 (with bit 0 clear) also hang, i.e. more than one field matters; or any change from 0x001c0000 hangs because the word must match another word (the 32x32 TE screen words, which this baseline keeps). Open for request 96. Check: `research/2026-12-03-j81-batchtb1-check.txt`.
