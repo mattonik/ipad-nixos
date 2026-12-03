@@ -35,6 +35,7 @@
 #include <linux/platform_device.h>
 #include <linux/pm_domain.h>
 #include <linux/pm_runtime.h>
+#include <linux/slab.h>
 #include <linux/string.h>
 #include <linux/timekeeping.h>
 #include <linux/vmalloc.h>
@@ -756,6 +757,13 @@ static u32 f3_tgt_off = F3_TGT;	/* the render target's offset in the DMA region 
 static bool f3_tgt_big;
 #define F3_TGTHUGE	0x600000u	/* h120 (blob flag bit 29): a 1 MiB render target (512 x 512 x 4) at VM VA 0x240000..0x33ffff, DMA offset 0x600000..0x6fffff (free) */
 static bool f3_tgt_huge;
+/* h122 (request 97 rank 5/6): a HOST render target of up to 16 MiB: ordinary kernel pages (alloc_page + dma_map_page, outside the 8 MiB DMA region; the GPU writes into normal RAM and the CPU sees it, batch FB4 T2), mapped at GPU VA 0x4000_0000 through PC[1] -> F3_FBPD -> up to 8 PT pages (the h109 slot), CPU view by vmap. Blob flag bit 30 (0x40000000); the byte size comes from the ext block (+0x10); the blob's program page holds the target VA (u64 at +0x100) that j81_gfx_resize.py --target-va sets to 0x40000000. */
+#define F3_HOSTMAX	4096u
+static u32 *f3_host;
+static struct page **f3_host_pg;
+static dma_addr_t *f3_host_da;
+static u32 f3_host_np;
+static bool f3_host_on;
 /* h121 (request 97): sizes that grow with the render size, from the blob header page ext block at F3_BLOB + 0x300 ('EXT1', 0x31545845; +4 3D W+0x38 = region bytes per macrotile, +8 TPC bytes, +0xc region-header bytes, +0x10 target bytes). Without the block the legacy values (80, 0x800, one header page, the TPC page at VA 0x230000) apply. With it the region headers get ceil(bytes / 4096) pages at VA 0x210000 and the TPC moves to its own window at VA 0x220000 (DMA F3_TPCX). */
 #define F3_TPCX		0x700000u
 #define F3_EXTMAGIC	0x31545845u
@@ -830,6 +838,85 @@ static int f3_mread(u32 addr, u32 *v);
 static u32 f3_rd(u32 off)
 {
 	return readl(f3.cpu + off);
+}
+
+static void f3_host_free(void)
+{
+	u32 i;
+
+	if (f3_host)
+		vunmap(f3_host);
+	for (i = 0; i < f3_host_np; i++) {
+		if (f3_host_da && f3_host_da[i])
+			dma_unmap_page(consumer, f3_host_da[i], PAGE_SIZE, DMA_BIDIRECTIONAL);
+		if (f3_host_pg && f3_host_pg[i])
+			__free_page(f3_host_pg[i]);
+	}
+	kfree(f3_host_pg);
+	kfree(f3_host_da);
+	f3_host = NULL;
+	f3_host_pg = NULL;
+	f3_host_da = NULL;
+	f3_host_np = 0;
+}
+
+/* h122: (re)allocate the host target with np pages; 0 = ok. The same size on the next shot keeps the pages. */
+static int f3_host_alloc(u32 np)
+{
+	u32 i;
+
+	if (f3_host && f3_host_np == np)
+		return 0;
+	f3_host_free();
+	f3_host_pg = kcalloc(np, sizeof(*f3_host_pg), GFP_KERNEL);
+	f3_host_da = kcalloc(np, sizeof(*f3_host_da), GFP_KERNEL);
+	if (!f3_host_pg || !f3_host_da) {
+		f3_host_free();
+		return -ENOMEM;
+	}
+	f3_host_np = np;
+	for (i = 0; i < np; i++) {
+		f3_host_pg[i] = alloc_page(GFP_KERNEL | __GFP_ZERO);
+		if (!f3_host_pg[i])
+			goto bad;
+		f3_host_da[i] = dma_map_page(consumer, f3_host_pg[i], 0, PAGE_SIZE, DMA_BIDIRECTIONAL);
+		if (dma_mapping_error(consumer, f3_host_da[i])) {
+			f3_host_da[i] = 0;
+			goto bad;
+		}
+	}
+	f3_host = vmap(f3_host_pg, np, VM_MAP, PAGE_KERNEL);
+	if (!f3_host)
+		goto bad;
+	return 0;
+bad:
+	f3_host_free();
+	return -ENOMEM;
+}
+
+/* h122: sentinel fill (host side) and cache hand-over */
+static void f3_host_sentinel(void)
+{
+	u32 i, n = f3_host_np << 10;
+
+	for (i = 0; i < n; i++)
+		f3_host[i] = 0xdead0001u;
+	for (i = 0; i < f3_host_np; i++)
+		dma_sync_single_for_device(consumer, f3_host_da[i], PAGE_SIZE, DMA_BIDIRECTIONAL);
+}
+
+static void f3_host_sync_cpu(void)
+{
+	u32 i;
+
+	for (i = 0; i < f3_host_np; i++)
+		dma_sync_single_for_cpu(consumer, f3_host_da[i], PAGE_SIZE, DMA_BIDIRECTIONAL);
+}
+
+/* the target word idx, wherever the target lives */
+static u32 f3_trd(u32 idx)
+{
+	return f3_host_on && f3_host ? f3_host[idx] : f3_rd(f3_tgt_off + 4 * idx);
 }
 
 static int f3_alloc(void)
@@ -1069,6 +1156,22 @@ static int f3_load(void)
 			}
 		}
 	}
+	f3_host_on = false;
+	if ((f3_rd(F3_FLAGS) & 0x40000000) && f3_rd(F3_BLOB + 0x300) == F3_EXTMAGIC) {	/* h122 (blob flag bit 30): the host target */
+		u32 tb = f3_rd(F3_BLOB + 0x310), np = (tb + 0xfff) >> 12, npt = (np + 511) / 512;
+
+		if (np >= 1 && np <= F3_HOSTMAX && f3_host_alloc(np) == 0) {
+			memset(f3.cpu + F3_FBPD, 0, 0x1000 * (1 + npt));
+			for (i = 0; i < npt; i++)
+				f3_put64(F3_FBPD + 8 * i, (f3.dma + F3_FBPT + 0x1000ULL * i) | 1);
+			for (i = 0; i < np; i++)
+				f3_put64(F3_FBPT + 8 * i, (f3_host_da[i] & ~0xfffULL) | wfl);
+			writel((((f3.dma + F3_FBPD) >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 1);
+			f3_host_sentinel();
+			f3_host_on = true;
+			f3.fbmap = true;
+		}
+	}
 	if (f3_rd(hdr + 52) == 1)	/* X3 (request 28 run 81): the fault address read at 0x12c8 was 0xc000df80 (low word): the META-side address of heap offset 0xdf80 used as a GPU VA; alias the same heap PD at PC[3] (VA 0xc0000000..0xffffffff), so a GPU access at fwaddr works too */
 		writel(((pd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * 3);
 	writel(((pd >> 12) << 4) | 1, f3.cpu + F3_PC + 4 * ((F3_GPU_VA >> 30) & 0x3ff));
@@ -1114,7 +1217,7 @@ static int f3_load(void)
 		if (!(e & 1) || ((e >> 4) << 12) != f3.dma + F3_FBPD)
 			goto walk_done;
 		v = f3_get64(F3_FBPT);
-		if (!(v & 1) || (!f3.fbtest && (v & 0xfffffff000ULL) != (fb_crumb_dev.phys & ~0xfffULL)))
+		if (!(v & 1) || (!f3.fbtest && !f3_host_on && (v & 0xfffffff000ULL) != (fb_crumb_dev.phys & ~0xfffULL)))
 			goto walk_done;
 		f3.walk |= 32;
 	}
@@ -2840,8 +2943,11 @@ static int f3_g2fr(void)
 		return fail(-EBUSY, "g2fr-lane-busy");
 	f3_drain();
 	f3.tq = 0;
-	for (i = 0; i < (f3_tgt_huge ? 0x100000u : f3_tgt_big ? 0x40000u : 0x4000u); i += 4)	/* the render target: sentinel */
-		writel(0xdead0001u, f3.cpu + f3_tgt_off + i);
+	if (f3_host_on && f3_host)
+		f3_host_sentinel();
+	else
+		for (i = 0; i < (f3_tgt_huge ? 0x100000u : f3_tgt_big ? 0x40000u : 0x4000u); i += 4)	/* the render target: sentinel */
+			writel(0xdead0001u, f3.cpu + f3_tgt_off + i);
 	memset(f3.cpu + ch, 0, 0x3000);
 	/* channel init, as g1ta */
 	f3_g1_put(ch + 0x00, fw + 0x100);
@@ -3091,7 +3197,7 @@ static int f3_g2r(void)
 {
 	u32 nw = f3_rd(F3_BLOB + 0x14), exp = f3_rd(F3_BLOB + 0x10), i, v = 0, good = 0, sent = 0, other = 0, first = 0xffffffffu, fval = 0, w;
 
-	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 262144)
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > (f3_host_on ? f3_host_np << 10 : 262144))
 		return -EBUSY;
 	if ((readl(gpc_regs + GPC_STATE) & 0x1f) != 0x01)
 		return fail(-EBUSY, "g2r-not-state-1");
@@ -3104,8 +3210,10 @@ static int f3_g2r(void)
 		msleep(1);
 	}
 	msleep(5);
+	if (f3_host_on && f3_host)
+		f3_host_sync_cpu();
 	for (i = 0; i < nw; i++) {
-		w = f3_rd(f3_tgt_off + 4 * i);
+		w = f3_trd(i);
 		if (w == exp)
 			good++;
 		else {
@@ -3125,9 +3233,9 @@ static int f3_g2r(void)
 	f3.m2[2] = other;
 	f3.m2[3] = first;
 	f3.m2[4] = fval;
-	f3.m2[5] = f3_rd(f3_tgt_off);
-	f3.m2[6] = f3_rd(f3_tgt_off + 4 * (nw - 1));
-	f3.m2[7] = f3_rd(f3_tgt_off + 4);	/* h87: target word 1 (the g2mc marker), was 0x3898 */
+	f3.m2[5] = f3_trd(0);
+	f3.m2[6] = f3_trd(nw - 1);
+	f3.m2[7] = f3_trd(1);	/* h87: target word 1 (the g2mc marker), was 0x3898 */
 	f3.m2sel = 59;
 	return 0;
 }
@@ -3885,12 +3993,12 @@ static int f3_g2tgt(void)
 {
 	u32 nw = f3_rd(F3_BLOB + 0x14), i;
 
-	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > 262144)
+	if (state != ST_IDENTIFIED || !f3.loaded || !f3.gfx || !nw || nw > (f3_host_on ? f3_host_np << 10 : 262144))
 		return -EBUSY;
 	if (g2tgt_call * 8 >= nw)
 		g2tgt_call = 0;
 	for (i = 0; i < 8; i++)
-		f3.m2[i] = g2tgt_call * 8 + i < nw ? f3_rd(f3_tgt_off + 4 * (g2tgt_call * 8 + i)) : 0;
+		f3.m2[i] = g2tgt_call * 8 + i < nw ? f3_trd(g2tgt_call * 8 + i) : 0;
 	g2tgt_call++;
 	f3.m2sel = 70;
 	return 0;
@@ -4137,16 +4245,22 @@ static const BIN_ATTR_WO(f3_img, F3_IMGMAX);
 /* f3_tgt (read-only binary attribute, h118): the render target's bytes (up to 256 KiB), so that the host can copy a big target to /dev/fb0 (the console layer keeps what is written through /dev/fb0) */
 static ssize_t f3_tgt_read(struct file *file, struct kobject *kobj, const struct bin_attribute *attr, char *buf, loff_t off, size_t count)
 {
-	size_t len = f3_tgt_huge ? 0x100000 : f3_tgt_big ? 0x40000 : 0x4000;
+	size_t len = f3_host_on ? (size_t)f3_host_np << 12 : f3_tgt_huge ? 0x100000 : f3_tgt_big ? 0x40000 : 0x4000;
 
 	if (!f3.cpu || !f3.gfx || off < 0 || (size_t)off >= len)
 		return 0;
 	if (count > len - off)
 		count = len - off;
+	if (f3_host_on && f3_host) {
+		if (!off)
+			f3_host_sync_cpu();
+		memcpy(buf, (u8 *)f3_host + off, count);
+		return count;
+	}
 	memcpy(buf, f3.cpu + f3_tgt_off + off, count);
 	return count;
 }
-static const BIN_ATTR_RO(f3_tgt, 0x100000);
+static const BIN_ATTR_RO(f3_tgt, 0x1000000);
 
 static int step_h(int n, int mode)
 {
