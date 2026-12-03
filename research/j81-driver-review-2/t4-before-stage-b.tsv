@@ -1,0 +1,13 @@
+item	state in 0001-0010	change	where
+power model	DT power-domains = <&ps_gfx>, ps_domain false: genpd turns GFX on at attach and prepare always refuses	no power-domains; the driver owns PS_GFX as on the A8 (or keep genpd and move the PMGR stores into the loader: never tested)	diff parts 1-2
+A8 perf records	t7000_boot requires the A8's GPU_TABLE valid bits (unknown on the A8X)	a8_globals false for the A8X, check gated	diff part 1
+border file	apple/gfx-t7000-border.bin (the A8's)	apple/gfx-t7001-border.bin (AGXG4G's table, or zeros)	diff part 1; initramfs
+jobs	A8 record forms on a 19H394 firmware	no_jobs on the A8X until patch 12	diff part 1
+bridge row bound	constant 0xc1000	the mapped size	diff part 1
+of_device_id	"apple,t7001-gpu" added (0007 pvr_drv.c)	none	-
+Kconfig / config	DRM_POWERVR_APPLE depends on APPLE_RTKIT && ARCH_APPLE; selects CRYPTO_LIB_SHA256 (0002); the j81 build links powervr.ko, so DRM_POWERVR=m and DRM_POWERVR_APPLE=y hold there (inferred from the build)	check the j81 .config: CONFIG_DRM_POWERVR=m, CONFIG_DRM_POWERVR_APPLE=y, CONFIG_FW_LOADER, and the pmgr genpd driver with ps_dwi always-on	the Orchard j81 config (not in context)
+BVNC	7.5.8.3 EXPERIMENTAL	powervr.exp_hw_support=1	cmdline/modprobe
+AIC interrupt	<AIC_IRQ 134..138 IRQ_TYPE_LEVEL_HIGH>; s8003_parse_dt takes index 4 (T:3205-3215): args[1] = 138 -> PLATFORM +0x2e4 = 4 x (138 / 32) = 0x10, +0x2e8 = BIT(10) = 0x400, the builder's values; s8003_irq_init maps AIC_SW_CLR + 4 x 4 (T:3240-3256)	none (delivery untested; jobs are polled anyway)	-
+power order against the module	module: precheck (GFX 0x300), PMGR stores, runtime-PM get on the GFX domain, PS bit 28 (step pa, optional), bridges + Fender batch (j81-gpu.c:8-12, 186-300, 352-364). Driver after diff: prepare (stores) at probe end -> runtime resume -> t7000_boot: K3 store, PS target 0xf via t7000_ps_set (+bit 28), bridges, Fender wake	the same order, except Orchard's K3 store (minimum state 0, history cleared, T:4836-4838), which the module never made (unknown effect)	-
+dtbs_check / dt_binding_check	not run	run both once	-
+m1n1	bail on fdt_setprop failure	printf, return 0	diff part 3

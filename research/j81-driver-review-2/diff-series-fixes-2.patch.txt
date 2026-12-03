@@ -1,0 +1,229 @@
+Request 99: fixes to patches 0005-0010 and to the m1n1 bridge patch. None of them is compiled.
+
+PART 1 is against pvr_apple_s8003.c with patches 0002-0010 applied on request 92's
+patch-1 tree. `patch -p1 --dry-run` is clean on that tree. Fold it into 0006/0008.
+  - t7000_soc_a8x:
+    - ps_domain false, stated explicitly: the driver owns PS_GFX, as on the A8;
+    - a8_globals false: no A8 perf records at 0x1c000 are known on the A8X;
+    - border_fw "apple/gfx-t7001-border.bin": AGXG4G's own 0x800-byte table.
+  - t7000_boot: the A8 perf-record check now runs only when a8_globals is set.
+    Otherwise the A8X would refuse with "GPU performance record 1 not valid".
+  - The bridge rows are checked against the "bridges" resource the node actually
+    maps (capped at T7001_BRIDGES_SIZE). A node with a smaller region would
+    otherwise get writel() outside the mapping.
+  - The variant flag no_jobs (A8X: true) makes pvr_apple_s8003_prepare_job return
+    -EOPNOTSUPP until the A9-form records exist (patch 12). Today the A8X would
+    submit the A8's record forms, which the 19H394 firmware does not take.
+  - Not in the diff: drop 0008's auto_pm field and its block in t7000_boot_domain
+    (dead for the A8X, whose power state t7000_ps_set() sets with bit 28), or keep
+    them for a future ps_domain SoC.
+
+PART 2 is a diff of the patch FILES 0005 and 0010 themselves, because the binding
+and the dts are not in the review tree. It applies to context/series/ with
+`patch -p1`; the hunk headers inside the patches are updated.
+  - binding, t7001 branch: power-domains: false (as the A8), required: only
+    apple,bridge-settings; the example drops power-domains; the description is
+    reworded.
+  - dts: power-domains = <&ps_gfx> removed from the GPU node; the commit message
+    is reworded.
+  Why: the platform bus attaches a single PM domain before probe, and genpd powers
+  it ON at attach (Linux platform_probe -> dev_pm_domain_attach; inferred, because
+  the kernel base code is not in the context). With the domain in the node,
+  t7001_pmgr_prepare() always finds GFX on ("the GPU is powered already", -EBUSY).
+  The GPU would also be powered before the PMGR stores, the opposite of the order
+  the module proved.
+  Alternative, not tested: keep genpd and do the PMGR stores in the loader before
+  Linux starts.
+
+PART 3 is a diff of boot/m1n1/patches/0003-forward-a8x-gpu-bridge-settings.patch.
+An fdt_setprop failure now prints a line and returns 0, instead of bail(), which
+returns -1 from kboot_prepare_dt and stops the boot. Without the property the
+driver refuses to probe, and the iPad still boots.
+
+===== PART 1 (driver) =====
+--- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
++++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
+@@ -383,6 +383,7 @@ struct s8003_variant {
+ 	int (*init)(struct pvr_apple *apple);
+ 	void (*image_configure)(struct pvr_apple_s8003 *s);
+ 	int (*prepare)(struct pvr_apple *apple);	/* last step of the probe, after every refusal: the GPU is still off */
++	bool no_jobs;			/* the firmware boots, but the job records are not this firmware's yet */
+ 	int (*map)(struct pvr_apple *apple);
+ 	void (*unmap)(struct pvr_apple *apple);
+ 	void (*init_build)(struct pvr_apple *apple, u32 q);
+@@ -3471,6 +3472,11 @@ static int pvr_apple_s8003_prepare_job(struct pvr_appl
+ {
+ 	struct pvr_apple_s8003 *s = apple->chip_data;
+ 
++	if (s->v->no_jobs) {
++		dev_warn_once(apple_dev(apple), "%s: no jobs until the firmware's own records\n",
++			      s->v->name);
++		return -EOPNOTSUPP;
++	}
+ 	return s->v->prepare_job(apple, job);
+ }
+ 
+@@ -4232,11 +4238,17 @@ static const struct t7000_soc t7000_soc_a8x = {
+ static const u32 t7001_mhz[9] = { 0, 365, 450, 500, 550, 182, 225, 250, 275 };
+ 
+ static const struct t7000_soc t7000_soc_a8x = {
+-	.border_fw = T7000_BORDER_FW,
++	.border_fw = "apple/gfx-t7001-border.bin",	/* AGXG4G's own 0x800-byte table */
+ 	.ps_gfx = T7000_PMGR_PS_GFX,
++	/*
++	 * The driver owns the power state, as on the A8 (no power-domains in the
++	 * node): genpd would switch the domain on when the device attaches, before
++	 * the probe and before t7001_pmgr_prepare(), which the J81 never ran.
++	 */
++	.ps_domain = false,
+ 	.pll = T7000_PMGR_PLL5,
+ 	.pll_lock = T7000_PLL_LOCKED,
+-	.a8_globals = true,
++	.a8_globals = false,		/* no A8 perf records at 0x1c000 known on the A8X */
+ 	.bridges_from_dt = true,
+ 	.pmgr_prep = t7001_pmgr_prep,
+ 	.nr_pmgr_prep = ARRAY_SIZE(t7001_pmgr_prep),
+@@ -4814,7 +4826,7 @@ static int t7000_boot(struct pvr_apple *apple)
+ 		dev_err(apple_dev(apple), "the GPU is powered already: not touched\n");
+ 		return -EBUSY;
+ 	}
+-	for (n = 1; n <= 3; n++) {
++	for (n = 1; s->v->soc->a8_globals && n <= 3; n++) {
+ 		if (!(pmgr_read(s, T7000_PMGR_GPU_TABLE + 0x10 * n) & T7000_GPU_TABLE_VALID)) {
+ 			dev_err(apple_dev(apple), "GPU performance record %u not valid\n", n);
+ 			return -EIO;
+@@ -6981,8 +6993,11 @@ static int t7000_init(struct pvr_apple *apple)
+ 		return dev_err_probe(dev, -EINVAL, "no power manager or bridge registers\n");
+ 
+ 	if (s->v->soc->bridges_from_dt) {
++		struct resource *res = platform_get_resource_byname(to_platform_device(dev),
++								    IORESOURCE_MEM, "bridges");
+ 		struct device_node *np = dev->of_node;
+ 		int n = of_property_count_u32_elems(np, "apple,bridge-settings");
++		u32 bsize = res ? min_t(resource_size_t, resource_size(res), T7001_BRIDGES_SIZE) : 0;
+ 		unsigned int i;
+ 
+ 		if (n <= 0 || n % 2 || n / 2 > T7001_BRIDGE_ROWS_MAX)
+@@ -6995,7 +7010,7 @@ static int t7000_init(struct pvr_apple *apple)
+ 		if (err)
+ 			return dev_err_probe(dev, err, "apple,bridge-settings\n");
+ 		for (i = 0; i < s->nr_bridge_set; i++)
+-			if (s->bridge_set[i][0] % 4 || s->bridge_set[i][0] >= T7001_BRIDGES_SIZE)
++			if (s->bridge_set[i][0] % 4 || bsize < 4 || s->bridge_set[i][0] > bsize - 4)
+ 				return dev_err_probe(dev, -EINVAL, "apple,bridge-settings row %u: offset %#x\n",
+ 						     i, s->bridge_set[i][0]);
+ 	}
+@@ -7171,6 +7186,7 @@ static const struct s8003_variant s8003_variant_a8x = 
+ 	.fws = t7001_fw_layouts,
+ 	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
+ 	.prepare = t7001_pmgr_prepare,
++	.no_jobs = true,			/* until the A9-form TA/3D/compute records (the A8's would reach a 19H394 firmware) */
+ 	.page_size = SZ_4K,
+ 	.image_layout = t7000_ldr_layout,	/* image size, segments, core memory */
+ 	.root_size = T7000_ROOT_SIZE,
+
+===== PART 2 (patch files 0005 and 0010) =====
+--- a/0005-dt-bindings-gpu-apple-s8003-gpu-add-the-A8X-apple-t7.patch
++++ b/0005-dt-bindings-gpu-apple-s8003-gpu-add-the-A8X-apple-t7.patch
+@@ -35,10 +35,10 @@
+    power manager does.
+  
+ +  The A8X's GPU (GXA6850, Apple's G4G) is the A8's family with eight clusters
+-+  and a newer firmware (AGXFirmwareKextG4G). Its node has the A8's registers,
+-+  but the power manager's GPU power state is a power domain, as the A7's, and
+-+  the settings of its two bus bridges come from the node, so that the driver
+-+  writes the values of the device's own firmware.
+++  and a newer firmware (AGXFirmwareKextG4G). Its node has the A8's registers
+++  and, as the A8's, no power domain (the driver sets the power state after
+++  power-manager stores of its own); the settings of its two bus bridges come
+++  from the node, so that the driver writes the device's own values.
+ +
+  properties:
+    compatible:
+@@ -82,13 +82,13 @@
+ +          minItems: 4
+ +        reg-names:
+ +          minItems: 4
+++        power-domains: false
+ +      required:
+-+        - power-domains
+ +        - apple,bridge-settings
+    - if:
+        properties:
+          compatible:
+-@@ -201,3 +231,30 @@ examples:
++@@ -201,3 +231,29 @@ examples:
+              firmware-name = "apple/gfx-s5l8960x.bin";
+          };
+      };
+@@ -108,7 +108,6 @@
+ +                  <0x2 0x0e000000 0x0 0x40000>,
+ +                  <0x2 0x01f00000 0x0 0xc1000>;
+ +            reg-names = "rgx", "fender", "pmgr", "bridges";
+-+            power-domains = <&ps_gfx>;
+ +            interrupt-parent = <&aic>;
+ +            interrupts = <AIC_IRQ 134 IRQ_TYPE_LEVEL_HIGH>,
+ +                         <AIC_IRQ 135 IRQ_TYPE_LEVEL_HIGH>,
+--- a/0010-arm64-dts-apple-t7001-add-the-GPU-node.patch
++++ b/0010-arm64-dts-apple-t7001-add-the-GPU-node.patch
+@@ -4,8 +4,9 @@
+ Subject: [PATCH 10/10] arm64: dts: apple: t7001: add the GPU node
+ 
+ The A8X's GPU (apple,t7001-gpu): the Rogue core, Fender, the power manager and
+-the bridges' register regions, the GPU power domain (ps_dwi is already
+-always-on), AIC 134-138 and the firmware name. Disabled in the SoC file and
++the bridges' register regions (no power domain: the driver sets the GPU's
++power state itself, after its PMGR stores; ps_dwi is already always-on), AIC
++134-138 and the firmware name. Disabled in the SoC file and
+ enabled on the J81. The bridge settings are the device's: the loader adds
+ apple,bridge-settings from the ADT, and the driver refuses to probe without
+ them. Built with the kernel's dtc; dtbs_check was not run.
+@@ -32,7 +33,7 @@
+ index 8716534b6d04d..1a600cda310eb 100644
+ --- a/arch/arm64/boot/dts/apple/t7001.dtsi
+ +++ b/arch/arm64/boot/dts/apple/t7001.dtsi
+-@@ -147,6 +147,29 @@ soc {
++@@ -147,6 +147,28 @@ soc {
+  		nonposted-mmio;
+  		ranges;
+  
+@@ -48,7 +49,6 @@
+ +			      <0x2 0x0e000000 0x0 0x40000>,
+ +			      <0x2 0x01f00000 0x0 0xc1000>;
+ +			reg-names = "rgx", "fender", "pmgr", "bridges";
+-+			power-domains = <&ps_gfx>;
+ +			interrupt-parent = <&aic>;
+ +			interrupts = <AIC_IRQ 134 IRQ_TYPE_LEVEL_HIGH>,
+ +				     <AIC_IRQ 135 IRQ_TYPE_LEVEL_HIGH>,
+
+===== PART 3 (m1n1 patch file) =====
+--- a/boot/m1n1/patches/0003-forward-a8x-gpu-bridge-settings.patch
++++ b/boot/m1n1/patches/0003-forward-a8x-gpu-bridge-settings.patch
+@@ -2,7 +2,7 @@
+ index e9fc1c3..b8daf6a 100644
+ --- a/src/kboot.c
+ +++ b/src/kboot.c
+-@@ -960,6 +960,55 @@ static int dt_set_touchscreen(void)
++@@ -960,6 +960,56 @@ static int dt_set_touchscreen(void)
+      return 0;
+  }
+  
+@@ -50,15 +50,16 @@
+ +        }
+ +    }
+ +
+++    /* A failure leaves the node without the property: the driver refuses to probe, the boot goes on */
+ +    if (fdt_setprop(dt, node, "apple,bridge-settings", cells, sizeof(cells)))
+-+        bail("FDT: GPU bridges: failed to set apple,bridge-settings\n");
+++        printf("FDT: GPU bridges: failed to set apple,bridge-settings\n");
+ +    return 0;
+ +}
+ +
+  static int dt_set_multitouch(void)
+  {
+      const char *path = fdt_get_alias(dt, "touchbar0");
+-@@ -3075,6 +3124,8 @@ int kboot_prepare_dt(void *fdt)
++@@ -3075,6 +3125,8 @@ int kboot_prepare_dt(void *fdt)
+          return -1;
+      if (dt_set_gpu(dt))
+          return -1;
