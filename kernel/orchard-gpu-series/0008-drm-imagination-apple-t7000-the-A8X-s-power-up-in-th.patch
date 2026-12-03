@@ -1,27 +1,29 @@
-From 5a917648b07131bc94783b35a9cc00769822dbe2 Mon Sep 17 00:00:00 2001
+From dc8a17b8f53ed1614bae4dc73fef06d4273e1ff0 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:08:14 +0100
 Subject: [PATCH 08/10] drm/imagination: apple: t7000: the A8X's power-up, in
  the order the J81 bring-up proved
 
-The A8X's power domain is a genpd, as the A7's, but the A8X also needs PMGR
-stores before the domain goes on: two PLL words, five memory-controller bank
-enables, the clock gating enable and the SoC voltage manager enable (with its
-status poll). They run as the last step of the probe (variant hook prepare),
-after the firmware's hash and layout are accepted and while the GPU is off; a
-word that is neither the expected old value nor the new one refuses the probe
-before anything is written. After the domain is on, power state bit 28
-(AUTO_PM_EN) is set with Apple's second-store retry. No A8 perf-record check.
-Whether each store is needed was never ablated. Compile-checked only; not run
-on hardware.
+The A8X needs PMGR stores before its GPU power state is switched on: two PLL
+words, five memory-controller bank enables, the clock gating enable and the SoC
+voltage manager enable (with its status poll). They run as the last step of the
+probe (variant hook prepare), after the firmware's hash and layout are accepted
+and while the GPU is off; a word that is neither the expected old value nor the
+new one refuses the probe before anything is written. The node has no
+power-domains (genpd would power the domain on at attach, before the probe), so
+the driver owns the power state as on the A8: t7000_boot switches it on and
+t7000_ps_set sets AUTO_PM_EN (bit 28). The A8's performance-record check is
+gated on a8_globals, which the A8X does not set; the A8X's border file is its
+own; jobs are refused until the A9-form records exist. Whether each PMGR store
+is needed was never ablated. Compile-checked only; not run on hardware.
 
 Signed-off-by: Martin Puskac <martin@example.invalid>
 ---
- drivers/gpu/drm/imagination/pvr_apple_s8003.c | 122 +++++++++++++++++-
- 1 file changed, 121 insertions(+), 1 deletion(-)
+ drivers/gpu/drm/imagination/pvr_apple_s8003.c | 119 +++++++++++++++++-
+ 1 file changed, 115 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 0149861df0ac7..6f40289256791 100644
+index 78b6534d44428..7c14db28e020b 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -249,12 +249,28 @@ struct s8003_vm;
@@ -42,26 +44,27 @@ index 0149861df0ac7..6f40289256791 100644
 +	/*
 +	 * A8X: the PMGR stores that come before the GPU's power domain is
 +	 * switched on (in the order the bring-up module proved on the J81) and
-+	 * the checks around them; AUTO_PM_EN (power state bit 28) is set after
-+	 * the domain is on.
++	 * the checks around them. The driver then owns the power state (no
++	 * power-domains in the node): t7000_ps_set() sets AUTO_PM_EN, bit 28.
 +	 */
 +	const struct t7001_pmgr_store *pmgr_prep;
 +	unsigned int nr_pmgr_prep;
 +	u32 pmgr_dwi;			/* the DWI domain's power state word: 0xff before the stores */
 +	u32 tvm_status;			/* SOC_TVM's status word: 1 once the enable took */
-+	bool auto_pm;
++
  	u32 bridge_reg, bridge_val;	/* the first bridge's one store */
  	bool bridges_from_dt;		/* the bridge stores are the node's apple,bridge-settings rows (A8X) */
  	const u32 *platform_38;		/* PLATFORM +0x38: the CSC block, 30 words */
-@@ -365,6 +381,7 @@ struct s8003_variant {
+@@ -365,6 +381,8 @@ struct s8003_variant {
  
  	int (*init)(struct pvr_apple *apple);
  	void (*image_configure)(struct pvr_apple_s8003 *s);
 +	int (*prepare)(struct pvr_apple *apple);	/* last step of the probe, after every refusal: the GPU is still off */
++	bool no_jobs;			/* the firmware boots, but the job records are not this firmware's yet */
  	int (*map)(struct pvr_apple *apple);
  	void (*unmap)(struct pvr_apple *apple);
  	void (*init_build)(struct pvr_apple *apple, u32 q);
-@@ -3323,7 +3340,7 @@ static int pvr_apple_s8003_init(struct pvr_apple *apple)
+@@ -3323,7 +3341,7 @@ static int pvr_apple_s8003_init(struct pvr_apple *apple)
  	layout->mmu_gen = offsetof(struct s8003_idle, mmu_gen);
  	layout->event_consumer = offsetof(struct s8003_idle, event_consumer);
  	layout->event_producer = offsetof(struct s8003_idle, event_producer);
@@ -70,7 +73,19 @@ index 0149861df0ac7..6f40289256791 100644
  }
  
  /*
-@@ -4189,6 +4206,27 @@ static const struct t7000_soc t7000_soc_a7 = {
+@@ -3453,6 +3471,11 @@ static int pvr_apple_s8003_prepare_job(struct pvr_apple *apple, struct pvr_job *
+ {
+ 	struct pvr_apple_s8003 *s = apple->chip_data;
+ 
++	if (s->v->no_jobs) {
++		dev_warn_once(apple_dev(apple), "%s: no jobs until the firmware's own records\n",
++			      s->v->name);
++		return -EOPNOTSUPP;
++	}
+ 	return s->v->prepare_job(apple, job);
+ }
+ 
+@@ -4189,15 +4212,46 @@ static const struct t7000_soc t7000_soc_a7 = {
   * Provisional: the bridge store, the chip info (Orchard's kernelcache values,
   * unproven) and the 3D record words are completed with the SoC's own patches.
   */
@@ -98,19 +113,28 @@ index 0149861df0ac7..6f40289256791 100644
  static const u32 t7001_mhz[9] = { 0, 365, 450, 500, 550, 182, 225, 250, 275 };
  
  static const struct t7000_soc t7000_soc_a8x = {
-@@ -4198,6 +4236,11 @@ static const struct t7000_soc t7000_soc_a8x = {
+-	.border_fw = T7000_BORDER_FW,
++	.border_fw = "apple/gfx-t7001-border.bin",	/* AGXG4G's own 0x800-byte table */
+ 	.ps_gfx = T7000_PMGR_PS_GFX,
++	/*
++	 * The driver owns the power state, as on the A8 (no power-domains in the
++	 * node): genpd would switch the domain on when the device attaches, before
++	 * the probe and before t7001_pmgr_prepare(), which the J81 never ran.
++	 */
++	.ps_domain = false,
+ 	.pll = T7000_PMGR_PLL5,
  	.pll_lock = T7000_PLL_LOCKED,
- 	.a8_globals = true,
+-	.a8_globals = true,
++	.a8_globals = false,		/* no A8 perf records at 0x1c000 known on the A8X */
  	.bridges_from_dt = true,
 +	.pmgr_prep = t7001_pmgr_prep,
 +	.nr_pmgr_prep = ARRAY_SIZE(t7001_pmgr_prep),
 +	.pmgr_dwi = 0x20120,
 +	.tvm_status = 0x2d100,
-+	.auto_pm = true,
  	.mhz = t7001_mhz,
  	.nr_mhz = ARRAY_SIZE(t7001_mhz),
  	.perf_states = 4,
-@@ -4627,6 +4670,61 @@ static void t7000_bridges(struct pvr_apple_s8003 *s)
+@@ -4627,6 +4681,61 @@ static void t7000_bridges(struct pvr_apple_s8003 *s)
  		writel(t7000_bridge11[i], s->bridges + 0x80000 + 4 * i);
  }
  
@@ -172,39 +196,21 @@ index 0149861df0ac7..6f40289256791 100644
  static int t7000_wake_fender(struct pvr_apple *apple);
  
  /*
-@@ -4647,6 +4745,27 @@ static int t7000_boot_domain(struct pvr_apple *apple)
- 			pmgr_read(s, s->v->soc->ps_gfx));
- 		return -EIO;
+@@ -4692,7 +4801,7 @@ static int t7000_boot(struct pvr_apple *apple)
+ 		dev_err(apple_dev(apple), "the GPU is powered already: not touched\n");
+ 		return -EBUSY;
  	}
-+	if (s->v->soc->auto_pm) {	/* Apple's GFX-on sets AUTO_PM_EN once the state reaches its target; the domain driver leaves it clear */
-+		void __iomem *ps = s->pmgr + s->v->soc->ps_gfx;
-+
-+		val = readl(ps);
-+		if (!(val & T7000_PS_AUTO_PM)) {
-+			writel(val | T7000_PS_AUTO_PM, ps);
-+			mb();
-+			udelay(100);
-+			val = readl(ps);
-+			if (!(val & T7000_PS_AUTO_PM) && !(val & T7000_PS_HIST)) {	/* Apple's order: bit 28 in a second store once bits 8-9 are clear */
-+				writel(val | T7000_PS_AUTO_PM, ps);
-+				mb();
-+				udelay(100);
-+				val = readl(ps);
-+			}
-+			if (!(val & T7000_PS_AUTO_PM)) {
-+				dev_err(apple_dev(apple), "power state bit 28 did not set: %#x\n", val);
-+				return -EIO;
-+			}
-+		}
-+	}
- 	val = pmgr_read(s, T7000_PMGR_MISC_ACG);
- 	if (!(val & 1)) {
- 		dev_warn(apple_dev(apple), "MISC_ACG was clear: set after the GPU's power\n");
-@@ -7048,6 +7167,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+-	for (n = 1; n <= 3; n++) {
++	for (n = 1; s->v->soc->a8_globals && n <= 3; n++) {
+ 		if (!(pmgr_read(s, T7000_PMGR_GPU_TABLE + 0x10 * n) & T7000_GPU_TABLE_VALID)) {
+ 			dev_err(apple_dev(apple), "GPU performance record %u not valid\n", n);
+ 			return -EIO;
+@@ -7051,6 +7160,8 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.soc = &t7000_soc_a8x,
  	.fws = t7001_fw_layouts,
  	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
 +	.prepare = t7001_pmgr_prepare,
++	.no_jobs = true,			/* until the A9-form TA/3D/compute records (the A8's would reach a 19H394 firmware) */
  	.page_size = SZ_4K,
  	.image_layout = t7000_ldr_layout,	/* image size, segments, core memory */
  	.root_size = T7000_ROOT_SIZE,

@@ -51,7 +51,7 @@ index e9fc1c3..b8daf6a 100644
 +    }
 +
 +    if (fdt_setprop(dt, node, "apple,bridge-settings", cells, sizeof(cells)))
-+        bail("FDT: GPU bridges: failed to set apple,bridge-settings\n");
++        printf("FDT: GPU bridges: failed to set apple,bridge-settings\n");
 +    return 0;
 +}
 +

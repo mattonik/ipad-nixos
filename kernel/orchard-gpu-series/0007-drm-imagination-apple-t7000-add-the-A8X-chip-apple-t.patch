@@ -1,4 +1,4 @@
-From 2134032044c6167782899189d067bae59de9efdc Mon Sep 17 00:00:00 2001
+From c5bdd017b4b56e3d61a82c6973f3dfba5b4b646f Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:03:32 +0100
 Subject: [PATCH 07/10] drm/imagination: apple: t7000: add the A8X chip
@@ -33,7 +33,7 @@ index c15f51c55fc35..1a22c67ad57bd 100644
  
  /*
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 18df3cd1733b6..0149861df0ac7 100644
+index fdabbc0123711..78b6534d44428 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -3469,6 +3469,7 @@ static int pvr_apple_s8003_prepare_job(struct pvr_apple *apple, struct pvr_job *
@@ -64,7 +64,7 @@ index 18df3cd1733b6..0149861df0ac7 100644
  			  FIELD_GET(GENMASK(15, 8), rev) == 0x46 ? 4 : 3;
  	s->chip_info[2] = FIELD_GET(GENMASK(15, 8), id);
  	dev_info(apple_dev(apple), "%s GPU: CORE_REVISION %#010x CORE_ID %#010x\n", s->v->name,
-@@ -7042,7 +7045,7 @@ static const struct s8003_variant s8003_variant_a7 = {
+@@ -7045,7 +7048,7 @@ static const struct s8003_variant s8003_variant_a7 = {
   */
  static const struct s8003_variant s8003_variant_a8x = {
  	.name = "A8X",
@@ -73,7 +73,7 @@ index 18df3cd1733b6..0149861df0ac7 100644
  	.fws = t7001_fw_layouts,
  	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
  	.page_size = SZ_4K,
-@@ -7091,6 +7094,8 @@ static const struct s8003_variant *s8003_variant_of(const struct pvr_apple_chip
+@@ -7094,6 +7097,8 @@ static const struct s8003_variant *s8003_variant_of(const struct pvr_apple_chip
  {
  	if (chip == &pvr_apple_chip_t7000)
  		return &s8003_variant_a8;
@@ -82,7 +82,7 @@ index 18df3cd1733b6..0149861df0ac7 100644
  	if (chip == &pvr_apple_chip_s5l8960x)
  		return &s8003_variant_a7;
  	return &s8003_variant_a9;
-@@ -7182,59 +7187,68 @@ static const struct drm_pvr_heap t7000_heaps[] = {
+@@ -7185,59 +7190,68 @@ static const struct drm_pvr_heap t7000_heaps[] = {
   * of its states, and the host pins it there (PLATFORM, CONTROL). Jobs take
   * the A9's command streams: the A8's records hold the same registers.
   */

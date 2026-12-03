@@ -1,20 +1,22 @@
-From 1ab58b67a0a0df61797ff7df65817356ba947222 Mon Sep 17 00:00:00 2001
+From ff2901d1d4492cd50e1397fc979b8c6e998aa355 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:22:36 +0100
 Subject: [PATCH 10/10] arm64: dts: apple: t7001: add the GPU node
 
 The A8X's GPU (apple,t7001-gpu): the Rogue core, Fender, the power manager and
-the bridges' register regions, the GPU power domain (ps_dwi is already
-always-on), AIC 134-138 and the firmware name. Disabled in the SoC file and
-enabled on the J81. The bridge settings are the device's: the loader adds
-apple,bridge-settings from the ADT, and the driver refuses to probe without
-them. Built with the kernel's dtc; dtbs_check was not run.
+the bridges' register regions (the bridges region is 0xc1000 bytes: the second
+bridge's table is at +0xc0000), AIC 134-138 and the firmware name. No
+power-domains, as the A8's GPU: the driver switches ps_gfx itself after its PMGR
+stores. Disabled in the SoC file and enabled on the J81. The bridge settings are
+the device's: the loader adds apple,bridge-settings from the ADT, and the driver
+refuses to probe without them. Built with the kernel's dtc; dtbs_check was not
+run.
 
 Signed-off-by: Martin Puskac <martin@example.invalid>
 ---
  arch/arm64/boot/dts/apple/t7001-j81.dts |  4 ++++
- arch/arm64/boot/dts/apple/t7001.dtsi    | 23 +++++++++++++++++++++++
- 2 files changed, 27 insertions(+)
+ arch/arm64/boot/dts/apple/t7001.dtsi    | 24 ++++++++++++++++++++++++
+ 2 files changed, 28 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/apple/t7001-j81.dts b/arch/arm64/boot/dts/apple/t7001-j81.dts
 index aaf8b4165a7d7..037cadaeca256 100644
@@ -29,15 +31,17 @@ index aaf8b4165a7d7..037cadaeca256 100644
 +	status = "okay";
 +};
 diff --git a/arch/arm64/boot/dts/apple/t7001.dtsi b/arch/arm64/boot/dts/apple/t7001.dtsi
-index 8716534b6d04d..1a600cda310eb 100644
+index 8716534b6d04d..21582c308c95e 100644
 --- a/arch/arm64/boot/dts/apple/t7001.dtsi
 +++ b/arch/arm64/boot/dts/apple/t7001.dtsi
-@@ -147,6 +147,29 @@ soc {
+@@ -147,6 +147,30 @@ soc {
  		nonposted-mmio;
  		ranges;
  
 +		/*
-+		 * The firmware's own bus-bridge settings (apple,bridge-settings,
++		 * No power-domains, as the A8's GPU: the driver switches ps_gfx
++		 * itself after its PMGR stores (genpd would power it on at attach,
++		 * before the probe). The firmware's own bus-bridge settings (apple,bridge-settings,
 +		 * {offset, value} rows) are the device's: the loader fills them
 +		 * from the ADT, and the driver refuses to probe without them.
 +		 */
@@ -48,7 +52,6 @@ index 8716534b6d04d..1a600cda310eb 100644
 +			      <0x2 0x0e000000 0x0 0x40000>,
 +			      <0x2 0x01f00000 0x0 0xc1000>;
 +			reg-names = "rgx", "fender", "pmgr", "bridges";
-+			power-domains = <&ps_gfx>;
 +			interrupt-parent = <&aic>;
 +			interrupts = <AIC_IRQ 134 IRQ_TYPE_LEVEL_HIGH>,
 +				     <AIC_IRQ 135 IRQ_TYPE_LEVEL_HIGH>,

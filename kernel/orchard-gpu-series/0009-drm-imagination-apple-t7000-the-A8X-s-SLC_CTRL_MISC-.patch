@@ -1,4 +1,4 @@
-From ff7ed08973e5c56a227401bbea931f9fdffc6606 Mon Sep 17 00:00:00 2001
+From 8f3d75a6d1c2a9c320c63293b1b1a53537daad90 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:22:35 +0100
 Subject: [PATCH 09/10] drm/imagination: apple: t7000: the A8X's SLC_CTRL_MISC
@@ -15,7 +15,7 @@ Signed-off-by: Martin Puskac <martin@example.invalid>
  1 file changed, 4 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 6f40289256791..099e1a45d68ff 100644
+index 7c14db28e020b..cb0e5f31007ef 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -280,6 +280,7 @@ struct t7000_soc {
@@ -26,7 +26,7 @@ index 6f40289256791..099e1a45d68ff 100644
  	u32 rev_major;			/* CORE_REVISION[23:16] */
  	u32 chip_info[3];		/* without an ID read */
  	/*
-@@ -4153,6 +4154,7 @@ static const struct t7000_soc t7000_soc_a8 = {
+@@ -4159,6 +4160,7 @@ static const struct t7000_soc t7000_soc_a8 = {
  	.perf_count = 16,
  	.fence = true,
  	.slc = true,
@@ -34,7 +34,7 @@ index 6f40289256791..099e1a45d68ff 100644
  	.rev_major = 3,
  	.chip_info = { 2, 4, 4 },
  	.settle_ms = 100,
-@@ -4247,6 +4249,7 @@ static const struct t7000_soc t7000_soc_a8x = {
+@@ -4258,6 +4260,7 @@ static const struct t7000_soc t7000_soc_a8x = {
  	.perf_count = 16,
  	.fence = true,
  	.slc = true,
@@ -42,7 +42,7 @@ index 6f40289256791..099e1a45d68ff 100644
  	.rev_major = 7,
  	.chip_info = { 3, 2, 8 },
  	.settle_ms = 100,
-@@ -5046,7 +5049,7 @@ static int t7000_release(struct pvr_apple *apple, u32 q)
+@@ -5036,7 +5039,7 @@ static int t7000_release(struct pvr_apple *apple, u32 q)
  	t7000_stream_write64(&stream, ROGUE_CR_BIF_CAT_BASE0,
  			     pvr_vm_get_page_table_root_addr(apple->pvr_dev->kernel_vm_ctx));
  	if (s->v->soc->slc) {

@@ -1,4 +1,4 @@
-From 38f38d45305f6c98d236005cfcd8dbfdb027d39f Mon Sep 17 00:00:00 2001
+From 8f16d6b6d4bc0b4ee83fbfa3db6e1f353004daf6 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:41:48 +0100
 Subject: [PATCH 05/10] dt-bindings: gpu: apple,s8003-gpu: add the A8X
@@ -18,7 +18,7 @@ Signed-off-by: Martin Puskac <martin@example.invalid>
  1 file changed, 58 insertions(+), 1 deletion(-)
 
 diff --git a/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml b/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
-index 4ab9aff7205ce..86d0636f595af 100644
+index 4ab9aff7205ce..ec27597dd7063 100644
 --- a/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
 +++ b/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
 @@ -4,7 +4,7 @@
@@ -30,20 +30,21 @@ index 4ab9aff7205ce..86d0636f595af 100644
  
  maintainers:
    - Berkay Kösebay <brkosebay@users.noreply.github.com>
-@@ -30,6 +30,12 @@ description: |
+@@ -30,6 +30,13 @@ description: |
    and the two bus bridges, whose settings the driver writes as Apple's
    power manager does.
  
 +  The A8X's GPU (GXA6850, Apple's G4G) is the A8's family with eight clusters
-+  and a newer firmware (AGXFirmwareKextG4G). Its node has the A8's registers,
-+  but the power manager's GPU power state is a power domain, as the A7's, and
-+  the settings of its two bus bridges come from the node, so that the driver
-+  writes the values of the device's own firmware.
++  and a newer firmware (AGXFirmwareKextG4G). Its node has the A8's registers
++  and, as the A8's, no power domain: the driver switches the GPU's power state
++  itself, after the power manager stores it must make first. The settings of
++  its two bus bridges come from the node, so that the driver writes the values
++  of the device's own firmware.
 +
  properties:
    compatible:
      oneOf:
-@@ -37,6 +43,7 @@ properties:
+@@ -37,6 +44,7 @@ properties:
            - apple,s5l8960x-gpu
            - apple,s8003-gpu
            - apple,t7000-gpu
@@ -51,7 +52,7 @@ index 4ab9aff7205ce..86d0636f595af 100644
        - items:
            - const: apple,s8000-gpu
            - const: apple,s8003-gpu
-@@ -74,6 +81,16 @@ properties:
+@@ -74,6 +82,16 @@ properties:
  
    operating-points-v2: true
  
@@ -68,7 +69,7 @@ index 4ab9aff7205ce..86d0636f595af 100644
    firmware-name:
      maxItems: 1
      description:
-@@ -98,6 +115,19 @@ allOf:
+@@ -98,6 +116,19 @@ allOf:
          reg-names:
            minItems: 4
          power-domains: false
@@ -82,13 +83,13 @@ index 4ab9aff7205ce..86d0636f595af 100644
 +          minItems: 4
 +        reg-names:
 +          minItems: 4
++        power-domains: false
 +      required:
-+        - power-domains
 +        - apple,bridge-settings
    - if:
        properties:
          compatible:
-@@ -201,3 +231,30 @@ examples:
+@@ -201,3 +232,29 @@ examples:
              firmware-name = "apple/gfx-s5l8960x.bin";
          };
      };
@@ -108,7 +109,6 @@ index 4ab9aff7205ce..86d0636f595af 100644
 +                  <0x2 0x0e000000 0x0 0x40000>,
 +                  <0x2 0x01f00000 0x0 0xc1000>;
 +            reg-names = "rgx", "fender", "pmgr", "bridges";
-+            power-domains = <&ps_gfx>;
 +            interrupt-parent = <&aic>;
 +            interrupts = <AIC_IRQ 134 IRQ_TYPE_LEVEL_HIGH>,
 +                         <AIC_IRQ 135 IRQ_TYPE_LEVEL_HIGH>,

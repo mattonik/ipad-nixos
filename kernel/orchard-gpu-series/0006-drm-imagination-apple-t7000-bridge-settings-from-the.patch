@@ -1,4 +1,4 @@
-From 8a1d39f88241fbc627bb4a5620d3f52672ef4c1d Mon Sep 17 00:00:00 2001
+From 1015624bd8094b329df1252ad2e592faf6398754 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:52:51 +0100
 Subject: [PATCH 06/10] drm/imagination: apple: t7000: bridge settings from the
@@ -13,11 +13,11 @@ longer set for the A8X. Compile-checked only; not run on hardware.
 
 Signed-off-by: Martin Puskac <martin@example.invalid>
 ---
- drivers/gpu/drm/imagination/pvr_apple_s8003.c | 34 +++++++++++++++++--
- 1 file changed, 32 insertions(+), 2 deletions(-)
+ drivers/gpu/drm/imagination/pvr_apple_s8003.c | 37 ++++++++++++++++++-
+ 1 file changed, 35 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 958c6b3519522..18df3cd1733b6 100644
+index 958c6b3519522..fdabbc0123711 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -256,6 +256,7 @@ struct t7000_soc {
@@ -69,13 +69,16 @@ index 958c6b3519522..18df3cd1733b6 100644
  	writel(s->v->soc->bridge_val, s->bridges + s->v->soc->bridge_reg);
  	for (i = 0; i < ARRAY_SIZE(t7000_bridge11); i++)
  		writel(t7000_bridge11[i], s->bridges + 0x80000 + 4 * i);
-@@ -6845,6 +6855,26 @@ static int t7000_init(struct pvr_apple *apple)
+@@ -6845,6 +6855,29 @@ static int t7000_init(struct pvr_apple *apple)
  	if (!s->pmgr || !s->bridges)
  		return dev_err_probe(dev, -EINVAL, "no power manager or bridge registers\n");
  
 +	if (s->v->soc->bridges_from_dt) {
++		struct resource *res = platform_get_resource_byname(to_platform_device(dev),
++								    IORESOURCE_MEM, "bridges");
 +		struct device_node *np = dev->of_node;
 +		int n = of_property_count_u32_elems(np, "apple,bridge-settings");
++		u32 bsize = res ? min_t(resource_size_t, resource_size(res), T7001_BRIDGES_SIZE) : 0;
 +		unsigned int i;
 +
 +		if (n <= 0 || n % 2 || n / 2 > T7001_BRIDGE_ROWS_MAX)
@@ -88,7 +91,7 @@ index 958c6b3519522..18df3cd1733b6 100644
 +		if (err)
 +			return dev_err_probe(dev, err, "apple,bridge-settings\n");
 +		for (i = 0; i < s->nr_bridge_set; i++)
-+			if (s->bridge_set[i][0] % 4 || s->bridge_set[i][0] >= T7001_BRIDGES_SIZE)
++			if (s->bridge_set[i][0] % 4 || bsize < 4 || s->bridge_set[i][0] > bsize - 4)
 +				return dev_err_probe(dev, -EINVAL, "apple,bridge-settings row %u: offset %#x\n",
 +						     i, s->bridge_set[i][0]);
 +	}
