@@ -1522,3 +1522,6 @@ VP1 shot 1 = the on-disk g5i64LIN4 unchanged (flags 0x10000000, viewport 32/32):
 **Batch BISECT result (BS1, 2026-12-03).** Shots 1-3 passed the TA (g2fr completed, g1pb PM+0x20 0x80, **21 pool pages**, the working fingerprint): baseline g5i64b0 (64 target, 32x32 words, vp16), bt (TA tiling 0x1001), bc (render clip 0x3f003f). Shot 4, **be (TERMINATE0 0x1c0000 -> 0x40001), failed g2fr-ta-not-done with 0 pool pages**; shot 5 (br, REGION_CLIP 0x80000001/1) never ran. So on the 64 target the TA tiling and render clip words are fine; TERMINATE0 0x40001 (the value derived for 64) is what stops the TA. Check file: `research/2026-12-03-j81-batchbs1-check.txt`. Open: REGION_CLIP untested; TERMINATE0 may need a matching value in another word (researcher: 64x64 expected 0x00040001, so this is unexpected, or the 32x32 TERMINATE0 0x1c0000 field layout differs).
 
 Filed request 96 (`to-builder/2026-12-03-j81-research-terminate0-1`): the TERMINATE0 field layout, Orchard's formula for 32/64/128/256, coupling to other words, ranked tests (REGION_CLIP alone, plausible TERMINATE0 values).
+
+### Batch TERM (prepared 2026-12-03, while request 96 is open)
+Baseline g5i64b0 with: shot 1 REGION_CLIP 0x80000001/1 (g5i64br), 2 TERMINATE0 0x00040000 (g5i64e40), 3 0x001c0001 (g5i64e1c1), 4 0x00000001 (g5i64e1). `boot/j81_batch_term.sh`.
