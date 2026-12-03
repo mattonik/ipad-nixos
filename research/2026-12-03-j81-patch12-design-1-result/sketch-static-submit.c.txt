@@ -1,0 +1,60 @@
+/*
+ * Sketch: the smallest DRM_PVR compute job for stage C on the A8X (text only, NOT compiled).
+ * Shape: Orchard's examples/ipod-gpu-drm/src/a8-gpu-drm.c (static, no libc, raw svc #0, its own
+ * memcpy/memset; read on GitHub). Do not copy its code; write the same ioctl order.
+ *
+ * Inputs: our J2 library "store" job (stream_hex, pds_hex, usc_hex, out_init, w244, cmask, and the
+ * VAs usc_va / out_va / pds_code_va / pds_data_va, B:187-210), regenerated for VAs inside
+ * Orchard's heaps (T7000 heaps T:7267-): stream + out in the general heap (0x1_00000000..),
+ * PDS/USC in the PDS heap (0x3_00000000..), so that VM_MAP accepts them.
+ * Unknown here (take from Orchard's include/uapi/drm/pvr_drm.h and pvr_stream_defs.c): the
+ * numeric DRM_PVR_* ioctl numbers, struct layouts, PVR_STREAM_EXTHDR_TYPE_COMPUTE_G5P and its
+ * mask, and the main-stream field order (rogue_fwif_cmd_compute_stream: regs.tpu_border_colour_table,
+ * cdm_ctrl_stream_base, cdm_context_state_base_addr, cdm_resume_pds1, ... per the BVNC's features).
+ */
+enum { OUT_WORDS = 32, SENTINEL = 0xdead0001 };
+
+static int run_store_job(void)
+{
+	int fd = open_render_node("powervr");			/* DRM_IOCTL_VERSION over renderD128.. */
+	u32 vm = create_vm_context(fd);				/* DRM_IOCTL_PVR_CREATE_VM_CONTEXT */
+
+	struct bo stream = bo_new(fd, 4096, 0x100100000ull);	/* CREATE_BO + GET_BO_MMAP_OFFSET + mmap */
+	struct bo pipe   = bo_new(fd, 4096, PDS_HEAP + 0x1000);	/* PDS program + data + USC kernel image */
+	struct bo out    = bo_new(fd, 4096, 0x100116000ull);	/* the pattern lands here */
+	struct bo state  = bo_new(fd, 0x8000, 0x100120000ull);	/* context state buffer (M:2487: state + 0x6020 tail) */
+
+	memcpy(stream.cpu, stream_hex, stream_len);
+	memcpy(pipe.cpu, pipe_image, pipe_len);
+	for (i = 0; i < 1024; i++)
+		out.cpu[i] = SENTINEL;
+	vm_map_all(fd, vm, &stream, &pipe, &out, &state);	/* DRM_IOCTL_PVR_VM_MAP, offset 0 */
+
+	u32 ctx = create_context(fd, vm, DRM_PVR_CTX_TYPE_COMPUTE);
+	u32 sync = syncobj_create(fd);
+
+	/* the command: the Rogue compute command, then the G5P extension (pvr_apple.h:150-160) */
+	struct cmd c = { 0 };
+	c.main.cdm_ctrl_stream_base = stream.va;
+	c.ext.state[0..3]     = state.va + 4 * i;		/* M:2482-2487 */
+	c.ext.tail           = state.va + 0x6020;
+	c.ext.terminate      = stream.va + stream_len - 4;	/* the stream's terminate word */
+	c.ext.pds_store      = c.ext.pds_resume = c.ext.pds_terminate = pds_code | (u64)pds_data << 32;
+	c.ext.config[0]      = 0x40200003;			/* M:2470 */
+	c.ext.config[1]      = 0;
+	c.ext.pds_store1 = c.ext.pds_resume1 = 0;
+	/* the kernel adds +0x18 cluster mask, +0x244 = 0x00900004 and the microsequence quirk (patch 12a) */
+
+	if (submit_one(fd, ctx, DRM_PVR_JOB_TYPE_COMPUTE, encode_stream(&c), sync))	/* SUBMIT_JOBS */
+		return report("RESULT compute FAIL submit");
+	if (syncobj_wait(fd, sync, now() + 10 * NSEC))		/* the driver's own timeout is 5 s */
+		return report("RESULT compute FAIL wait");	/* then dmesg: "Apple GPU job timed out" */
+	for (good = 0, i = 0; i < OUT_WORDS; i++)
+		good += out.cpu[i] == expected(i);
+	return report(good == OUT_WORDS ? "RESULT compute PASS" : "RESULT compute FAIL %u/32", good);
+}
+/*
+ * Pass: the wait returns 0 well inside 5 s, all 32 words as expected, the rest of the page still
+ * SENTINEL, no "timed out"/"firmware fault" line, and a second run of the same job also passes
+ * (record reuse, stamps 1 -> 2).
+ */
