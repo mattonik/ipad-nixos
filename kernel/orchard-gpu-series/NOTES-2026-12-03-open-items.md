@@ -34,3 +34,13 @@ Checked against the working blob/module (`j81_f3a_build.py`, `j81-gpu.c`):
 
 ## Ring-lane probe result (2026-12-03, module h124, run `j81-gpu-run-20261129-multi-HEAP1`)
 Three HOST shots passed again (g2r as in HOST1); the module stayed loaded and `f3_heap` was read over telnet. LOG ctl (heap 0x50000..0x500ff): word +0x00 = 2 and word +0x10 = 2, everything else zero, i.e. only lane 0 has run (cons at +0, prod at +0x10; the event ctl at 0x4c000 reads cons 2 / prod 3 in the same layout). Nothing at +0x30 or +0x40, so lanes 1-3 stayed idle and the probe is INCONCLUSIVE, as the researcher warned. The stride stays unknown; keep the 0x30 superset allocation. A conclusive probe needs a run that makes the firmware log on lanes 1-3 (which workloads use them is unknown) or the firmware's code for the lane address computation (request 98 q3).
+
+## Plan after stage C5 (2026-12-03 night)
+Done today: patches 1-14 on hardware, post-3D wedge fixed, triangle and full-panel render through DRM, compute gradient.
+Next, in order:
+1. **Shaded 3D triangle** (interpolated varyings): needs a fragment USC program + PDS iterator setup. Request 103 filed (`builder-mailbox/to-builder/2026-12-03-j81-research-shaded-triangle-1`). Until answered, flat colours only.
+2. **Driver hardening** (no research needed): suspend/resume without DFU as a driver feature (runtime PM already restarts the firmware: test a render after a suspend cycle), many-process stress (10+ VMs, parallel clients), job timeout recovery path (`hang:` report then reset: force one and check the next job), free-list grow (`a8_pm_grow`) with a scene that overflows 32 blocks.
+3. **Display path**: scanout of the GPU target without the CPU copy (a KMS plane or dmabuf into the simple-framebuffer), then vsync-paced animation.
+4. **Upstream hygiene** (needs Martin's go before anything goes to OrchardLinux): `dt_binding_check` + `dtbs_check` for patches 5/10, KUnit for `s8003_rt_derive` and the stream encoders, rebase on OrchardLinux main, one PR for the series (do NOT push `j81-series` to OrchardLinux/linux unasked).
+5. **Userspace**: Mesa `pvr` has no A8X USC compiler; the replay runner + hand-built USC programs remain the test path. Compute is already usable (blit library).
+6. Housekeeping: git-ignored private payloads stay in `artifacts/live/private/` (stage-c5 is the current good one, sha256 b63e4d0c...); memory file `linux-driver-series.md` carries the milestones.
