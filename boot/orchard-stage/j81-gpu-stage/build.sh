@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
-# build.sh: stage the firmware files of stage A. The gfx-t7001.bin is a harmless DUMMY (not Apple's file): the driver must
-# refuse it by hash. The border file is 0x800 zero bytes (stage B; a zero table was enough for the module's blob).
-# The real LDR for stage B is private: copy it to rootfs/lib/firmware/apple/gfx-t7001.bin only in a private payload.
+# build.sh: stage everything the payload needs beside the kernel (all git-ignored build outputs):
+#  - rootfs/lib/firmware/apple/gfx-t7001.bin  a harmless DUMMY (random bytes, not Apple's file: the driver must refuse it by hash)
+#                                             and gfx-t7001-border.bin (0x800 zero bytes). The real LDR for stages b/c is private:
+#                                             copy it over gfx-t7001.bin only in a private payload.
+#  - rootfs/usr/bin/a8-gpu-drm                Orchard's static DRM test program (src/a8-gpu-drm.c, GPL-2.0-only OR MIT) compiled
+#                                             against the series' uapi headers with the Orchard toolchain container (podman)
+#  - rootfs/usr/share/j81/compute.rpl         our store1 compute job as a replay (gen_j81_compute_rpl.py) for `j81-gpu-stage c`
+#   usage: build.sh [KERNEL_SRC=~/Work/Sandbox/orchardlinux/linux-main-gpu] [LIB_PAYLOAD=.../lib36/payloads/store1.payload]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-mkdir -p "$here/rootfs/lib/firmware/apple"
+ksrc=${1:-$HOME/Work/Sandbox/orchardlinux/linux-main-gpu}
+lib=${2:-$here/../../../artifacts/live/private/lib36/payloads/store1.payload}
+mkdir -p "$here/rootfs/lib/firmware/apple" "$here/rootfs/usr/bin" "$here/rootfs/usr/share/j81"
 python3 - "$here/rootfs/lib/firmware/apple" <<'P'
 import random, sys
 d = sys.argv[1]
@@ -12,4 +19,12 @@ r = random.Random(2026)
 open(d + "/gfx-t7001.bin", "wb").write(bytes(r.randrange(256) for _ in range(0x1cbb4)))
 open(d + "/gfx-t7001-border.bin", "wb").write(bytes(0x800))
 P
-ls -l "$here/rootfs/lib/firmware/apple"
+PATH=$HOME/.local/bin:$PATH podman run --rm --network none -v "$ksrc":/src:ro -v "$here":/work:rw \
+  localhost/orchard-hardware-kernel-toolchain:bookworm \
+  clang-19 --target=aarch64-linux-gnu -O2 -Wall -Werror -ffreestanding -fno-builtin -nostdlib -static \
+    -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mgeneral-regs-only -D__user= -D__EXPORTED_HEADERS__ \
+    --ld-path=/usr/bin/ld.lld-19 -Wl,--build-id=none -I/src/arch/arm64/include/uapi -I/src/include/uapi \
+    -o /work/rootfs/usr/bin/a8-gpu-drm /work/src/a8-gpu-drm.c
+python3 "$here/../gen_j81_compute_rpl.py" "$lib" "$here/rootfs/usr/share/j81/compute.rpl" 1
+chmod 755 "$here/rootfs/usr/bin/a8-gpu-drm"
+ls -l "$here/rootfs/lib/firmware/apple" "$here/rootfs/usr/bin" "$here/rootfs/usr/share/j81"
