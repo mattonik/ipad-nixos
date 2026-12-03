@@ -4265,6 +4265,18 @@ static ssize_t f3_tgt_read(struct file *file, struct kobject *kobj, const struct
 }
 static const BIN_ATTR_RO(f3_tgt, 0x1000000);
 
+/* f3_heap (read-only binary attribute, h124): the first 1 MiB of the DMA region = the firmware heap (fwaddr 0xc0000000 + offset), read-only CPU reads of our own coherent memory. For the ring-lane stride probe (request 93: LOG_CTL lanes at heap 0x50000, a producer at +0x30 means a 0x20 stride, at +0x40 means 0x30) and any later heap look without a new dump step. */
+static ssize_t f3_heap_read(struct file *file, struct kobject *kobj, const struct bin_attribute *attr, char *buf, loff_t off, size_t count)
+{
+	if (!f3.cpu || off < 0 || off >= 0x100000)
+		return 0;
+	if (count > 0x100000 - off)
+		count = 0x100000 - off;
+	memcpy(buf, f3.cpu + off, count);
+	return count;
+}
+static const BIN_ATTR_RO(f3_heap, 0x100000);
+
 static int step_h(int n, int mode)
 {
 	int i;
@@ -5268,6 +5280,8 @@ static int __init j81_gpu_init(void)
 		ret = device_create_bin_file(consumer, &bin_attr_f3_img);
 	if (!ret)
 		ret = device_create_bin_file(consumer, &bin_attr_f3_tgt);
+	if (!ret)
+		ret = device_create_bin_file(consumer, &bin_attr_f3_heap);
 	if (!ret)
 		ret = pm_runtime_set_suspended(consumer);
 	if (ret)
