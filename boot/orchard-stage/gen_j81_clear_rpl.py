@@ -25,6 +25,8 @@ def main():
     pairs = int(sys.argv[sys.argv.index("--pairs") + 1]) if "--pairs" in sys.argv else 1
     full = "--full" in sys.argv   # the whole panel: a j81_gfx_resize.py 1536x2048 --wide-grid --cover g5i gfx, linear target at the PBE, every pixel the triangle colour
     tri = "--tri" in sys.argv or full
+    variant = sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else None   # request 103: apply the researcher's t5 edit list for this variant (3a, 3b-32, 3b-full, 2) to the vdm/prog pages; the clear-colour check is replaced by a dump + panel show
+    edits_tsv = sys.argv[sys.argv.index("--edits") + 1] if "--edits" in sys.argv else None
     kv = {}
     for l in open(gfx).read().splitlines():
         if " " in l:
@@ -39,7 +41,7 @@ def main():
         assert nz == {0: 0x300, 4: 0x231040, 8: 0xc0000000, 0x40: 0x2000000}, {hex(k): hex(v) for k, v in nz.items()}
         struct.pack_into("<I", vdm, 0, 0x301)            # PPP_STATE0 address MSB = 1 (VA 0x1_00231040)
     else:
-        assert full or len(nz) == 61, len(nz)
+        assert full or variant or len(nz) == 61, len(nz)
         for o, v in ((0x10, 0x400), (0x20, 0x600), (0x28, 0x200), (0x30, 0x200), (0x38, 0x600), (0x40, 0x900), (0x48, 0x300), (0x50, 0x200), (0x58, 0x400), (0x70, 0x300)):
             assert nz[o] == v and 0x231000 <= nz[o + 4] < 0x232000, (hex(o), hex(nz[o]), hex(nz[o + 4]))
             struct.pack_into("<I", vdm, o, v | 1)        # PPP_STATE0 low byte = the address MSB (bits 39:32): 1 (VA 0x1_00231xxx); PPP_STATE1 (bits 31:2) unchanged
@@ -55,6 +57,16 @@ def main():
     if tri:                                              # the vertex USC's marker store: VA 0x0_00203fc0 (mov_imm r2 = 0x203fc0, r3 = high half) -> 0x1_00203fc0
         assert struct.unpack_from("<I", prog, 0x528)[0] == 0x01200101, hex(struct.unpack_from("<I", prog, 0x528)[0])
         struct.pack_into("<I", prog, 0x528, 0x01200103)
+    if variant:
+        for l in open(edits_tsv).read().splitlines()[1:]:
+            v, pg, off, old, new = l.split("\t")[:5]
+            if v != variant:
+                continue
+            buf = vdm if pg == "vdm" else prog
+            o = int(off, 16)
+            cur = struct.unpack_from("<I", buf, o)[0]
+            assert cur == int(old, 16), (variant, pg, off, hex(cur), old)   # the researcher's base must be ours
+            struct.pack_into("<I", buf, o, int(new, 16))
     td32 = [int(x, 16) for x in kv["td_block32_at_W+0x3a0"].split()]
     td64 = [int(x, 16) for x in kv["td_block64_at_W+0x58"].split()]
     assert len(td32) == 11 and (full or (td32[0] == 0x00040004 and td32[7] == 0x202))
@@ -114,7 +126,9 @@ def main():
             out.append(rec(12, b""))                                 # RPL_BARRIER: the first pair is submitted and waited for
         out.append(rec(7, struct.pack("<IIII", 0, 3, n % 2, 0) + geom))   # DRM_PVR_JOB_TYPE_GEOMETRY, FIRST | LAST, HWRT data index n % 2
         out.append(rec(7, struct.pack("<IIII", 1, 0, n % 2, 0) + frag))   # DRM_PVR_JOB_TYPE_FRAGMENT
-    if full:
+    if variant:
+        out.append(rec(13, struct.pack("<QIIIII", OUT_VA, w * h, 0xff00ff00, 0, 0xff0000ff, 0)))   # no pass criterion: the runner prints the counts, a sample of words, and shows the target
+    elif full:
         out.append(rec(13, struct.pack("<QIIIII", OUT_VA, w * h, 0xff00ff00, w * h, 0, 0)))   # RPL_CHECK_COUNTS: every word the triangle colour
     elif tri:
         out.append(rec(13, struct.pack("<QIIIII", OUT_VA, 1024, 0xff0000ff, 904, 0xff00ff00, 120)))   # RPL_CHECK_COUNTS

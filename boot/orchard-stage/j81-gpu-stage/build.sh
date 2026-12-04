@@ -33,6 +33,11 @@ python3 "$here/../gen_j81_clear_rpl.py" "$here/../../../research/2026-11-28-j81-
 python3 "$here/../gen_j81_clear_rpl.py" "$here/../../../research/2026-11-29-j81-request59-binning-result/payloads/g5i.gfx" "$here/rootfs/usr/share/j81/tri.rpl" --tri
 python3 "$here/../../../boot/j81_gfx_resize.py" "$here/../../../research/2026-11-29-j81-request59-binning-result/payloads/g5i.gfx" /tmp/g5i-full.gfx g5ifull 1536x2048 --wide-grid --cover
 python3 "$here/../gen_j81_clear_rpl.py" /tmp/g5i-full.gfx "$here/rootfs/usr/share/j81/full.rpl" --full
+E="$here/../../../research/2026-12-04-j81-request103-shaded-triangle-result/t5-edit-lists.tsv"
+G="$here/../../../research/2026-11-29-j81-request59-binning-result/payloads/g5i.gfx"
+for v in 3a 3b-32 2; do python3 "$here/../gen_j81_clear_rpl.py" $G "$here/rootfs/usr/share/j81/s$v.rpl" --tri --variant $v --edits $E; done
+python3 "$here/../gen_j81_clear_rpl.py" /tmp/g5i-full.gfx "$here/rootfs/usr/share/j81/s3a-full.rpl" --full --variant 3a --edits $E
+python3 "$here/../gen_j81_clear_rpl.py" /tmp/g5i-full.gfx "$here/rootfs/usr/share/j81/s3b-full.rpl" --full --variant 3b-full --edits $E
 python3 "$here/../../j81_blit_library.py" payload blgrad /tmp/blgrad.payload
 python3 "$here/../gen_j81_compute_rpl.py" /tmp/blgrad.payload "$here/rootfs/usr/share/j81/grad.rpl" --grad
 python3 "$here/../gen_j81_ta_rpl.py" "$here/../../../research/2026-11-28-j81-request45-graphics-words-result/payloads/g1-empty-ta.gfx" "$here/rootfs/usr/share/j81/ta.rpl"

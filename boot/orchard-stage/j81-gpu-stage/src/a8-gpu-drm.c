@@ -896,9 +896,24 @@ static int replay(int triangle)
 		putu(cnt_nwords);
 		putch('\n');
 		puts_(c1 == cnt_n1 && c2 == cnt_n2 ? "RESULT compute PASS counts\n" : "RESULT compute FAIL counts\n");
-		if (c1 == cnt_n1 && c2 == cnt_n2 && cnt_nwords == 1024)
+		/* a sample of the target (request 103: shaded variants have no fixed pass value): 32x32 = words 0..1023 in the twiddled order; the panel target is linear, row y at y * 1536 */
+		{
+			static const u32 samp32[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 64, 255, 256, 512, 768, 1023 };
+			static const u32 sampfull[] = { 0, 1, 2, 8, 16, 100, 767, 1535, 1536, 1537, 3072, 1536 * 1024 + 768, 1536 * 2047 + 1535 };
+			const u32 *sp = cnt_nwords == 1024 ? samp32 : sampfull;
+			u32 ns = cnt_nwords == 1024 ? sizeof(samp32) / 4 : sizeof(sampfull) / 4, k;
+
+			for (k = 0; k < ns; k++) {
+				puts_("word ");
+				putu(sp[k]);
+				putch('=');
+				puth(rd32(b->map + (cnt_va - b->va) + 4 * sp[k]));
+				putch('\n');
+			}
+		}
+		if ((c1 == cnt_n1 && c2 == cnt_n2 && cnt_nwords == 1024) || (cnt_n1 == 0 && cnt_nwords == 1024))
 			show_on_panel((const u8 *)(b->map + (cnt_va - b->va)));
-		if (cnt_nwords == 1536u * 2048u)
+		if (cnt_nwords == 1536u * 2048u && (c1 == cnt_n1 || cnt_n1 == 0))
 			show_full(b->map + (cnt_va - b->va));
 		return c1 == cnt_n1 && c2 == cnt_n2 ? 0 : 1;
 	}
