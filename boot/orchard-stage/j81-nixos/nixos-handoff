@@ -2,6 +2,7 @@
 # Stage-1 hand-off from the j81-nixos initramfs to a NixOS system that lives in RAM (adapted from boot/nixos-handoff.sh, docs/plans/2026-10-11-nixos-in-ram.md).
 # Sourced by /init (PID 1: switch_root needs it); the URL (a directory on the Mac that serves root.squashfs and toplevel, see boot/nixos_ram_serve.py) is in /etc/j81-nixos-url.
 # On ANY failure it logs, undoes what it mounted and RETURNS 1, so the serial shell stays available. On success it never returns.
+# BusyBox 1.35's wget segfaults with -T (found on the first boot): the timeouts are the `timeout` applet's.
 # New in this version: besides firmware, ssh keys and Wi-Fi files it also copies the kernel's modules and the GPU/display/touch tools into the new root.
 WORK=${WORK:-/nixos-handoff}
 LOG=${LOG:-/var/log/nixos-handoff.log}
@@ -16,7 +17,7 @@ nh_prepare() {
 	url=$1
 	nh_fail() { nh_say "FAILED: $*; staying in the serial shell"; nh_cleanup; exit 1; }
 	t=0
-	until wget -q -T 3 -O /dev/null "${url}toplevel" 2>/dev/null; do
+	until timeout 6 wget -q -O /dev/null "${url}toplevel" 2>/dev/null; do
 		t=$((t + 3))
 		[ "$t" -ge "$TIMEOUT_SECS" ] && nh_fail "no answer from ${url}toplevel after ${TIMEOUT_SECS}s"
 		sleep 3
@@ -24,11 +25,11 @@ nh_prepare() {
 	nh_say "server answers"
 	mkdir -p "$WORK" || nh_fail "cannot create $WORK"
 	mount -t tmpfs -o size=900m tmpfs "$WORK" || nh_fail "tmpfs for the download"
-	toplevel=$(wget -q -T 10 -O - "${url}toplevel" | head -n 1)
+	toplevel=$(timeout 15 wget -q -O - "${url}toplevel" | head -n 1)
 	case "$toplevel" in /nix/store/*) ;; *) nh_fail "bad toplevel '$toplevel'" ;; esac
 	nh_say "toplevel $toplevel"
 	echo "$toplevel" > "$WORK/toplevel"
-	wget -q -T 60 -O "$WORK/root.squashfs" "${url}root.squashfs" || nh_fail "download of root.squashfs"
+	timeout 180 wget -q -O "$WORK/root.squashfs" "${url}root.squashfs" || nh_fail "download of root.squashfs"
 	nh_say "downloaded $(wc -c < "$WORK/root.squashfs") bytes"
 	mkdir -p "$WORK/ro" "$WORK/newroot" "$WORK/upper" "$WORK/work"
 	loopdev=$(losetup -f) && losetup -r "$loopdev" "$WORK/root.squashfs" || nh_fail "losetup"
