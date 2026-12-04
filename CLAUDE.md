@@ -4,6 +4,10 @@
 
 Boot NixOS on old iPads (2011-2017, A5–A11 chips) via checkm8 bootrom exploit, turning e-waste into usable Linux machines.
 
+## Status (2026-12-04): GPU rendering and display scanout work on the iPad Air 2
+
+Orchard's `pvr_apple` DRM driver (series patches 1-15, branch `j81-series` of `~/Work/Sandbox/orchardlinux/linux-main-gpu`, not pushed upstream) drives the A8X GPU: flat, Gouraud, textured and depth-tested triangles, rotating cubes, hardening (hangs recover, no leaks seen), and Orchard's `adbe` display driver scans the GPU's frames out at 60.0 Hz without a CPU copy. A touch-driven textured cube (`j81-touch-demo`) follows a finger. Summary, how to reproduce and open items: `research/2026-12-04-j81-gpu-display-summary.md`; stage notes in `boot/orchard-stage/README.md`. Private firmware (GPU LDR, touch firmware) and the payload images stay out of git (`firmware/`, `artifacts/live/`).
+
 ## Status (2026-09-08): USB networking works -- real remote shell access to the device
 
 The newer Hoolock kernel (`m1n1-hoolock-control`, Linux 7.3-rc1) booted

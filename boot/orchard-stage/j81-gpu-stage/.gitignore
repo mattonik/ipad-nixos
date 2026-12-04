@@ -1,3 +1,4 @@
 rootfs/lib/firmware/
 rootfs/usr/bin/a8-gpu-drm
 rootfs/usr/share/j81/
+rootfs/usr/bin/touchcube

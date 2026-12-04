@@ -1,5 +1,8 @@
 # Stage A/B payloads for the Orchard A8X GPU driver series
 
+**Index of the stages (private payloads live in `artifacts/live/private/stage-*-payload-*/linux.bin`, git-ignored; the summary is `research/2026-12-04-j81-gpu-display-summary.md`):**
+A/B firmware boots; C compute, TA, clear, triangle; C4/C5 post-3D wedge fix; C6 shaded; C7 textures; C8 depth + frame loop; C9 animation (RPL_ANIM, `--motion`); hardening scripts in `hardening/`; C10 adbe display takeover + KMS client (`a8-gpu-drm kms`); C11 touch-driven cube (`j81-touch-demo`). Tools: `boot/j81_serial_shell.py` (run commands), `boot/j81_sendfile.py` (hot-swap files over the serial console).
+
 `j81-gpu-stage/` is an Orchard example (copy it to `orchard-gpu/examples/j81-gpu-stage` and run `./build.sh` first): `minimal-boot` + a USB serial shell + the kernel's modules (`powervr.ko`) + `/usr/bin/j81-gpu-stage a0|a1|b`. The firmware files are NOT in git: `build.sh` writes a harmless DUMMY `gfx-t7001.bin` (random bytes, hash differs from the real LDR) and a 0x800-byte zero `gfx-t7001-border.bin`; the real 19H394 LDR for stage B stays private.
 
 Build (kernel = the series worktree, loader = our m1n1 with `boot/m1n1/patches/0003`):
