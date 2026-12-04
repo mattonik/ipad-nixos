@@ -26,6 +26,7 @@ def main():
     full = "--full" in sys.argv   # the whole panel: a j81_gfx_resize.py 1536x2048 --wide-grid --cover g5i gfx, linear target at the PBE, every pixel the triangle colour
     tri = "--tri" in sys.argv or full
     variant = sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else None   # request 103: apply the researcher's t5 edit list for this variant (3a, 3b-32, 3b-full, 2) to the vdm/prog pages; the clear-colour check is replaced by a dump + panel show
+    texmode = sys.argv[sys.argv.index("--tex") + 1] if "--tex" in sys.argv else None   # request 104: an 8x8 RGBA8 texture BO at 0x1_01000000: tw (x on the even index bits), alt (y on the even bits), lin (rows of 8)
     edits_tsv = sys.argv[sys.argv.index("--edits") + 1] if "--edits" in sys.argv else None
     kv = {}
     for l in open(gfx).read().splitlines():
@@ -106,6 +107,15 @@ def main():
            (RGN_VA, rgn_sz, 0, None), (MT_VA, 0x1000, 0, None), (VH_VA, 0x1000, 0, None), (RTC_VA, 0x1000, 0, None),
            (ML0_VA, 0x10000, 1, None), (ML1_VA, 0x10000, 1, None), (FL0_VA, 0x1000, 1, None), (FL1_VA, 0x1000, 1, None),
            (OUT_VA, w * h * 4 if full else 0x1000, 0, None if full else struct.pack("<1024I", *([0xdead0001] * 1024)))]
+    if texmode:
+        def mort(a, b):   # a on the even bits, b on the odd bits (3 bits each)
+            return sum(((a >> i & 1) << (2 * i)) | ((b >> i & 1) << (2 * i + 1)) for i in range(3))
+        tex = [0] * 64
+        for ty_ in range(8):
+            for tx_ in range(8):
+                idx = 8 * ty_ + tx_ if texmode == "lin" else mort(ty_, tx_) if texmode == "alt" else mort(tx_, ty_)
+                tex[idx] = 0xff000000 | 0x80 << 16 | (32 * ty_ + 16) << 8 | (32 * tx_ + 16)
+        bos.append((0x101000000, 0x1000, 0, struct.pack("<64I", *tex)))
     if tri:
         bos.append((0x100203000, 0x1000, 0, struct.pack("<1024I", *([0xdead0001] * 1024))))   # the vertex marker store lands here (0x600d7e50 + i at +0xfc0)
     for i, (va, size, kind, data) in enumerate(bos):
