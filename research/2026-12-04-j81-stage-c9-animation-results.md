@@ -16,3 +16,6 @@ Not done: per-frame texture rewrite (A1d), float ALU rotation on the GPU (A3g), 
 
 ## Full-panel rotation (same boot, replays hot-swapped into /tmp)
 `sA2-full` (Gouraud) and `sA2T-full` (textured): 120 frames of the CPU-rotated triangle on the 1536x2048 linear target, every frame shown on /dev/fb0 (12 MiB CPU copy) with a 16 ms pause: ~3-4 s for 120 frames, i.e. about 30 fps end to end (the GPU needs ~3.5 ms per frame; the 523 ms in the average is the first frame after the autosuspend idle). Last frame 393197-pixel triangle (2752531 clear words, = the static area), no fault/timeout/reset.
+
+## Texture rewrite per frame (A1d, same boot, replays hot-swapped)
+`gen_j81_clear_rpl.py --motion tex:N` rewrites the 64 texels of the 8x8 texture BO (0x1_01000000) before every frame, alternating pattern A (the usual gradient) and B (both channels complemented), frame 0 = A. Four replays: bilinear (T3) and nearest (T2), each with an odd frame count (21, ends on A) and an even one (20, ends on B). Final pixel (15,15), all as predicted: bilinear A 0xff807878, bilinear B 0xff808787, nearest A 0xff807070, nearest B 0xff808f8f. So the TPU sees CPU texture writes on the very next job in the same VM: no stale texture cache, no fence beyond the previous frame's wait plus `dsb st`; per-frame texture updates (video-like textures) work. No fault/timeout.

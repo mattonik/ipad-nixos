@@ -53,6 +53,10 @@ $GEN $G $OUT/sA2.rpl --tri --variant A2 --edits $AE --motion rot:72
 $GEN /tmp/g5i-full-nc.gfx $OUT/sA2-full.rpl --full --variant A2 --edits $AE --motion rot:120
 $GEN $G $OUT/sA2T.rpl --tri --variant A2T --edits $AE --tex tw --motion rot:72
 $GEN /tmp/g5i-full-nc.gfx $OUT/sA2T-full.rpl --full --variant A2T --edits $AE --tex tw --motion rot:120
+$GEN $G $OUT/sA1dA.rpl --tri --variant T3 --edits $TE --tex tw --motion tex:21
+$GEN $G $OUT/sA1dB.rpl --tri --variant T3 --edits $TE --tex tw --motion tex:20
+$GEN $G $OUT/sA1dnA.rpl --tri --variant T2 --edits $TE --tex tw --motion tex:21
+$GEN $G $OUT/sA1dnB.rpl --tri --variant T2 --edits $TE --tex tw --motion tex:20
 $GEN $G $OUT/sA1c.rpl --tri --motion col:21
 $GEN $G $OUT/sA1cb.rpl --tri --variant A1c-bypass --edits $AE --motion col:21
 python3 "$here/../../j81_blit_library.py" payload blgrad /tmp/blgrad.payload

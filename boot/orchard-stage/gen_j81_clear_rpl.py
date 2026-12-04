@@ -140,6 +140,20 @@ def main():
             ubo_bo = (0x100204000, 0x1000, 0, ubo0)
             frames = b"".join(verts(2 * math.pi * k / nf) for k in range(nf))
             anim_recs.append(rec(14, struct.pack("<QIIII", 0x100204000, 48, nf, fdelay, 0) + frames))
+        elif kind == "tex":   # A1d: the CPU rewrites the 64 texels (T3 bilinear / T2 nearest) every frame, alternating pattern A (the usual gradient) and B (both channels complemented); N frames, frame 0 = A, so an odd N ends on A
+            nf = int(mp[0])
+            def mort_(a, b):
+                return sum(((a >> i & 1) << (2 * i)) | ((b >> i & 1) << (2 * i + 1)) for i in range(3))
+            def pat(inv):
+                t = [0] * 64
+                for y_ in range(8):
+                    for x_ in range(8):
+                        r_, g_ = 32 * x_ + 16, 32 * y_ + 16
+                        if inv:
+                            r_, g_ = 255 - r_, 255 - g_
+                        t[mort_(x_, y_)] = 0xff000000 | 0x80 << 16 | g_ << 8 | r_
+                return struct.pack("<64I", *t)
+            anim_recs.append(rec(14, struct.pack("<QIIII", 0x101000000, 256, nf, 16, 0) + b"".join(pat(k % 2) for k in range(nf))))
         elif kind == "col":
             nf = int(mp[0])
             g, r = struct.pack("<4f", 0, 1, 0, 1), struct.pack("<4f", 1, 0, 0, 1)
