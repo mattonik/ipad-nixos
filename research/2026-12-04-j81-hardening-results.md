@@ -37,3 +37,7 @@ Each case ran in its own process; "recovery" = the next normal render (variant 2
 | geometry PM-pool exhaustion (40000 triangles) | no fault posted: 5.8 s `Apple GPU job timed out` (the only path that needs the scheduler timeout), `resetting the GPU`, dependent fragment job cancelled (`error=-125`) | 5.8 s + restart |
 | 3 PM-exhaustion hangs back to back | all three recovered, each followed by a correct render | 3 x 5.8 s |
 The firmware-fault paths (bad address) are much cheaper than the timeout path because the firmware posts a fault event and the driver resets at once.
+
+## H6 a healthy process while others fault/hang the GPU (`hardening/concurrent.sh`)
+A healthy process looping 15000 frames of variant 2 ran while a second process faulted the GPU (bad fragment USC address: firmware fault, reset) and a third hung it (PM exhaustion: 5.7 s timeout, reset): the healthy process still completed **all 15000 frames**, the faulting and the hanging process each returned their own error, two GPU resets happened in the middle (dmesg: `firmware fault ... resetting via fragment job`, `resetting the GPU`, `Apple GPU job timed out`), and the next render afterwards was correct. A reset does not take down a bystander process.
+First leak screen (150 sequential runs, no cache drop): MemFree 1891700 -> 1872188 kB (-19.5 MB, ~130 kB per run), Slab 16820 -> 17848 kB (+1 MB): inconclusive (page cache), see H7.
