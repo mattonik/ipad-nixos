@@ -1,6 +1,6 @@
 # PR draft for OrchardLinux/linux: the Apple A8X GPU (iPad Air 2, J81) and its display pipe (2026-12-04)
 
-**Status: draft, NOT submitted, NOT rebased.** The series is based on OrchardLinux/linux `main` 9eebaa9993c0c (2026-12-02). `main` is now 348 commits ahead (56c992e91b717, 2026-12-04), 45 of them in the files this series touches; see `REBASE-NOTES-2026-12-04.md`. The branch lives only locally (`j81-series`, 15 commits); there is no fork of the kernel repo yet.
+**Status: draft, NOT submitted, NOT rebased.** The series is based on OrchardLinux/linux `main` 9eebaa9993c0c (2026-12-02). `main` is now 348 commits ahead (56c992e91b717, 2026-12-04), 45 of them in the files this series touches; see `REBASE-NOTES-2026-12-04.md`. The branch `j81-series` (15 commits, old base) is on Martin's fork https://github.com/mattonik/linux (pushed 2026-12-04, as a safe copy). The display DT patch (15) is split out as its own ready PR: `PR-DRAFT-display-dt.md` (branch `j81-display-dt` on the fork, based on current main).
 
 ## Title
 drm/imagination: apple: add the A8X (T7001) GPU for the iPad Air 2, and the J81 display pipe
@@ -41,5 +41,5 @@ Numbers and logs: research/2026-12-04-j81-*.md in the project repo (ipad-nixos).
 - [ ] rebase onto current main (see REBASE-NOTES-2026-12-04.md) and re-run the hardware stages
 - [ ] `make dt_binding_check` / `dtbs_check` (the project has off-hardware targets `j81-dtbs-check`, `j81-kunit`: run them on the rebased tree)
 - [ ] checkpatch, Signed-off-by lines, one logical change per commit, drop the two WIP patches (they are not part of the series)
-- [ ] create the fork (mattonik/linux does not exist yet) and push the branch there first
+- [x] fork created (mattonik/linux) and the old-base branch pushed there
 - [ ] decide with Martin: one PR for the GPU series, a separate small PR for the display DT patch (15)

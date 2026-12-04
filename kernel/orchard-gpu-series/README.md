@@ -92,3 +92,5 @@ Applied: no `power-domains` in the T7001 node and binding (`power-domains: false
 
 ## Status 2026-12-04 night: patches 1-14 plus the display patch 15 (all on the iPad)
 Patch 15 (`0015-arm64-dts-apple-t7001-j81-Add-the-display-pipe-and-i.patch`, from request 107, adapted to our base) adds `disp0` + `disp0_dart` to `t7001.dtsi`, `&disp0 { status = "okay"; }` and a 64 MiB CMA region to `t7001-j81.dts`; no panel supply, DART in bypass. The series is branch `j81-series` (HEAD 682ce4065bf96, 15 commits ahead of origin/main, never pushed to OrchardLinux; ask Martin first). Through it: stages C6-C11 (shading, textures, depth, animation, hardening, benchmarks, adbe scanout at 60 Hz, touch-driven cube): `research/2026-12-04-j81-gpu-display-summary.md`.
+
+2026-12-04 night: the series branch `j81-series` is on the fork https://github.com/mattonik/linux (old base 9eebaa9993c0c; amended author name on patch 15); patch 15 is rebased onto current main as the ready-to-open PR branch `j81-display-dt` (`PR-DRAFT-display-dt.md`); the GPU patches 1-14 need a real rebase (`REBASE-NOTES-2026-12-04.md`, `PR-DRAFT.md`).
