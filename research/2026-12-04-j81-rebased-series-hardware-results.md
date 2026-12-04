@@ -11,3 +11,10 @@ One boot, results:
 - `j81-touch-demo` (KMS flips from GPU buffers): cube follows the finger, ~3.5-3.9 ms per frame. Confirmed by Martin.
 
 Not run this boot: concurrent/suspend/hang hardening scripts, long soak.
+
+## Hardening on the rebased kernel (same boot, scripts in boot/orchard-stage/hardening/)
+- multi.sh 4 x 300 frames: all four processes finished every frame, 904 triangle-clear words each (same as the pre-rebase H2), dmesg clean. (exit=1 is the runner's generic counts check, meaningless for s2.)
+- hangs.sh: fragment-PBE-unmapped, fragment-USC-unmapped, geometry-USC-unmapped, hang in loop frame 10 of 20 (submit -5, expected), geometry PM exhaustion and 3 back-to-back geometry hangs: each times out or faults, the GPU resets, and the next normal render is correct (word 255 = 0xff807878, ~3.2 ms).
+- concurrent.sh (a): a healthy 15000-frame loop kept running while two other processes faulted/hung the GPU: all 15000 frames, recovery render correct. (b) 150 sequential runs: MemFree 1889932 -> 1869728 kB (first-run settling), 0 bad runs.
+- leak.sh 4 x 100 runs with caches dropped: MemFree 1869728 / 1857456 / 1858204 / 1858144 / 1860764 kB, Slab 18.0-18.2 MB flat: no leak. dmesg problems 0.
+Not run: suspend.sh (needs the iPad to sleep and wake; ask first).
