@@ -1,0 +1,142 @@
+variant	target	check	expected (depth works)	if draw order wins (no depth effect)	meaning / note	tag
+all	both	colour words	memory word = A << 24 | ch2 << 16 | ch1 << 8 | ch0 (C6 rule); A = (1.0, 0.25, 0.5) ff8040ff, B = (0.25, 1.0, 0.5) ff80ff40, C = (0.5, 0.5, 0.5) ff808080, background = the clear ff0000ff (32x32; the full gfx keeps its own clear)		flat colours through variant 2's Gouraud path (equal at the 3 corners)	code, capture (C6 byte order)
+D0	32x32	counts	A 92, B 120, C 0, background 812	A 92, B 120, C 0, background 812	expected = draw order (no depth test in this variant)	code (exact raster model, fill rule from g5i's 120-pixel count)
+D0	32x32	pixel (13,13)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	32x32	pixel (7,7)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	32x32	pixel (20,12)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	32x32	pixel (12,20)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	32x32	pixel (15,15)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	32x32	pixel (2,2)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	32x32	pixel (24,24)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	1536x2048 (full gfx, non-cover)	counts	A 294912, B 393216, C 0, background 2457600	A 294912, B 393216, C 0, background 2457600	expected = draw order (no depth test in this variant)	code (exact raster model, fill rule from g5i's 120-pixel count)
+D0	1536x2048 (full gfx, non-cover)	pixel (648,864)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	1536x2048 (full gfx, non-cover)	pixel (360,480)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	1536x2048 (full gfx, non-cover)	pixel (984,800)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	1536x2048 (full gfx, non-cover)	pixel (600,1312)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	1536x2048 (full gfx, non-cover)	pixel (744,992)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	1536x2048 (full gfx, non-cover)	pixel (120,160)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	1536x2048 (full gfx, non-cover)	pixel (1176,1568)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D0	both	markers	0x600d7e50 + i at 0x1_00203fc0 + 4i for i = 0..5; the rest 0xdead0001		proves the new vertex program ran for every index	code
+D1	32x32	counts	A 120, B 92, C 0, background 812	A 92, B 120, C 0, background 812	expected = depth result	code (exact raster model, fill rule from g5i's 120-pixel count)
+D1	32x32	pixel (13,13)	ff8040ff (A)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	32x32	pixel (7,7)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	32x32	pixel (20,12)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	32x32	pixel (12,20)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	32x32	pixel (15,15)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	32x32	pixel (2,2)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	32x32	pixel (24,24)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	1536x2048 (full gfx, non-cover)	counts	A 393216, B 294912, C 0, background 2457600	A 294912, B 393216, C 0, background 2457600	expected = depth result	code (exact raster model, fill rule from g5i's 120-pixel count)
+D1	1536x2048 (full gfx, non-cover)	pixel (648,864)	ff8040ff (A)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	1536x2048 (full gfx, non-cover)	pixel (360,480)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	1536x2048 (full gfx, non-cover)	pixel (984,800)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	1536x2048 (full gfx, non-cover)	pixel (600,1312)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	1536x2048 (full gfx, non-cover)	pixel (744,992)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	1536x2048 (full gfx, non-cover)	pixel (120,160)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	1536x2048 (full gfx, non-cover)	pixel (1176,1568)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1	both	markers	0x600d7e50 + i at 0x1_00203fc0 + 4i for i = 0..5; the rest 0xdead0001		proves the new vertex program ran for every index	code
+D2	32x32	counts	A 120, B 92, C 0, background 812	A 120, B 92, C 0, background 812	expected = depth result	code (exact raster model, fill rule from g5i's 120-pixel count)
+D2	32x32	pixel (13,13)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	32x32	pixel (7,7)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	32x32	pixel (20,12)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	32x32	pixel (12,20)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	32x32	pixel (15,15)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	32x32	pixel (2,2)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	32x32	pixel (24,24)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	1536x2048 (full gfx, non-cover)	counts	A 393216, B 294912, C 0, background 2457600	A 393216, B 294912, C 0, background 2457600	expected = depth result	code (exact raster model, fill rule from g5i's 120-pixel count)
+D2	1536x2048 (full gfx, non-cover)	pixel (648,864)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	1536x2048 (full gfx, non-cover)	pixel (360,480)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	1536x2048 (full gfx, non-cover)	pixel (984,800)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	1536x2048 (full gfx, non-cover)	pixel (600,1312)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	1536x2048 (full gfx, non-cover)	pixel (744,992)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	1536x2048 (full gfx, non-cover)	pixel (120,160)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	1536x2048 (full gfx, non-cover)	pixel (1176,1568)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2	both	markers	0x600d7e50 + i at 0x1_00203fc0 + 4i for i = 0..5; the rest 0xdead0001		proves the new vertex program ran for every index	code
+D1n	32x32	counts	A 92, B 120, C 0, background 812	A 92, B 120, C 0, background 812	expected = draw order (no depth test in this variant)	code (exact raster model, fill rule from g5i's 120-pixel count)
+D1n	32x32	pixel (13,13)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	32x32	pixel (7,7)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	32x32	pixel (20,12)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	32x32	pixel (12,20)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	32x32	pixel (15,15)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	32x32	pixel (2,2)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	32x32	pixel (24,24)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	1536x2048 (full gfx, non-cover)	counts	A 294912, B 393216, C 0, background 2457600	A 294912, B 393216, C 0, background 2457600	expected = draw order (no depth test in this variant)	code (exact raster model, fill rule from g5i's 120-pixel count)
+D1n	1536x2048 (full gfx, non-cover)	pixel (648,864)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	1536x2048 (full gfx, non-cover)	pixel (360,480)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	1536x2048 (full gfx, non-cover)	pixel (984,800)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	1536x2048 (full gfx, non-cover)	pixel (600,1312)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	1536x2048 (full gfx, non-cover)	pixel (744,992)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	1536x2048 (full gfx, non-cover)	pixel (120,160)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	1536x2048 (full gfx, non-cover)	pixel (1176,1568)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1n	both	markers	0x600d7e50 + i at 0x1_00203fc0 + 4i for i = 0..5; the rest 0xdead0001		proves the new vertex program ran for every index	code
+D1m	32x32	counts	A 120, B 92, C 0, background 812	A 92, B 120, C 0, background 812	expected = depth result	code (exact raster model, fill rule from g5i's 120-pixel count)
+D1m	32x32	pixel (13,13)	ff8040ff (A)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	32x32	pixel (7,7)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	32x32	pixel (20,12)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	32x32	pixel (12,20)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	32x32	pixel (15,15)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	32x32	pixel (2,2)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	32x32	pixel (24,24)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	1536x2048 (full gfx, non-cover)	counts	A 393216, B 294912, C 0, background 2457600	A 294912, B 393216, C 0, background 2457600	expected = depth result	code (exact raster model, fill rule from g5i's 120-pixel count)
+D1m	1536x2048 (full gfx, non-cover)	pixel (648,864)	ff8040ff (A)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	1536x2048 (full gfx, non-cover)	pixel (360,480)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	1536x2048 (full gfx, non-cover)	pixel (984,800)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	1536x2048 (full gfx, non-cover)	pixel (600,1312)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	1536x2048 (full gfx, non-cover)	pixel (744,992)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	1536x2048 (full gfx, non-cover)	pixel (120,160)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	1536x2048 (full gfx, non-cover)	pixel (1176,1568)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D1m	both	markers	0x600d7e50 + i at 0x1_00203fc0 + 4i for i = 0..5; the rest 0xdead0001		proves the new vertex program ran for every index	code
+D2m	32x32	counts	A 120, B 92, C 0, background 812	A 120, B 92, C 0, background 812	expected = depth result	code (exact raster model, fill rule from g5i's 120-pixel count)
+D2m	32x32	pixel (13,13)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	32x32	pixel (7,7)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	32x32	pixel (20,12)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	32x32	pixel (12,20)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	32x32	pixel (15,15)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	32x32	pixel (2,2)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	32x32	pixel (24,24)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	1536x2048 (full gfx, non-cover)	counts	A 393216, B 294912, C 0, background 2457600	A 393216, B 294912, C 0, background 2457600	expected = depth result	code (exact raster model, fill rule from g5i's 120-pixel count)
+D2m	1536x2048 (full gfx, non-cover)	pixel (648,864)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	1536x2048 (full gfx, non-cover)	pixel (360,480)	ff8040ff (A)	ff8040ff (A)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	1536x2048 (full gfx, non-cover)	pixel (984,800)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	1536x2048 (full gfx, non-cover)	pixel (600,1312)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	1536x2048 (full gfx, non-cover)	pixel (744,992)	ff80ff40 (B)	ff80ff40 (B)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	1536x2048 (full gfx, non-cover)	pixel (120,160)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	1536x2048 (full gfx, non-cover)	pixel (1176,1568)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D2m	both	markers	0x600d7e50 + i at 0x1_00203fc0 + 4i for i = 0..5; the rest 0xdead0001		proves the new vertex program ran for every index	code
+D3	32x32	counts	A 75, B 60, C 55, background 834	A 0, B 0, C 190, background 834	expected = depth result	code (exact raster model, fill rule from g5i's 120-pixel count)
+D3	32x32	pixel (8,16)	ff8040ff (A)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	32x32	pixel (16,8)	ff80ff40 (B)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	32x32	pixel (13,13)	ff808080 (C)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	32x32	pixel (15,15)	ff808080 (C)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	32x32	pixel (8,8)	ff8040ff (A)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	32x32	pixel (20,7)	ff80ff40 (B)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	32x32	pixel (2,2)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	1536x2048 (full gfx, non-cover)	counts	A 234666, B 208368, C 171366, background 2531328 (about: boundary pixels within 1e-5 in depth may flip; allow +-0.2%)	A 0, B 0, C 614400, background 2531328	expected = depth result	code (exact raster model, fill rule from g5i's 120-pixel count)
+D3	1536x2048 (full gfx, non-cover)	pixel (408,1056)	ff8040ff (A)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	1536x2048 (full gfx, non-cover)	pixel (792,544)	ff80ff40 (B)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	1536x2048 (full gfx, non-cover)	pixel (648,864)	ff808080 (C)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	1536x2048 (full gfx, non-cover)	pixel (744,992)	ff808080 (C)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	1536x2048 (full gfx, non-cover)	pixel (408,544)	ff8040ff (A)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	1536x2048 (full gfx, non-cover)	pixel (984,480)	ff80ff40 (B)	ff808080 (C)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	1536x2048 (full gfx, non-cover)	pixel (120,160)	ff0000ff (bg)	ff0000ff (bg)	word index y * width + x (linear) / Morton (32x32 twiddled)	code
+D3	both	markers	0x600d7e50 + i at 0x1_00203fc0 + 4i for i = 0..8; the rest 0xdead0001		proves the new vertex program ran for every index	code
+D0	both	failure signature	B over A in the overlap, counts as listed		two triangles from one 6-index list and the k/j arithmetic work -> go to D1	inferred
+D0	both	failure signature	only A (120 A, 0 B) and markers 0..5		the second triangle is degenerate or off target: B's constants (b0 terms) wrong -> compare markers; dump the TA primitive block vertex count (6)	inferred
+D0	both	failure signature	only markers 0..2		the VDM still emits 3 indices (+0x064 not applied) -> check the VDM page	inferred
+D0	both	failure signature	no markers, 3D or TA stall/timeout		the new vertex program did not start or did not end: prog +0x400 DOUTU 0x1800, the END word, the last vout -> fault address / revert +0x400 to 0x1500 (old program must still render one triangle)	inferred
+D0	both	failure signature	markers right, all background		positions wrong (clipped or off screen) -> emulate t2; check x/y words in the primitive block	inferred
+D1	both	failure signature	A on top in the overlap (pixel (13,13) = A), B ring visible		on-chip depth test and write work; ZLS not needed -> run D2 and D3	inferred
+D1	both	failure signature	D0's picture (B on top, 92 A / 120 B)		no depth effect: draw order wins -> check pool+0x1f028 (the primitive block's ISPA copy) = 00120f00 after the TA; then BA +0x160 = 00120f00; then LESS_OR_EQUAL 00160f00	inferred
+D1+D2	both	failure signature	D1 B on top and D2 B on top		depth works but inverted (z mapping or compare sense reversed) -> check viewport +0x18c/+0x190 (a2 0, m2 1.0) and dcmpmode; try GREATER 00180f00	inferred
+D1+D2	both	failure signature	D1 A on top and D2 B on top		first-drawn wins: the test passes only against the 1.0 clear (depth written, compare acting like NEVER after a write) -> try LESS_OR_EQUAL; dump the depth with D1z	inferred
+D1	both	failure signature	all background (1024 background words), no stall		every depth test fails: z >= the background depth, or ISP_BGOBJDEPTH not 1.0 in the tile -> check 0xf80 = 3f800000 and BGOBJVALS 0x300; try z 0.1 for both	inferred
+D1	both	failure signature	3D stall (no END_RENDER) while D0 renders		the ISPA word itself upsets the ISP (unexpected) -> read EVENT_STATUS 0x130 (ZLS_FINISHED?) and pool+0x1f028; revert +0x158	inferred
+D1	both	failure signature	fault		not expected from ISP state (no memory depth buffer) -> fault address: an unexpected ZLS fetch means ZLSCTL is not 0	inferred
+D1n	both	failure signature	B on top (= D0)		expected: LESS without depth write never updates the 1.0 background, so draw order wins; proves dwritedisable bit 21 -> if D1n = D1 (A on top), the write bit is not bit 21 or depth writes ignore it	inferred
+D2	both	failure signature	identical to D1		the depth test, not the draw order, decides -> -	inferred
+D3	both	failure signature	A, B and C each in front in one region (counts as listed)		real per-pixel depth (planes interpolated) -> go to the full panel	inferred
+D3	both	failure signature	all C (190 C)		draw order wins (C drawn last) -> as D1 no-depth	inferred
+D3	both	failure signature	A/B split right but no C region		the flat plane or k = 2 constants wrong -> markers 6..8, t2 values	inferred
+D1m	both	failure signature	as D1		a second INDEX_LIST with first vertex 3 works (Mesa A8 rule) -> use option B for per-draw state later	inferred
+D1m	both	failure signature	only A (120 A, 0 B) with markers 0..2 only		INDEX_LIST4 ignored for auto indices: both draws drew A -> stay with option A (one list)	inferred
+D1m	both	failure signature	only A with markers 0..2 and no second draw / TA stall		the second INDEX_LIST block is not taken -> stay with option A	inferred
+D2m	both	failure signature	identical to D1/D1m		order-independent across separate draws -> -	inferred

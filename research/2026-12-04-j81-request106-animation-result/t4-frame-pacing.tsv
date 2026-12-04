@@ -1,0 +1,12 @@
+item	value / mechanism	source	tag
+panel refresh	60 Hz expected (adbe adopts iBoot's mode; Orchard measured 16.6 ms flips on N102/N61); J81 timing not read	Orchard DISPLAY.md	orchard / inferred
+vblank interrupt (with adbe)	ADP_STATUS 0x102c bit 0 VBI (W1C), enabled with bit 10 APPLIED in ADP_INTEN 0x1028; adbe calls drm_crtc_handle_vblank and sends the flip event; a 100 ms timer completes a flip without an interrupt (ADBE_FLIP_TIMEOUT_MS)	Orchard adbe_drv.c	orchard
+which disp0 IRQ line is vblank	unknown (N102 lists 103 and 108-111)	-	unknown
+flip latch	the parameter FIFO applies a packet at the next frame boundary: tear-free by construction; adbe holds a framebuffer until the live ADP_BASE shows its successor for ADBE_HOLD_FRAMES	adbe_drv.c	orchard
+without adbe (simplefb now)	no vblank source known to Linux; pace with clock_nanosleep(TIMER_ABSTIME) at 16.667 ms; tearing remains	-	inferred
+GPU time per frame	3-4 ms first batch, 1.4 ms second batch in one VM (r2, 32x32); full panel flat 3-4 ms	stage C5/C6	capture
+CPU copy per frame	~100 ms for 12 MiB (WC read + write to /dev/fb0): limits S0 to ~10 fps at full panel; a 32x32 render scaled by the CPU is ~0.1 ms of reads	stage notes	capture / inferred
+submission overhead	two jobs per frame, drm scheduler, completion by IRQ with a 250 us backup poll (a8_poll_us), 20 us re-check; firmware park/wake ~0.5-0.9 ms on the A8	pvr_apple_s8003.c; POWER.md	code / orchard
+loop shape	for k: write frame-k parameters; dsb st; SUBMIT_JOBS(geom FIRST|LAST, frag); wait fragment fence; [S0: copy damage rect] or [S2/S3: page flip to buffer k & 1, wait flip event before reusing buffer k & 1]	-	inferred
+rate limit	S0: CPU copy (~10 fps full panel, more for small rects); S2/S3: vblank (60 fps), GPU at 1.4-4 ms is far below the frame period	-	inferred
+keep the GPU awake	frames < 10 s apart never autosuspend; in one process the GPU stays powered while frames run (each job holds a runtime-PM reference)	pvr_apple.c	code

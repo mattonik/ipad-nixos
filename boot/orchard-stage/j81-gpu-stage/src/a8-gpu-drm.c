@@ -195,6 +195,8 @@ struct ts {
 	long sec, nsec;
 };
 
+static u32 loop_n;	/* request 106 A1: `a8-gpu-drm compute FILE N` submits the final batch N times in one VM/context (HWRT data index k % 2), printing each time */
+
 static u64 now_us(void)
 {
 	struct ts t;
@@ -571,9 +573,11 @@ static int submit_batch(struct drm_pvr_job *js, u32 n, int ta, int triangle)
 		};
 		struct ts t;
 
-		puts_("submitting ");
-		putu(n);
-		puts_(triangle ? " render jobs\n" : " compute job\n");
+		if (!loop_n) {
+			puts_("submitting ");
+			putu(n);
+			puts_(triangle ? " render jobs\n" : " compute job\n");
+		}
 		start = now_us();
 		err = ioc(DRM_IOCTL_PVR_SUBMIT_JOBS, &s, "SUBMIT_JOBS");
 		if (err) {
@@ -867,6 +871,18 @@ static int replay(int triangle)
 
 	if (submit_batch(jobs, njobs, ta_only, triangle))
 		return 1;
+	for (i = 1; i < loop_n; i++) {	/* frames 1..N-1: the same jobs again (one VM, context, HWRT set), data index alternating */
+		u32 j;
+
+		for (j = 0; j < njobs; j++)
+			if (jobs[j].type != DRM_PVR_JOB_TYPE_COMPUTE)
+				jobs[j].hwrt.data_index = i & 1;
+		puts_("frame ");
+		putu(i);
+		putch(' ');
+		if (submit_batch(jobs, njobs, ta_only, triangle))
+			return 1;
+	}
 
 	if (counts) {
 		struct bo *b = bo_at(cnt_va, 4ull * cnt_nwords);
@@ -898,7 +914,7 @@ static int replay(int triangle)
 		puts_(c1 == cnt_n1 && c2 == cnt_n2 ? "RESULT compute PASS counts\n" : "RESULT compute FAIL counts\n");
 		/* a sample of the target (request 103: shaded variants have no fixed pass value): 32x32 = words 0..1023 in the twiddled order; the panel target is linear, row y at y * 1536 */
 		{
-			static const u32 samp32[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 64, 255, 256, 512, 768, 1023 };
+			static const u32 samp32[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 63, 64, 243, 255, 256, 384, 432, 512, 576, 768, 1023 };
 			static const u32 sampfull[] = { 0, 1, 2, 8, 16, 100, 767, 1535, 1536, 1537, 3072, 1536 * 1024 + 768, 1536 * 2047 + 1535 };
 			const u32 *sp = cnt_nwords == 1024 ? samp32 : sampfull;
 			u32 ns = cnt_nwords == 1024 ? sizeof(samp32) / 4 : sizeof(sampfull) / 4, k;
@@ -976,6 +992,15 @@ static int main_(int argc, char **argv)
 	if (argc == 4 && streq(argv[1], "dry")) {
 		dry = 1;
 		argv++;
+		argc--;
+	}
+	if (argc == 4 && !dry) {
+		const char *a = argv[3];
+		u32 v = 0;
+
+		while (*a >= '0' && *a <= '9')
+			v = v * 10 + (u32)(*a++ - '0');
+		loop_n = v;
 		argc--;
 	}
 	if (argc < 2 || (!streq(argv[1], "info") && argc < 3)) {

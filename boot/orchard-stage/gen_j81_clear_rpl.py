@@ -136,8 +136,9 @@ def main():
             out.append(rec(12, b""))                                 # RPL_BARRIER: the first pair is submitted and waited for
         out.append(rec(7, struct.pack("<IIII", 0, 3, n % 2, 0) + geom))   # DRM_PVR_JOB_TYPE_GEOMETRY, FIRST | LAST, HWRT data index n % 2
         out.append(rec(7, struct.pack("<IIII", 1, 0, n % 2, 0) + frag))   # DRM_PVR_JOB_TYPE_FRAGMENT
-    if variant:
-        out.append(rec(13, struct.pack("<QIIIII", OUT_VA, w * h, 0xff00ff00, 0, 0xff0000ff, 0)))   # no pass criterion: the runner prints the counts, a sample of words, and shows the target
+    if variant:   # D variants (request 105): count the two triangle colours A (0xff8040ff) and B (0xff80ff40); the other variants count the clear colours
+        v1, v2 = (0xff8040ff, 0xff80ff40) if variant.startswith("D") else (0xff00ff00, 0xff0000ff)
+        out.append(rec(13, struct.pack("<QIIIII", OUT_VA, w * h, v1, 0, v2, 0)))   # no pass criterion: the runner prints the counts, a sample of words, and shows the target
     elif full:
         out.append(rec(13, struct.pack("<QIIIII", OUT_VA, w * h, 0xff00ff00, w * h, 0, 0)))   # RPL_CHECK_COUNTS: every word the triangle colour
     elif tri:

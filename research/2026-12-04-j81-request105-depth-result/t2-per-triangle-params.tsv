@@ -1,0 +1,218 @@
+section	scene / offset	item	value	meaning	proven on J81?	tag
+listing D1	+0x800	r1 = r0 << 2	9a 11 02 83 01 01 20 01 05 01 20 01 f0 14		yes (g5i marker)	code
+listing D1	+0x80e	r2 = 0x00203fc0	98 21 04 03 01 01 3f 71 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x81c	r2 = r2 + r1	99 31 04 03 08 05 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x824	r3 = 0x00000001	98 01 06 03 03 01 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x830	r4 = 0x600d7e50	98 21 08 03 21 01 73 71 0d 61 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x83e	r4 = r4 + r0	99 31 08 03 10 01 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x846	store r4 -> [r2:r3]	10 25 08 05 04 81 20 40		yes (g5i marker store)	code
+listing D1	+0x84e	r1 = 0x0000000b	98 01 02 03 17 01 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x85a	r1 = r1 * r0	99 31 02 03 04 01 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x862	r2 = r1 >> 5	9e 51 04 03 01 05 20 01 0b 01 20 01 f4 14		yes (literal shift right: g5i vertex, forms32)	code
+listing D1	+0x870	r3 = 0xfffffffd	98 21 06 03 7b 01 ff f1 ff ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x87e	r3 = r3 * r2	99 31 06 03 0c 09 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x886	r3 = r3 + r0	99 31 06 03 0c 01 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x88e	r1 = 0x00000001	98 01 02 03 03 01 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x89a	r4 = r3 & r1	99 31 08 03 0c 05 c8 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x8a2	r5 = r3 >> 1	9e 51 0a 03 01 0d 20 01 03 01 20 01 f4 14		yes (literal shift right: g5i vertex, forms32)	code
+listing D1	+0x8b0	r6 = r2 & r1	99 31 0c 03 08 05 c8 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x8b8	r7 = r2 >> 1	9e 51 0e 03 01 09 20 01 03 01 20 01 f4 14		yes (literal shift right: g5i vertex, forms32)	code
+listing D1	+0x8c6	r1 = 0x3e800000	98 01 02 03 01 01 21 01 80 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x8d4	r2 = 0x00c00000	98 01 04 03 01 01 21 01 c0 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x8e2	r2 = r2 * r6	99 31 04 03 08 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x8ea	r1 = r1 + r2	99 31 02 03 04 09 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x8f2	r2 = 0xbf200000	98 01 04 03 01 01 21 81 20 bf 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x900	r3 = 0xffa00000	98 01 06 03 01 01 21 81 a0 ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x90e	r3 = r3 * r6	99 31 06 03 0c 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x916	r2 = r2 + r3	99 31 04 03 08 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x91e	r3 = 0x7fa00000	98 01 06 03 01 01 21 81 a0 7f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x92c	r3 = r3 * r4	99 31 06 03 0c 11 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x934	r2 = r2 + r3	99 31 04 03 08 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x93c	r3 = 0x00c00000	98 01 06 03 01 01 21 01 c0 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x94a	r3 = r3 * r4	99 31 06 03 0c 11 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x952	r3 = r3 * r6	99 31 06 03 0c 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x95a	r2 = r2 + r3	99 31 04 03 08 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x962	r4 = 0xbf200000	98 01 08 03 01 01 21 81 20 bf 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x970	r3 = 0xffa00000	98 01 06 03 01 01 21 81 a0 ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x97e	r3 = r3 * r6	99 31 06 03 0c 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x986	r4 = r4 + r3	99 31 08 03 10 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x98e	r3 = 0x7fa00000	98 01 06 03 01 01 21 81 a0 7f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x99c	r3 = r3 * r5	99 31 06 03 0c 15 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x9a4	r4 = r4 + r3	99 31 08 03 10 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x9ac	r3 = 0x00c00000	98 01 06 03 01 01 21 01 c0 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x9ba	r3 = r3 * r5	99 31 06 03 0c 15 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x9c2	r3 = r3 * r6	99 31 06 03 0c 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x9ca	r4 = r4 + r3	99 31 08 03 10 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x9d2	r5 = 0x3f800000	98 01 0a 03 01 01 21 81 80 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x9e0	r3 = 0xff000000	98 01 06 03 01 01 21 81 00 ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0x9ee	r3 = r3 * r6	99 31 06 03 0c 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x9f6	r5 = r5 + r3	99 31 0a 03 14 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0x9fe	r3 = 0x01000000	98 01 06 03 01 01 21 81 00 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0xa0c	r6 = r6 * r3	99 31 0c 03 18 0d a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0xa14	r3 = 0x3e800000	98 01 06 03 01 01 21 01 80 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0xa22	r3 = r3 + r6	99 31 06 03 0c 19 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D1	+0xa2a	r6 = 0x3f000000	98 01 0c 03 01 01 21 81 00 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0xa38	r7 = 0x3f800000	98 01 0e 03 01 01 21 81 80 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D1	+0xa46	vout slot 0 <- r2	1e 15 04 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D1	+0xa4a	vout slot 1 <- r4	1e 15 08 01 01 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D1	+0xa50	vout slot 2 <- r1	1e 15 02 01 02 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D1	+0xa56	vout slot 3 <- r7	1e 15 0e 01 03 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D1	+0xa5c	vout slot 4 <- r5	1e 15 0a 01 04 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D1	+0xa62	vout slot 5 <- r3	1e 15 06 01 05 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D1	+0xa68	vout slot 6 <- r6	1e 15 0c 01 06 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D1	+0xa6e	vout slot 7 <- r7 (last: ends the task)	5e 15 0e c1 07 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D1	+0xa80	END (after 0xc000 padding to a 64-byte boundary, as g5w.py)	00 80		yes	code
+vertex values D1	i=0 (k=0 j=0, triangle A)	x y z w | ch0 ch1 ch2 a	bf200000 bf200000 3e800000 3f800000 3f800000 3e800000 3f000000 3f800000	x -0.6250 y -0.6250 z 0.2500 w 1.0 | colour 1.00 0.25 0.50 1.0; pixel x 6.0 y 6.0 (32x32: 16 + 16 * ndc); marker 0x600d7e50 at 0x100203fc0	emulated (our model of the proven forms)	code
+vertex values D1	i=1 (k=0 j=1, triangle A)	x y z w | ch0 ch1 ch2 a	3ec00000 bf200000 3e800000 3f800000 3f800000 3e800000 3f000000 3f800000	x 0.3750 y -0.6250 z 0.2500 w 1.0 | colour 1.00 0.25 0.50 1.0; pixel x 22.0 y 6.0 (32x32: 16 + 16 * ndc); marker 0x600d7e51 at 0x100203fc4	emulated (our model of the proven forms)	code
+vertex values D1	i=2 (k=0 j=2, triangle A)	x y z w | ch0 ch1 ch2 a	bf200000 3ec00000 3e800000 3f800000 3f800000 3e800000 3f000000 3f800000	x -0.6250 y 0.3750 z 0.2500 w 1.0 | colour 1.00 0.25 0.50 1.0; pixel x 6.0 y 22.0 (32x32: 16 + 16 * ndc); marker 0x600d7e52 at 0x100203fc8	emulated (our model of the proven forms)	code
+vertex values D1	i=3 (k=1 j=0, triangle B)	x y z w | ch0 ch1 ch2 a	bec00000 bec00000 3f400000 3f800000 3e800000 3f800000 3f000000 3f800000	x -0.3750 y -0.3750 z 0.7500 w 1.0 | colour 0.25 1.00 0.50 1.0; pixel x 10.0 y 10.0 (32x32: 16 + 16 * ndc); marker 0x600d7e53 at 0x100203fcc	emulated (our model of the proven forms)	code
+vertex values D1	i=4 (k=1 j=1, triangle B)	x y z w | ch0 ch1 ch2 a	3f200000 bec00000 3f400000 3f800000 3e800000 3f800000 3f000000 3f800000	x 0.6250 y -0.3750 z 0.7500 w 1.0 | colour 0.25 1.00 0.50 1.0; pixel x 26.0 y 10.0 (32x32: 16 + 16 * ndc); marker 0x600d7e54 at 0x100203fd0	emulated (our model of the proven forms)	code
+vertex values D1	i=5 (k=1 j=2, triangle B)	x y z w | ch0 ch1 ch2 a	bec00000 3f200000 3f400000 3f800000 3e800000 3f800000 3f000000 3f800000	x -0.3750 y 0.6250 z 0.7500 w 1.0 | colour 0.25 1.00 0.50 1.0; pixel x 10.0 y 26.0 (32x32: 16 + 16 * ndc); marker 0x600d7e55 at 0x100203fd4	emulated (our model of the proven forms)	code
+listing D2	+0x800	r1 = r0 << 2	9a 11 02 83 01 01 20 01 05 01 20 01 f0 14		yes (g5i marker)	code
+listing D2	+0x80e	r2 = 0x00203fc0	98 21 04 03 01 01 3f 71 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x81c	r2 = r2 + r1	99 31 04 03 08 05 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x824	r3 = 0x00000001	98 01 06 03 03 01 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x830	r4 = 0x600d7e50	98 21 08 03 21 01 73 71 0d 61 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x83e	r4 = r4 + r0	99 31 08 03 10 01 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x846	store r4 -> [r2:r3]	10 25 08 05 04 81 20 40		yes (g5i marker store)	code
+listing D2	+0x84e	r1 = 0x0000000b	98 01 02 03 17 01 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x85a	r1 = r1 * r0	99 31 02 03 04 01 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x862	r2 = r1 >> 5	9e 51 04 03 01 05 20 01 0b 01 20 01 f4 14		yes (literal shift right: g5i vertex, forms32)	code
+listing D2	+0x870	r3 = 0xfffffffd	98 21 06 03 7b 01 ff f1 ff ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x87e	r3 = r3 * r2	99 31 06 03 0c 09 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x886	r3 = r3 + r0	99 31 06 03 0c 01 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x88e	r1 = 0x00000001	98 01 02 03 03 01 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x89a	r4 = r3 & r1	99 31 08 03 0c 05 c8 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x8a2	r5 = r3 >> 1	9e 51 0a 03 01 0d 20 01 03 01 20 01 f4 14		yes (literal shift right: g5i vertex, forms32)	code
+listing D2	+0x8b0	r6 = r2 & r1	99 31 0c 03 08 05 c8 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x8b8	r7 = r2 >> 1	9e 51 0e 03 01 09 20 01 03 01 20 01 f4 14		yes (literal shift right: g5i vertex, forms32)	code
+listing D2	+0x8c6	r1 = 0x3f400000	98 01 02 03 01 01 21 81 40 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x8d4	r2 = 0xff400000	98 01 04 03 01 01 21 81 40 ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x8e2	r2 = r2 * r6	99 31 04 03 08 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x8ea	r1 = r1 + r2	99 31 02 03 04 09 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x8f2	r2 = 0xbec00000	98 01 04 03 01 01 21 01 c0 bf 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x900	r3 = 0x00600000	98 01 06 03 01 01 21 01 60 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x90e	r3 = r3 * r6	99 31 06 03 0c 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x916	r2 = r2 + r3	99 31 04 03 08 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x91e	r3 = 0x80600000	98 01 06 03 01 01 21 01 60 81 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x92c	r3 = r3 * r4	99 31 06 03 0c 11 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x934	r2 = r2 + r3	99 31 04 03 08 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x93c	r3 = 0xff400000	98 01 06 03 01 01 21 81 40 ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x94a	r3 = r3 * r4	99 31 06 03 0c 11 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x952	r3 = r3 * r6	99 31 06 03 0c 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x95a	r2 = r2 + r3	99 31 04 03 08 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x962	r4 = 0xbec00000	98 01 08 03 01 01 21 01 c0 bf 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x970	r3 = 0x00600000	98 01 06 03 01 01 21 01 60 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x97e	r3 = r3 * r6	99 31 06 03 0c 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x986	r4 = r4 + r3	99 31 08 03 10 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x98e	r3 = 0x80600000	98 01 06 03 01 01 21 01 60 81 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x99c	r3 = r3 * r5	99 31 06 03 0c 15 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x9a4	r4 = r4 + r3	99 31 08 03 10 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x9ac	r3 = 0xff400000	98 01 06 03 01 01 21 81 40 ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x9ba	r3 = r3 * r5	99 31 06 03 0c 15 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x9c2	r3 = r3 * r6	99 31 06 03 0c 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x9ca	r4 = r4 + r3	99 31 08 03 10 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x9d2	r5 = 0x3e800000	98 01 0a 03 01 01 21 01 80 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x9e0	r3 = 0x01000000	98 01 06 03 01 01 21 81 00 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0x9ee	r3 = r3 * r6	99 31 06 03 0c 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x9f6	r5 = r5 + r3	99 31 0a 03 14 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0x9fe	r3 = 0xff000000	98 01 06 03 01 01 21 81 00 ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0xa0c	r6 = r6 * r3	99 31 0c 03 18 0d a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0xa14	r3 = 0x3f800000	98 01 06 03 01 01 21 81 80 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0xa22	r3 = r3 + r6	99 31 06 03 0c 19 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D2	+0xa2a	r6 = 0x3f000000	98 01 0c 03 01 01 21 81 00 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0xa38	r7 = 0x3f800000	98 01 0e 03 01 01 21 81 80 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D2	+0xa46	vout slot 0 <- r2	1e 15 04 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D2	+0xa4a	vout slot 1 <- r4	1e 15 08 01 01 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D2	+0xa50	vout slot 2 <- r1	1e 15 02 01 02 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D2	+0xa56	vout slot 3 <- r7	1e 15 0e 01 03 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D2	+0xa5c	vout slot 4 <- r5	1e 15 0a 01 04 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D2	+0xa62	vout slot 5 <- r3	1e 15 06 01 05 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D2	+0xa68	vout slot 6 <- r6	1e 15 0c 01 06 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D2	+0xa6e	vout slot 7 <- r7 (last: ends the task)	5e 15 0e c1 07 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D2	+0xa80	END (after 0xc000 padding to a 64-byte boundary, as g5w.py)	00 80		yes	code
+vertex values D2	i=0 (k=0 j=0, triangle B)	x y z w | ch0 ch1 ch2 a	bec00000 bec00000 3f400000 3f800000 3e800000 3f800000 3f000000 3f800000	x -0.3750 y -0.3750 z 0.7500 w 1.0 | colour 0.25 1.00 0.50 1.0; pixel x 10.0 y 10.0 (32x32: 16 + 16 * ndc); marker 0x600d7e50 at 0x100203fc0	emulated (our model of the proven forms)	code
+vertex values D2	i=1 (k=0 j=1, triangle B)	x y z w | ch0 ch1 ch2 a	3f200000 bec00000 3f400000 3f800000 3e800000 3f800000 3f000000 3f800000	x 0.6250 y -0.3750 z 0.7500 w 1.0 | colour 0.25 1.00 0.50 1.0; pixel x 26.0 y 10.0 (32x32: 16 + 16 * ndc); marker 0x600d7e51 at 0x100203fc4	emulated (our model of the proven forms)	code
+vertex values D2	i=2 (k=0 j=2, triangle B)	x y z w | ch0 ch1 ch2 a	bec00000 3f200000 3f400000 3f800000 3e800000 3f800000 3f000000 3f800000	x -0.3750 y 0.6250 z 0.7500 w 1.0 | colour 0.25 1.00 0.50 1.0; pixel x 10.0 y 26.0 (32x32: 16 + 16 * ndc); marker 0x600d7e52 at 0x100203fc8	emulated (our model of the proven forms)	code
+vertex values D2	i=3 (k=1 j=0, triangle A)	x y z w | ch0 ch1 ch2 a	bf200000 bf200000 3e800000 3f800000 3f800000 3e800000 3f000000 3f800000	x -0.6250 y -0.6250 z 0.2500 w 1.0 | colour 1.00 0.25 0.50 1.0; pixel x 6.0 y 6.0 (32x32: 16 + 16 * ndc); marker 0x600d7e53 at 0x100203fcc	emulated (our model of the proven forms)	code
+vertex values D2	i=4 (k=1 j=1, triangle A)	x y z w | ch0 ch1 ch2 a	3ec00000 bf200000 3e800000 3f800000 3f800000 3e800000 3f000000 3f800000	x 0.3750 y -0.6250 z 0.2500 w 1.0 | colour 1.00 0.25 0.50 1.0; pixel x 22.0 y 6.0 (32x32: 16 + 16 * ndc); marker 0x600d7e54 at 0x100203fd0	emulated (our model of the proven forms)	code
+vertex values D2	i=5 (k=1 j=2, triangle A)	x y z w | ch0 ch1 ch2 a	bf200000 3ec00000 3e800000 3f800000 3f800000 3e800000 3f000000 3f800000	x -0.6250 y 0.3750 z 0.2500 w 1.0 | colour 1.00 0.25 0.50 1.0; pixel x 6.0 y 22.0 (32x32: 16 + 16 * ndc); marker 0x600d7e55 at 0x100203fd4	emulated (our model of the proven forms)	code
+listing D3	+0x800	r1 = r0 << 2	9a 11 02 83 01 01 20 01 05 01 20 01 f0 14		yes (g5i marker)	code
+listing D3	+0x80e	r2 = 0x00203fc0	98 21 04 03 01 01 3f 71 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x81c	r2 = r2 + r1	99 31 04 03 08 05 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x824	r3 = 0x00000001	98 01 06 03 03 01 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x830	r4 = 0x600d7e50	98 21 08 03 21 01 73 71 0d 61 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x83e	r4 = r4 + r0	99 31 08 03 10 01 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x846	store r4 -> [r2:r3]	10 25 08 05 04 81 20 40		yes (g5i marker store)	code
+listing D3	+0x84e	r1 = 0x0000000b	98 01 02 03 17 01 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x85a	r1 = r1 * r0	99 31 02 03 04 01 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x862	r2 = r1 >> 5	9e 51 04 03 01 05 20 01 0b 01 20 01 f4 14		yes (literal shift right: g5i vertex, forms32)	code
+listing D3	+0x870	r3 = 0xfffffffd	98 21 06 03 7b 01 ff f1 ff ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x87e	r3 = r3 * r2	99 31 06 03 0c 09 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x886	r3 = r3 + r0	99 31 06 03 0c 01 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x88e	r1 = 0x00000001	98 01 02 03 03 01 20 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x89a	r4 = r3 & r1	99 31 08 03 0c 05 c8 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x8a2	r5 = r3 >> 1	9e 51 0a 03 01 0d 20 01 03 01 20 01 f4 14		yes (literal shift right: g5i vertex, forms32)	code
+listing D3	+0x8b0	r6 = r2 & r1	99 31 0c 03 08 05 c8 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x8b8	r7 = r2 >> 1	9e 51 0e 03 01 09 20 01 03 01 20 01 f4 14		yes (literal shift right: g5i vertex, forms32)	code
+listing D3	+0x8c6	r1 = 0x3e800000	98 01 02 03 01 01 21 01 80 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x8d4	r2 = 0x00400000	98 01 04 03 01 01 21 01 40 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x8e2	r2 = r2 * r7	99 31 04 03 08 1d a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x8ea	r1 = r1 + r2	99 31 02 03 04 09 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x8f2	r2 = 0x00c00000	98 01 04 03 01 01 21 01 c0 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x900	r2 = r2 * r4	99 31 04 03 08 11 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x908	r1 = r1 + r2	99 31 02 03 04 09 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x910	r2 = 0xff400000	98 01 04 03 01 01 21 81 40 ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x91e	r2 = r2 * r4	99 31 04 03 08 11 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x926	r2 = r2 * r6	99 31 04 03 08 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x92e	r1 = r1 + r2	99 31 02 03 04 09 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x936	r2 = 0xff400000	98 01 04 03 01 01 21 81 40 ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x944	r2 = r2 * r4	99 31 04 03 08 11 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x94c	r2 = r2 * r7	99 31 04 03 08 1d a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x954	r1 = r1 + r2	99 31 02 03 04 09 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x95c	r2 = 0x00d00000	98 01 04 03 01 01 21 01 d0 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x96a	r2 = r2 * r5	99 31 04 03 08 15 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x972	r2 = r2 * r6	99 31 04 03 08 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x97a	r1 = r1 + r2	99 31 02 03 04 09 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x982	r2 = 0xbf200000	98 01 04 03 01 01 21 81 20 bf 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x990	r3 = 0x80000000	98 01 06 03 01 01 21 01 00 81 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x99e	r3 = r3 * r4	99 31 06 03 0c 11 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x9a6	r2 = r2 + r3	99 31 04 03 08 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x9ae	r4 = 0xbf200000	98 01 08 03 01 01 21 81 20 bf 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x9bc	r3 = 0x80000000	98 01 06 03 01 01 21 01 00 81 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x9ca	r3 = r3 * r5	99 31 06 03 0c 15 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x9d2	r4 = r4 + r3	99 31 08 03 10 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x9da	r5 = 0x3f800000	98 01 0a 03 01 01 21 81 80 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x9e8	r3 = 0xff000000	98 01 06 03 01 01 21 81 00 ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0x9f6	r3 = r3 * r6	99 31 06 03 0c 19 a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0x9fe	r5 = r5 + r3	99 31 0a 03 14 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0xa06	r3 = 0xff800000	98 01 06 03 01 01 21 81 80 ff 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0xa14	r3 = r3 * r7	99 31 06 03 0c 1d a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0xa1c	r5 = r5 + r3	99 31 0a 03 14 0d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0xa24	r3 = 0x01000000	98 01 06 03 01 01 21 81 00 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0xa32	r6 = r6 * r3	99 31 0c 03 18 0d a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0xa3a	r3 = 0x00800000	98 01 06 03 01 01 21 01 80 01 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0xa48	r7 = r7 * r3	99 31 0e 03 1c 0d a2 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0xa50	r3 = 0x3e800000	98 01 06 03 01 01 21 01 80 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0xa5e	r3 = r3 + r6	99 31 06 03 0c 19 a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0xa66	r3 = r3 + r7	99 31 06 03 0c 1d a1 00		yes (iadd/imul/and bank 1: g5i vertex, compute forms32)	code
+listing D3	+0xa6e	r6 = 0x3f000000	98 01 0c 03 01 01 21 81 00 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0xa7c	r7 = 0x3f800000	98 01 0e 03 01 01 21 81 80 3f 54 01 38 00		yes (mov_imm, g5i vertex + compute)	code
+listing D3	+0xa8a	vout slot 0 <- r2	1e 15 04 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D3	+0xa8e	vout slot 1 <- r4	1e 15 08 01 01 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D3	+0xa94	vout slot 2 <- r1	1e 15 02 01 02 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D3	+0xa9a	vout slot 3 <- r7	1e 15 0e 01 03 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D3	+0xaa0	vout slot 4 <- r5	1e 15 0a 01 04 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D3	+0xaa6	vout slot 5 <- r3	1e 15 06 01 05 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D3	+0xaac	vout slot 6 <- r6	1e 15 0c 01 06 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D3	+0xab2	vout slot 7 <- r7 (last: ends the task)	5e 15 0e c1 07 00		yes (temp-form vout; slots 0-3 g5i, 4-7 variant 2)	code
+listing D3	+0xac0	END (after 0xc000 padding to a 64-byte boundary, as g5w.py)	00 80		yes	code
+vertex values D3	i=0 (k=0 j=0, triangle A)	x y z w | ch0 ch1 ch2 a	bf200000 bf200000 3e800000 3f800000 3f800000 3e800000 3f000000 3f800000	x -0.6250 y -0.6250 z 0.2500 w 1.0 | colour 1.00 0.25 0.50 1.0; pixel x 6.0 y 6.0 (32x32: 16 + 16 * ndc); marker 0x600d7e50 at 0x100203fc0	emulated (our model of the proven forms)	code
+vertex values D3	i=1 (k=0 j=1, triangle A)	x y z w | ch0 ch1 ch2 a	3f200000 bf200000 3f400000 3f800000 3f800000 3e800000 3f000000 3f800000	x 0.6250 y -0.6250 z 0.7500 w 1.0 | colour 1.00 0.25 0.50 1.0; pixel x 26.0 y 6.0 (32x32: 16 + 16 * ndc); marker 0x600d7e51 at 0x100203fc4	emulated (our model of the proven forms)	code
+vertex values D3	i=2 (k=0 j=2, triangle A)	x y z w | ch0 ch1 ch2 a	bf200000 3f200000 3e800000 3f800000 3f800000 3e800000 3f000000 3f800000	x -0.6250 y 0.6250 z 0.2500 w 1.0 | colour 1.00 0.25 0.50 1.0; pixel x 6.0 y 26.0 (32x32: 16 + 16 * ndc); marker 0x600d7e52 at 0x100203fc8	emulated (our model of the proven forms)	code
+vertex values D3	i=3 (k=1 j=0, triangle B)	x y z w | ch0 ch1 ch2 a	bf200000 bf200000 3e800000 3f800000 3e800000 3f800000 3f000000 3f800000	x -0.6250 y -0.6250 z 0.2500 w 1.0 | colour 0.25 1.00 0.50 1.0; pixel x 6.0 y 6.0 (32x32: 16 + 16 * ndc); marker 0x600d7e53 at 0x100203fcc	emulated (our model of the proven forms)	code
+vertex values D3	i=4 (k=1 j=1, triangle B)	x y z w | ch0 ch1 ch2 a	3f200000 bf200000 3e800000 3f800000 3e800000 3f800000 3f000000 3f800000	x 0.6250 y -0.6250 z 0.2500 w 1.0 | colour 0.25 1.00 0.50 1.0; pixel x 26.0 y 6.0 (32x32: 16 + 16 * ndc); marker 0x600d7e54 at 0x100203fd0	emulated (our model of the proven forms)	code
+vertex values D3	i=5 (k=1 j=2, triangle B)	x y z w | ch0 ch1 ch2 a	bf200000 3f200000 3f500000 3f800000 3e800000 3f800000 3f000000 3f800000	x -0.6250 y 0.6250 z 0.8125 w 1.0 | colour 0.25 1.00 0.50 1.0; pixel x 6.0 y 26.0 (32x32: 16 + 16 * ndc); marker 0x600d7e55 at 0x100203fd4	emulated (our model of the proven forms)	code
+vertex values D3	i=6 (k=2 j=0, triangle C)	x y z w | ch0 ch1 ch2 a	bf200000 bf200000 3ec00000 3f800000 3f000000 3f000000 3f000000 3f800000	x -0.6250 y -0.6250 z 0.3750 w 1.0 | colour 0.50 0.50 0.50 1.0; pixel x 6.0 y 6.0 (32x32: 16 + 16 * ndc); marker 0x600d7e56 at 0x100203fd8	emulated (our model of the proven forms)	code
+vertex values D3	i=7 (k=2 j=1, triangle C)	x y z w | ch0 ch1 ch2 a	3f200000 bf200000 3ec00000 3f800000 3f000000 3f000000 3f000000 3f800000	x 0.6250 y -0.6250 z 0.3750 w 1.0 | colour 0.50 0.50 0.50 1.0; pixel x 26.0 y 6.0 (32x32: 16 + 16 * ndc); marker 0x600d7e57 at 0x100203fdc	emulated (our model of the proven forms)	code
+vertex values D3	i=8 (k=2 j=2, triangle C)	x y z w | ch0 ch1 ch2 a	bf200000 3f200000 3ec00000 3f800000 3f000000 3f000000 3f000000 3f800000	x -0.6250 y 0.6250 z 0.3750 w 1.0 | colour 0.50 0.50 0.50 1.0; pixel x 6.0 y 26.0 (32x32: 16 + 16 * ndc); marker 0x600d7e58 at 0x100203fe0	emulated (our model of the proven forms)	code

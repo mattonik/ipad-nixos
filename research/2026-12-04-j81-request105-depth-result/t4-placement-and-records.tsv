@@ -1,0 +1,17 @@
+object	VA / record word	size	contents or value	change for D0-D3	proven on J81?	tag
+VDM/PPP page	0x1_00231000 (BO 0)	4 KiB	g5i stream + PPP blocks (t1)	+0x064 index count; +0x158 ISPA; D1m/D2m: +0x06c..+0x088	page yes; words t5	code, capture
+programs page	0x3_00001000 (BO 1, PDS/USC base 0x3_00000000)	4 KiB	variant 2's blocks; old vertex USC +0x500..+0x643 left in place, unused	+0x400 DOUTU 0x1500 -> 0x1800; new vertex USC +0x800..+0xa81 (D0-D2, 0x282 B) / +0x800..+0xac1 (D3, 0x2c2 B); free before and after: +0x720..+0x7ff, +0xac2..+0xbff, +0xc20..+0xfff	offsets of the USC base: yes (0x1200/0x1500/0x1700 fly); 0x1800 new	code
+marker BO	0x1_00203000 (the generator's --tri BO)	4 KiB	sentinel 0xdead0001; the new vertex program stores 0x600d7e50 + i at 0x1_00203fc0 + 4i (its own mov_imm r3 = 1: the generator's +0x528 patch only touches the old program)	6 markers (D0-D2, D1m, D2m) or 9 (D3) up to +0xfe0	store form yes	code, capture
+render target	0x1_003a0000 (32x32 twiddled) / full gfx linear 1536x2048	4 KiB / 12 MiB	colour only	none	yes	code, capture
+ZLS BO	none for D0-D3	-	-	the on-chip path needs no BO, no PM or protected heap	-	orchard, inferred
+ZLS BO (optional D1z only)	0x1_01100000 (32x32) / 0x1_02000000 (full; above the texture BO 0x1_01000000)	4 KiB / 16 MiB	fill 0xdead0001 (shows what the store wrote); general heap, kind 0, page aligned (cr.xml needs 16 B, Mesa's texture view 64 B)	generator: ext_f zls words (ZLSCTL, VA, VA, 0, 0, 0) in place of the six zeros, plus one BO record; no kernel change (s8003_fill_3d already copies zls[0..4] to W+0x80..0xa0)	no	code, orchard, inferred
+TA record	W+0x3a4.. block (TE screen/tiling, TE_MTILE1/2 W+0x3b4/0x3b8, W+0x3bc), region headers 0x1_00380000, TPC	-	g5i values	none: no TA word carries depth state; the TA copies the PPP ISP words into each primitive block and the region headers/control streams only point at blocks. TA_ISP_MTILE-type words (0xf18 = 0x00040004 on the 3D side) are tile geometry only	yes (unchanged)	code, capture, orchard
+3D record W+0x3a0 block	0xf18 00040004, 0xf80 3f800000, 0xf88 00000300, 0x6d0 1f, 0x618/0x620/0x628 eot 10e0/10c0/402, 0xf38 0023000f, 0x4070 408, 0xfd8 4	-	as now	none	yes	capture
+3D record ZLS words	W+0x80..0xa0 -> 0xf48..0xf68 (copies W+0x618..0x650)	-	0	none (D1z: W+0x80 ZLSCTL, W+0x88/0x90 the BO VA)	zeros yes	code
+3D record 0xfd0	W+0x1d8 (A8X loader); A9 form W+0x138/0x6d0	-	0	none; note t7001_fill_3d zeroes W+0x138, so ext zls[5] has no effect on the A8X	zeros yes	code
+3D record ISP_AA	W+0xd0 -> 0xf30	-	0	none	yes	code
+fragment command main stream	isp_zlsctl, isp_zload_store_base, isp_stencil_load_store_base, zls_stride, sls_stride	-	0	none (ignored on the A8X path)	-	code
+fragment command main stream	isp_bgobjdepth / isp_bgobjvals / isp_ctl / event_pixel_pds_info / usc_pixel_output_ctrl	-	3f800000 / 300 / 0 (record uses 0x0023000f) / 0 (kernel writes 0x402 from eot[2] 0x202)	none	yes	code, capture
+end of tile	programs page +0x0c0/+0x0e0/+0x100/+0x280	-	colour-only PBE emit	none: depth stays in the tile buffer and is dropped at end of tile (ZLSCTL zstoreen 0, forcezstore 0); the ZLS stage still runs as now (ZLS_FINISHED, the 3D wait's 0x4000 loop)	yes	code, capture, inferred
+PM pool / free lists	ML0/ML1, FL0/FL1	as now	-	none: 2-3 triangles add a few primitive-block words	yes	code, capture
+kernel	series patches 1-14	-	-	no change needed for any variant	-	code
