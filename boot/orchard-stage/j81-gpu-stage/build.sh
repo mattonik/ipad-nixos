@@ -45,6 +45,16 @@ for v in T2 T3; do python3 "$here/../gen_j81_clear_rpl.py" /tmp/g5i-full-nc.gfx 
 DE="$here/../../../research/2026-12-04-j81-request105-depth-result/t5-depth-edit-lists.tsv"
 for v in D0 D1 D2 D1n D3 D1m D2m; do python3 "$here/../gen_j81_clear_rpl.py" $G "$here/rootfs/usr/share/j81/s$v.rpl" --tri --variant $v --edits $DE; done
 for v in D1 D3; do python3 "$here/../gen_j81_clear_rpl.py" /tmp/g5i-full-nc.gfx "$here/rootfs/usr/share/j81/s$v-full.rpl" --full --variant $v --edits $DE; done
+AE="$here/../../../research/2026-12-04-j81-request106-animation-result/t6-animation-edits.tsv"
+GEN="python3 $here/../gen_j81_clear_rpl.py"; OUT="$here/rootfs/usr/share/j81"
+$GEN $G $OUT/sA2a.rpl --tri --variant A2a --edits $AE --motion slide:6:48
+$GEN /tmp/g5i-full-nc.gfx $OUT/sA2a-full.rpl --full --variant A2a --edits $AE --motion slide:300:60
+$GEN $G $OUT/sA2.rpl --tri --variant A2 --edits $AE --motion rot:72
+$GEN /tmp/g5i-full-nc.gfx $OUT/sA2-full.rpl --full --variant A2 --edits $AE --motion rot:120
+$GEN $G $OUT/sA2T.rpl --tri --variant A2T --edits $AE --tex tw --motion rot:72
+$GEN /tmp/g5i-full-nc.gfx $OUT/sA2T-full.rpl --full --variant A2T --edits $AE --tex tw --motion rot:120
+$GEN $G $OUT/sA1c.rpl --tri --motion col:20
+$GEN $G $OUT/sA1cb.rpl --tri --variant A1c-bypass --edits $AE --motion col:20
 python3 "$here/../../j81_blit_library.py" payload blgrad /tmp/blgrad.payload
 python3 "$here/../gen_j81_compute_rpl.py" /tmp/blgrad.payload "$here/rootfs/usr/share/j81/grad.rpl" --grad
 python3 "$here/../gen_j81_ta_rpl.py" "$here/../../../research/2026-11-28-j81-request45-graphics-words-result/payloads/g1-empty-ta.gfx" "$here/rootfs/usr/share/j81/ta.rpl"

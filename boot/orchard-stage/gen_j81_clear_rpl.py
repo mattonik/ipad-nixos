@@ -27,6 +27,7 @@ def main():
     tri = "--tri" in sys.argv or full
     variant = sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else None   # request 103: apply the researcher's t5 edit list for this variant (3a, 3b-32, 3b-full, 2) to the vdm/prog pages; the clear-colour check is replaced by a dump + panel show
     texmode = sys.argv[sys.argv.index("--tex") + 1] if "--tex" in sys.argv else None   # request 104: an 8x8 RGBA8 texture BO at 0x1_01000000: tw (x on the even index bits), alt (y on the even bits), lin (rows of 8)
+    motion = sys.argv[sys.argv.index("--motion") + 1] if "--motion" in sys.argv else None   # request 106: slide:AMP:NFRAMES (viewport x offset, ping-pong AMP px), rot:NFRAMES (CPU-rotated vertices through the UBO at 0x1_00204000; variants A2/A2T), col:NFRAMES (flat colour at programs +0x460 alternating green/red)
     edits_tsv = sys.argv[sys.argv.index("--edits") + 1] if "--edits" in sys.argv else None
     kv = {}
     for l in open(gfx).read().splitlines():
@@ -63,6 +64,8 @@ def main():
             v, pg, off, old, new = l.split("\t")[:5]
             if v != variant:
                 continue
+            if full and pg == "vdm" and off == "0x17c":
+                continue   # the 32x32 viewport offset (16.0) of the A2a row; the full panel's is 768.0 and the --motion record rewrites it every frame
             buf = vdm if pg == "vdm" else prog
             o = int(off, 16)
             cur = struct.unpack_from("<I", buf, o)[0]
@@ -107,6 +110,44 @@ def main():
            (RGN_VA, rgn_sz, 0, None), (MT_VA, 0x1000, 0, None), (VH_VA, 0x1000, 0, None), (RTC_VA, 0x1000, 0, None),
            (ML0_VA, 0x10000, 1, None), (ML1_VA, 0x10000, 1, None), (FL0_VA, 0x1000, 1, None), (FL1_VA, 0x1000, 1, None),
            (OUT_VA, w * h * 4 if full else 0x1000, 0, None if full else struct.pack("<1024I", *([0xdead0001] * 1024)))]
+    anim_recs = []
+    if motion:
+        import math
+        kind, *mp = motion.split(":")
+        fdelay = 16
+        if kind == "slide":   # PPP viewport x offset (vdm +0x17c): base + a triangle wave of amplitude AMP pixels
+            amp, nf = float(mp[0]), int(mp[1])
+            base = struct.unpack("<f", struct.pack("<I", struct.unpack_from("<I", vdm, 0x17c)[0]))[0]
+            frames = b""
+            for k in range(nf):
+                ph = (k % nf) / nf
+                tri_w = 4 * abs(ph - 0.5) - 1   # -1..1..-1
+                frames += struct.pack("<f", base + amp * tri_w)
+            anim_recs.append(rec(14, struct.pack("<QIIII", VDM_VA + 0x17c, 4, nf, fdelay, 0) + frames))
+        elif kind == "rot":   # the UBO vertex fetch (A2/A2T): vertex i = {x, y, R|u, G|v} at 0x1_00204000 + 16 i; rotated about the centroid in PIXEL space
+            nf = int(mp[0])
+            sx, sy = w / 2.0, h / 2.0
+            v0 = [(-0.5, -0.5, 0.0, 0.0), (0.5, -0.5, 1.0, 0.0), (-0.5, 0.5, 0.0, 1.0)]
+            cx, cy = sum(v[0] for v in v0) / 3, sum(v[1] for v in v0) / 3
+            def verts(a):
+                o = b""
+                for (x, y, u, v) in v0:
+                    px, py = (x - cx) * sx, (y - cy) * sy
+                    rx, ry = px * math.cos(a) - py * math.sin(a), px * math.sin(a) + py * math.cos(a)
+                    o += struct.pack("<4f", rx / sx, ry / sy, u, v)
+                return o
+            ubo0 = struct.pack("<4I", 0xbf000000, 0xbf000000, 0, 0) + struct.pack("<4I", 0x3f000000, 0xbf000000, 0x3f800000, 0) + struct.pack("<4I", 0xbf000000, 0x3f000000, 0, 0x3f800000)
+            ubo_bo = (0x100204000, 0x1000, 0, ubo0)
+            frames = b"".join(verts(2 * math.pi * k / nf) for k in range(nf))
+            anim_recs.append(rec(14, struct.pack("<QIIII", 0x100204000, 48, nf, fdelay, 0) + frames))
+        elif kind == "col":
+            nf = int(mp[0])
+            g, r = struct.pack("<4f", 0, 1, 0, 1), struct.pack("<4f", 1, 0, 0, 1)
+            anim_recs.append(rec(14, struct.pack("<QIIII", PROG_VA + 0x460, 16, nf, 0, 0) + b"".join(g if k % 2 == 0 else r for k in range(nf))))
+        else:
+            raise SystemExit("unknown --motion " + motion)
+    if motion and motion.startswith("rot"):
+        bos.append(ubo_bo)
     if texmode:
         def mort(a, b):   # a on the even bits, b on the odd bits (3 bits each)
             return sum(((a >> i & 1) << (2 * i)) | ((b >> i & 1) << (2 * i + 1)) for i in range(3))
@@ -131,6 +172,7 @@ def main():
     assert len(hwa) == 0x88
     out.append(rec(5, struct.pack("<II", 0, 1) + hwa))
     out.append(rec(6, struct.pack("<I", 0)))
+    out += anim_recs
     for n in range(pairs):
         if n:
             out.append(rec(12, b""))                                 # RPL_BARRIER: the first pair is submitted and waited for

@@ -39,6 +39,7 @@ typedef unsigned long usize;
 #define SYS_write	64
 #define SYS_exit_group	94
 #define SYS_clock_gettime 113
+#define SYS_nanosleep 101
 #define SYS_munmap	215
 #define SYS_mmap	222
 
@@ -195,6 +196,9 @@ struct ts {
 	long sec, nsec;
 };
 
+struct anim_reg { u64 va; u32 fb, n, delay_ms; const u8 *data; };
+static struct anim_reg anim[4];
+static u32 nanim;
 static u32 loop_n;	/* request 106 A1: `a8-gpu-drm compute FILE N` submits the final batch N times in one VM/context (HWRT data index k % 2), printing each time */
 
 static u64 now_us(void)
@@ -222,6 +226,7 @@ enum {
 	RPL_CHECK_TA,		/* u64 va: j81 (stage C2): a geometry-only job; pass = the job retires; the dwords at va (the region headers) are printed */
 	RPL_BARRIER,		/* j81 (stage C3): submit the jobs so far as one SUBMIT_JOBS and wait for them, then go on (a second render in the same VM) */
 	RPL_CHECK_COUNTS,	/* j81: u64 va, u32 nwords, u32 v1, u32 n1, u32 v2, u32 n2: pass = n1 words equal v1 and n2 words equal v2 (the triangle's target) */
+	RPL_ANIM,		/* j81 (request 106): u64 va, u32 frame_bytes, u32 nframes, u32 delay_ms, u32 0, then nframes * frame_bytes: before frame k the CPU copies frame k % nframes to the BO at va (dsb st), the batch is submitted nframes times, each frame is shown on the panel when /tmp/j81-show exists */
 };
 
 #define MAX_BOS		64
@@ -852,6 +857,11 @@ static int replay(int triangle)
 				}
 			}
 			break;
+		case RPL_ANIM:
+			if (nanim >= 4 || len < 24 || len - 24 < (u64)rd32(d + 8) * rd32(d + 12))
+				return 2;
+			anim[nanim++] = (struct anim_reg) { .va = rd64(d), .fb = rd32(d + 8), .n = rd32(d + 12), .delay_ms = rd32(d + 16), .data = d + 24 };
+			break;
 		case RPL_CHECK_COUNTS:
 			cnt_va = rd64(d);
 			cnt_nwords = rd32(d + 8);
@@ -869,19 +879,48 @@ static int replay(int triangle)
 	if (!njobs || ctx_type < 0 || !check_va || (!ta_only && !counts && triangle != (check_count == 0)))
 		return 2;
 
-	if (submit_batch(jobs, njobs, ta_only, triangle))
-		return 1;
-	for (i = 1; i < loop_n; i++) {	/* frames 1..N-1: the same jobs again (one VM, context, HWRT set), data index alternating */
-		u32 j;
+	{
+		u32 nfr = loop_n ? loop_n : 1, a, j;
 
-		for (j = 0; j < njobs; j++)
-			if (jobs[j].type != DRM_PVR_JOB_TYPE_COMPUTE)
-				jobs[j].hwrt.data_index = i & 1;
-		puts_("frame ");
-		putu(i);
-		putch(' ');
-		if (submit_batch(jobs, njobs, ta_only, triangle))
-			return 1;
+		for (a = 0; a < nanim; a++)
+			if (anim[a].n > nfr)
+				nfr = anim[a].n;
+		for (i = 0; i < nfr; i++) {	/* frame loop: one VM, context and HWRT set; the CPU rewrites the animated BO ranges between frames (after the previous frame's fence) */
+			for (a = 0; a < nanim; a++) {
+				struct bo *ab = bo_at(anim[a].va, anim[a].fb);
+
+				if (!ab || !ab->map)
+					return 2;
+				memcpy(ab->map + (anim[a].va - ab->va), anim[a].data + (u64)(i % anim[a].n) * anim[a].fb, anim[a].fb);
+			}
+			__asm__ volatile("dsb st" ::: "memory");
+			if (loop_n || nanim)
+				for (j = 0; j < njobs; j++)
+					if (jobs[j].type != DRM_PVR_JOB_TYPE_COMPUTE)
+						jobs[j].hwrt.data_index = i & 1;
+			if (i) {
+				puts_("frame ");
+				putu(i);
+				putch(' ');
+			}
+			if (submit_batch(jobs, njobs, ta_only, triangle))
+				return 1;
+			if (nanim && counts && i + 1 < nfr) {	/* show every frame but the last (the counts branch below shows the last one) */
+				struct bo *fb = bo_at(cnt_va, 4ull * cnt_nwords);
+
+				if (fb && fb->map) {
+					if (cnt_nwords == 1024)
+						show_on_panel((const u8 *)(fb->map + (cnt_va - fb->va)));
+					else if (cnt_nwords == 1536u * 2048u)
+						show_full(fb->map + (cnt_va - fb->va));
+				}
+				if (anim[0].delay_ms) {
+					struct ts d_ = { anim[0].delay_ms / 1000, (anim[0].delay_ms % 1000) * 1000000ll };
+
+					sys3(SYS_nanosleep, (long)&d_, 0, 0);
+				}
+			}
+		}
 	}
 
 	if (counts) {
