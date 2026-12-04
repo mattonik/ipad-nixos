@@ -19,6 +19,7 @@
  */
 #include <linux/types.h>
 #include <drm/drm.h>
+#include <drm/drm_mode.h>
 #include <drm/pvr_drm.h>
 
 typedef unsigned long uintptr_t;	/* for DRM_PVR_OBJ_ARRAY() */
@@ -676,6 +677,158 @@ static void show_full(u8 *img)
 	puts_("show: full panel written to /dev/fb0\n");
 }
 
+
+/*
+ * j81 (request 107/106): `a8-gpu-drm kms FILE.rpl N` renders the replay N times (anim records as in the loop mode) straight into two
+ * scanout buffers of the adbe display driver and flips between them at the frame boundary: two dumb buffers (CMA, 1536x2048 XRGB8888)
+ * are created on /dev/dri/cardN (driver "adbe"), exported as dma-bufs, imported into powervr and mapped at KVA0/KVA1; the programs
+ * page's render-target address (+0x100, u64) is switched per frame; the first frame goes out with SETCRTC (the mode of the connector),
+ * the others with PAGE_FLIP + event; frame i+1 waits for the event of flip i, so the loop runs at the panel's refresh rate.
+ */
+#define KMS_W		1536
+#define KMS_H		2048
+#define KVA0		0x102000000ull
+#define KVA1		0x102c00000ull
+#define PROG_BO_VA	0x300001000ull
+static int kms, kfd = -1;
+static u32 kcrtc, kconn, kfb[2], khandle[2], kpitch;
+static u64 kva[2] = { KVA0, KVA1 };
+static struct drm_mode_modeinfo kmode;
+static u64 kms_t_first, kms_t_prev, kms_dt_min = ~0ull, kms_dt_max, kms_events;
+
+static int kms_open_card(void)
+{
+	static const char *const nodes[] = { "/dev/dri/card0", "/dev/dri/card1", "/dev/dri/card2", "/dev/dri/card3" };
+	unsigned int i;
+
+	for (i = 0; i < sizeof(nodes) / sizeof(nodes[0]); i++) {
+		char name[16] = { 0 };
+		struct drm_version v = { .name = name, .name_len = sizeof(name) - 1 };
+		int f = (int)sys6(SYS_openat, AT_FDCWD, (long)nodes[i], O_RDWR | O_CLOEXEC, 0, 0, 0);
+
+		if (f < 0)
+			continue;
+		if (!sys3(SYS_ioctl, f, DRM_IOCTL_VERSION, &v) && streq(name, "adbe"))
+			return f;
+		sys3(SYS_close, f, 0, 0);
+	}
+	return -19;
+}
+
+static int kms_setup(void)
+{
+	u32 fbs[8] = { 0 }, crtcs[8] = { 0 }, conns[8] = { 0 }, encs[8] = { 0 };
+	struct drm_mode_card_res res = {
+		.fb_id_ptr = (u64)fbs, .crtc_id_ptr = (u64)crtcs, .connector_id_ptr = (u64)conns, .encoder_id_ptr = (u64)encs,
+		.count_fbs = 8, .count_crtcs = 8, .count_connectors = 8, .count_encoders = 8,
+	};
+	struct drm_mode_get_connector gc = { 0 };
+	int k;
+
+	kfd = kms_open_card();
+	if (kfd < 0) {
+		puts_("kms: no adbe card node\n");
+		return 2;
+	}
+	sys3(SYS_ioctl, kfd, DRM_IOCTL_SET_MASTER, 0);
+	if (sys3(SYS_ioctl, kfd, DRM_IOCTL_MODE_GETRESOURCES, &res) < 0 || !res.count_crtcs || !res.count_connectors) {
+		puts_("kms: GETRESOURCES failed\n");
+		return 2;
+	}
+	kcrtc = crtcs[0];
+	kconn = conns[0];
+	gc.connector_id = kconn;
+	gc.modes_ptr = (u64)&kmode;
+	gc.count_modes = 1;
+	if (sys3(SYS_ioctl, kfd, DRM_IOCTL_MODE_GETCONNECTOR, &gc) < 0 || !gc.count_modes || kmode.hdisplay != KMS_W || kmode.vdisplay != KMS_H) {
+		puts_("kms: GETCONNECTOR failed or the mode is not 1536x2048\n");
+		return 2;
+	}
+	for (k = 0; k < 2; k++) {
+		struct drm_mode_create_dumb cd = { .width = KMS_W, .height = KMS_H, .bpp = 32 };
+		struct drm_prime_handle ph = { 0 };
+		struct drm_prime_handle ih = { 0 };
+		struct drm_mode_fb_cmd2 fb = { .width = KMS_W, .height = KMS_H, .pixel_format = 0x34325258 /* XR24 */ };
+		struct drm_pvr_ioctl_vm_map_args m;
+
+		if (sys3(SYS_ioctl, kfd, DRM_IOCTL_MODE_CREATE_DUMB, &cd) < 0) {
+			puts_("kms: CREATE_DUMB failed (CMA?)\n");
+			return 2;
+		}
+		kpitch = cd.pitch;
+		khandle[k] = cd.handle;
+		ph.handle = cd.handle;
+		ph.flags = O_CLOEXEC | 2;	/* DRM_RDWR */
+		if (sys3(SYS_ioctl, kfd, DRM_IOCTL_PRIME_HANDLE_TO_FD, &ph) < 0) {
+			puts_("kms: PRIME_HANDLE_TO_FD failed\n");
+			return 2;
+		}
+		ih.fd = ph.fd;
+		if (sys3(SYS_ioctl, fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &ih) < 0) {
+			puts_("kms: powervr PRIME_FD_TO_HANDLE failed\n");
+			return 2;
+		}
+		m = (struct drm_pvr_ioctl_vm_map_args) { .vm_context_handle = vm, .device_addr = kva[k], .handle = ih.handle, .size = cd.size };
+		if (ioc(DRM_IOCTL_PVR_VM_MAP, &m, "VM_MAP (imported scanout buffer)"))
+			return 2;
+		fb.handles[0] = cd.handle;
+		fb.pitches[0] = cd.pitch;
+		if (sys3(SYS_ioctl, kfd, DRM_IOCTL_MODE_ADDFB2, &fb) < 0) {
+			puts_("kms: ADDFB2 failed\n");
+			return 2;
+		}
+		kfb[k] = fb.fb_id;
+		puts_("kms: scanout buffer ");
+		putu(k);
+		puts_(": pitch ");
+		putu(cd.pitch);
+		puts_(" size ");
+		putu(cd.size);
+		puts_(" fb ");
+		putu(fb.fb_id);
+		puts_(" mapped in the GPU\n");
+	}
+	return 0;
+}
+
+/* wait for the next flip-complete event and keep the interval statistics */
+static int kms_wait_flip(void)
+{
+	u8 buf[256];
+
+	for (;;) {
+		long r = sys3(SYS_read, kfd, buf, sizeof(buf));
+		u32 off = 0;
+
+		if (r <= 0)
+			return 1;
+		while (off + 8 <= (u32)r) {
+			u32 type = rd32(buf + off), len = rd32(buf + off + 4);
+
+			if (type == 2 && len >= 32) {	/* DRM_EVENT_FLIP_COMPLETE: drm_event_vblank */
+				u64 t = (u64)rd32(buf + off + 16) * 1000000ull + rd32(buf + off + 20);
+
+				if (kms_t_prev) {
+					u64 dt = t - kms_t_prev;
+
+					if (dt < kms_dt_min)
+						kms_dt_min = dt;
+					if (dt > kms_dt_max)
+						kms_dt_max = dt;
+				} else {
+					kms_t_first = t;
+				}
+				kms_t_prev = t;
+				kms_events++;
+				return 0;
+			}
+			if (!len)
+				break;
+			off += len;
+		}
+	}
+}
+
 static int replay(int triangle)
 {
 	struct drm_pvr_job jobs[MAX_JOBS];
@@ -885,6 +1038,8 @@ static int replay(int triangle)
 		for (a = 0; a < nanim; a++)
 			if (anim[a].n > nfr)
 				nfr = anim[a].n;
+		if (kms && kms_setup())
+			return 2;
 		for (i = 0; i < nfr; i++) {	/* frame loop: one VM, context and HWRT set; the CPU rewrites the animated BO ranges between frames (after the previous frame's fence) */
 			for (a = 0; a < nanim; a++) {
 				struct bo *ab = bo_at(anim[a].va, anim[a].fb);
@@ -892,6 +1047,15 @@ static int replay(int triangle)
 				if (!ab || !ab->map)
 					return 2;
 				memcpy(ab->map + (anim[a].va - ab->va), anim[a].data + (u64)(i % anim[a].n) * anim[a].fb, anim[a].fb);
+			}
+			if (kms) {	/* render into scanout buffer i & 1: it is free once the flip of frame i - 1 has completed */
+				struct bo *pb = bo_at(PROG_BO_VA, 0x1000);
+
+				if (!pb || !pb->map)
+					return 2;
+				if (i >= 2 && kms_wait_flip())
+					return 1;
+				memcpy(pb->map + (PROG_BO_VA - pb->va) + 0x100, &kva[i & 1], 8);
 			}
 			__asm__ volatile("dsb st" ::: "memory");
 			if (loop_n || nanim)
@@ -905,6 +1069,25 @@ static int replay(int triangle)
 			}
 			if (submit_batch(jobs, njobs, ta_only, triangle))
 				return 1;
+			if (kms) {
+				if (i == 0) {
+					struct drm_mode_crtc c = { .set_connectors_ptr = (u64)&kconn, .count_connectors = 1, .crtc_id = kcrtc,
+								   .fb_id = kfb[0], .mode_valid = 1, .mode = kmode };
+
+					if (sys3(SYS_ioctl, kfd, DRM_IOCTL_MODE_SETCRTC, &c) < 0) {
+						puts_("kms: SETCRTC failed (not DRM master?)\n");
+						return 1;
+					}
+				} else {
+					struct drm_mode_crtc_page_flip pf = { .crtc_id = kcrtc, .fb_id = kfb[i & 1], .flags = DRM_MODE_PAGE_FLIP_EVENT };
+
+					if (sys3(SYS_ioctl, kfd, DRM_IOCTL_MODE_PAGE_FLIP, &pf) < 0) {
+						puts_("kms: PAGE_FLIP failed\n");
+						return 1;
+					}
+				}
+				continue;
+			}
 			if (nanim && counts && i + 1 < nfr) {	/* show every frame but the last (the counts branch below shows the last one) */
 				struct bo *fb = bo_at(cnt_va, 4ull * cnt_nwords);
 
@@ -923,6 +1106,23 @@ static int replay(int triangle)
 		}
 	}
 
+	if (kms) {
+		struct ts hold = { 3, 0 };
+
+		if (kms_events && kms_wait_flip() == 0 && kms_events > 1) {	/* the last flip */
+			puts_("kms: ");
+			putu(kms_events);
+			puts_(" flip events, interval min ");
+			putu(kms_dt_min);
+			puts_(" us max ");
+			putu(kms_dt_max);
+			puts_(" us, average ");
+			putu((kms_t_prev - kms_t_first) / (kms_events - 1));
+			puts_(" us\nRESULT kms DONE\n");
+		}
+		sys3(SYS_nanosleep, (long)&hold, 0, 0);	/* keep the last frame up for a moment */
+		return 0;
+	}
 	if (counts) {
 		struct bo *b = bo_at(cnt_va, 4ull * cnt_nwords);
 		u32 n, c1 = 0, c2 = 0;
@@ -1041,6 +1241,10 @@ static int main_(int argc, char **argv)
 			v = v * 10 + (u32)(*a++ - '0');
 		loop_n = v;
 		argc--;
+	}
+	if (argc >= 2 && streq(argv[1], "kms")) {
+		kms = 1;
+		argv[1] = (char *)"compute";
 	}
 	if (argc < 2 || (!streq(argv[1], "info") && argc < 3)) {
 		puts_("usage: a8-gpu-drm compute|triangle FILE.rpl | info | dry compute|triangle FILE.rpl\n");
