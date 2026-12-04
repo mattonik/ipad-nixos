@@ -4,6 +4,10 @@
 
 Boot NixOS on old iPads (2011-2017, A5–A11 chips) via checkm8 bootrom exploit, turning e-waste into usable Linux machines.
 
+## Status (2026-12-04, evening): NixOS runs on Orchard's kernel with GPU, display, Wi-Fi and touch
+
+The NixOS-in-RAM system boots on **Orchard's kernel** (our GPU series + the J81 display DT patch) through `boot/orchard-stage/j81-nixos` (custom PID 1: USB serial + Ethernet, stage-1 hand-off, `nixos/ipad-air2-orchard.nix`). From inside NixOS: GPU renders, KMS flips at 60.0 Hz, Wi-Fi scans (Orchard's firmware names), Bluetooth hci0, battery, backlight, light sensor, and the touch-driven cube follows a finger smoothly. Orchard already supports J81 (its device description comes from this project's port), so the old Hoolock kernel patches are legacy. Open: audio (no sound card), a root on internal storage (the floe system is 1.74 GB, too big for RAM; Martin allowed internal storage 2026-12-04, the NAND user area is one 119 GiB APFS container: shrink it with Orchard's resize-apfs, nothing written yet), Orchard's Mesa A8 Vulkan on J81, the display and GPU PRs. See `research/2026-12-04-j81-stage-c10-kms-results.md`, `research/2026-12-04-gpu-other-chips-survey.md`, `kernel/orchard-gpu-series/PR-DRAFT*.md`.
+
 ## Status (2026-12-04): GPU rendering and display scanout work on the iPad Air 2
 
 Orchard's `pvr_apple` DRM driver (series patches 1-15, branch `j81-series` of `~/Work/Sandbox/orchardlinux/linux-main-gpu`, not pushed upstream) drives the A8X GPU: flat, Gouraud, textured and depth-tested triangles, rotating cubes, hardening (hangs recover, no leaks seen), and Orchard's `adbe` display driver scans the GPU's frames out at 60.0 Hz without a CPU copy. A touch-driven textured cube (`j81-touch-demo`) follows a finger. Summary, how to reproduce and open items: `research/2026-12-04-j81-gpu-display-summary.md`; stage notes in `boot/orchard-stage/README.md`. Private firmware (GPU LDR, touch firmware) and the payload images stay out of git (`firmware/`, `artifacts/live/`).
