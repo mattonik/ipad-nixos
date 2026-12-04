@@ -13,4 +13,6 @@ cp "$here/init" "$O/j81-nixos/init"
 cp "$here/nixos-handoff" "$O/j81-nixos/rootfs/usr/bin/nixos-handoff"
 chmod 755 "$O/j81-nixos/init" "$O/j81-nixos/rootfs/usr/bin/nixos-handoff"
 echo "http://172.16.42.2:8000/" > "$O/j81-nixos/rootfs/etc/j81-nixos-url" 2>/dev/null || { mkdir -p "$O/j81-nixos/rootfs/etc"; echo "http://172.16.42.2:8000/" > "$O/j81-nixos/rootfs/etc/j81-nixos-url"; }
+mkdir -p "$O/j81-nixos/rootfs/root/.ssh"   # the public key only (sshd's second place to look; the hand-off copies /root/.ssh into the new root)
+cp "$here/../../ssh/authorized_keys" "$O/j81-nixos/rootfs/root/.ssh/authorized_keys"
 echo "staged $O/j81-nixos"

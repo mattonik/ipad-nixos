@@ -111,6 +111,26 @@
         "type": "github"
       }
     },
+    "flow": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796381314,
+        "narHash": "sha256-jCY+VN79oYO3QgxmtN7lTlZUsN6n5C8YS3Qg9DELpxE=",
+        "owner": "mattonik",
+        "repo": "flow",
+        "rev": "c8942e88edab4e43b5398690ee84f4712b40e4cb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mattonik",
+        "repo": "flow",
+        "type": "github"
+      }
+    },
     "git-hooks": {
       "inputs": {
         "flake-compat": [
@@ -427,6 +447,7 @@
     "root": {
       "inputs": {
         "devenv": "devenv",
+        "flow": "flow",
         "hoolockDocs": "hoolockDocs",
         "hoolockLinux": "hoolockLinux",
         "hoolockLinuxAns1": "hoolockLinuxAns1",

@@ -3,6 +3,11 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Floe (formerly Flow): the NixOS + niri + Quickshell session (https://github.com/mattonik/flow), used by nixos/ipad-air2-floe.nix
+    flow = {
+      url = "github:mattonik/flow";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Separately pinned, newer nixpkgs used only for the macOS Linux-builder
     # VM package (darwin.linux-builder-vz) -- the main `nixpkgs` input above
     # predates that package's addition to nixpkgs. Kept independent so
@@ -4383,6 +4388,14 @@
       nixosConfigurations.ipad-air2-ram = nixpkgs.lib.nixosSystem {
         modules = [ ./nixos/ipad-air2-ram.nix ];
       };
+      # The RAM system for Orchard's kernel (j81-nixos payload): ipad-air2-ram plus a root shell on the USB serial port (nixos/ipad-air2-orchard.nix).
+      nixosConfigurations.ipad-air2-orchard = nixpkgs.lib.nixosSystem {
+        modules = [ ./nixos/ipad-air2-orchard.nix ];
+      };
+      # The RAM system with the Floe session (niri + Quickshell) on top: measurement and bring-up target, nixos/ipad-air2-floe.nix.
+      nixosConfigurations.ipad-air2-floe = nixpkgs.lib.nixosSystem {
+        modules = [ inputs.flow.nixosModules.default ./nixos/ipad-air2-floe.nix ];
+      };
 
       # The RAM system's pieces for the stage-1 hand-off (boot/nixos-handoff.sh): the toplevel and a zstd squashfs of its closure, root = the store paths (make-squashfs layout).
       # Built on the aarch64 builder: nix build .#packages.aarch64-linux.ipad-air2-ram-rootfs -o artifacts/live/gcroot-nixos-ram-rootfs
@@ -4426,6 +4439,31 @@
           ln -s ${self.packages.aarch64-linux.ipad-air2-ram-rootfs-gzip} $out/root.squashfs
           echo ${builtins.unsafeDiscardStringContext (toString ramSystem.config.system.build.toplevel)} > $out/toplevel
         '';
+        # The Orchard-kernel RAM system as a gzip squashfs plus the served directory (the same pieces as ipad-air2-ram-serve-gzip).
+        # nix build .#packages.aarch64-linux.ipad-air2-orchard-serve-gzip -o artifacts/live/gcroot-nixos-orchard-serve-gzip
+        ipad-air2-orchard-rootfs-gzip = ramSystem.pkgs.callPackage "${nixpkgs}/nixos/lib/make-squashfs.nix" {
+          fileName = "root";
+          storeContents = [ self.nixosConfigurations.ipad-air2-orchard.config.system.build.toplevel ];
+          comp = "gzip -Xcompression-level 9";
+        };
+        ipad-air2-orchard-serve-gzip = ramSystem.pkgs.runCommand "ipad-air2-orchard-serve-gzip" { } ''
+          mkdir -p $out
+          ln -s ${self.packages.aarch64-linux.ipad-air2-orchard-rootfs-gzip} $out/root.squashfs
+          echo ${builtins.unsafeDiscardStringContext (toString self.nixosConfigurations.ipad-air2-orchard.config.system.build.toplevel)} > $out/toplevel
+        '';
+        # The Floe variant (nixos/ipad-air2-floe.nix): the toplevel, and its squashfs in both compressions, to measure the closure against the iPad's 2 GB of RAM.
+        # nix build .#packages.aarch64-linux.ipad-air2-floe-rootfs-gzip -o artifacts/live/gcroot-nixos-floe-rootfs-gzip
+        ipad-air2-floe-toplevel = self.nixosConfigurations.ipad-air2-floe.config.system.build.toplevel;
+        ipad-air2-floe-rootfs-gzip = ramSystem.pkgs.callPackage "${nixpkgs}/nixos/lib/make-squashfs.nix" {
+          fileName = "root";
+          storeContents = [ self.nixosConfigurations.ipad-air2-floe.config.system.build.toplevel ];
+          comp = "gzip -Xcompression-level 9";
+        };
+        ipad-air2-floe-rootfs = ramSystem.pkgs.callPackage "${nixpkgs}/nixos/lib/make-squashfs.nix" {
+          fileName = "root";
+          storeContents = [ self.nixosConfigurations.ipad-air2-floe.config.system.build.toplevel ];
+          comp = "zstd -Xcompression-level 19";
+        };
       };
 
       # macOS remote Linux builder used for every x86_64-linux/aarch64-linux
