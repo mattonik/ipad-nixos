@@ -12,3 +12,6 @@ Payload `artifacts/live/private/stage-c10-payload-20261204/linux.bin` (sha256 8a
 
 ## Cube through KMS (same boot)
 `a8-gpu-drm kms sCube-full.rpl 600` (rotating textured depth-tested cube, CPU-written vertex table per frame): **599 flip events, interval min 16659 us, max 16689 us, average 16667 us** = 60.0 Hz with no missed refresh in 10 s (a miss would show as ~33333 us); GPU time 4.56 ms average per frame (the 523 ms maximum is the first frame after idle); no adbe/powervr/DART messages. End to end the picture path is now GPU -> scanout buffer -> flip, no CPU copy; the previous /dev/fb0 copy path gave ~30 fps.
+
+## Touch-driven cube (stage C11)
+apple_z2 loads in the C10 payload once the touch firmware is on the iPad (`/lib/firmware/apple/j81-fwstart.z2fw` sent over serial): `iPad5,3 Touchscreen` registers as event2, `apple-z2-irq` on GPIO 84, 349104 bytes of input events in 30 s of touching. `touchcube` (boot/orchard-stage/j81-gpu-stage/src/touchcube.c) turns the events into a rotating cube (drag + inertia, pinch zoom, Home quits) and writes the vertex table to /tmp/cube.vtx; the runner (`kms FILE N LIVE`) reads it each frame. Result (Martin, live): the cube follows the finger; 5351 frames after ~90 s with no adbe/powervr/z2 error in dmesg.

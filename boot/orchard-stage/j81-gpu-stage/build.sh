@@ -27,6 +27,13 @@ PATH=$HOME/.local/bin:$PATH podman run --rm --network none -v "$ksrc":/src:ro -v
     -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mgeneral-regs-only -D__user= -D__EXPORTED_HEADERS__ \
     --ld-path=/usr/bin/ld.lld-19 -Wl,--build-id=none -I/src/arch/arm64/include/uapi -I/src/include/uapi \
     -o /work/rootfs/usr/bin/a8-gpu-drm /work/src/a8-gpu-drm.c
+PATH=$HOME/.local/bin:$PATH podman run --rm --network none -v "$here":/work:rw \
+  localhost/orchard-hardware-kernel-toolchain:bookworm \
+  clang-19 --target=aarch64-linux-gnu -O2 -Wall -Werror -ffreestanding -fno-builtin -nostdlib -static \
+    -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables \
+    --ld-path=/usr/bin/ld.lld-19 -Wl,--build-id=none \
+    -o /work/rootfs/usr/bin/touchcube /work/src/touchcube.c
+chmod 755 "$here/rootfs/usr/bin/touchcube"
 python3 "$here/../gen_j81_compute_rpl.py" "$lib" "$here/rootfs/usr/share/j81/compute.rpl" 1
 python3 "$here/../gen_j81_clear_rpl.py" "$here/../../../research/2026-11-28-j81-request45-graphics-words-result/payloads/g2-clear32.gfx" "$here/rootfs/usr/share/j81/clear.rpl"
 python3 "$here/../gen_j81_clear_rpl.py" "$here/../../../research/2026-11-28-j81-request45-graphics-words-result/payloads/g2-clear32.gfx" "$here/rootfs/usr/share/j81/clear2.rpl" --pairs 2

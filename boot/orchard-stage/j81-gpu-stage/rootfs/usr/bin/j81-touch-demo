@@ -1,0 +1,9 @@
+#!/bin/sh
+# Touch-driven cube demo (2026-12-04): the A8X GPU renders a textured, depth-tested cube straight into adbe's scanout buffers at 60 Hz;
+# one finger rotates it (with inertia), two fingers pinch-zoom, the Home button quits.
+# usage: j81-touch-demo [FRAMES]   (default 1000000; needs the adbe display driver, apple_z2 and /lib/firmware/apple/j81-fwstart.z2fw)
+grep -q '^powervr ' /proc/modules || j81-gpu-stage b > /dev/null 2>&1
+grep -q '^apple_z2 ' /proc/modules || modprobe apple_z2 || { echo "apple_z2 did not load (is /lib/firmware/apple/j81-fwstart.z2fw there?)"; exit 1; }
+rm -f /tmp/cube.vtx
+touchcube /tmp/cube.vtx &
+exec a8-gpu-drm kms /usr/share/j81/sCube-full.rpl ${1:-1000000} /tmp/cube.vtx

@@ -691,6 +691,8 @@ static void show_full(u8 *img)
 #define KVA1		0x102c00000ull
 #define PROG_BO_VA	0x300001000ull
 static int kms, kfd = -1;
+static const char *live_path;	/* `kms FILE N LIVE`: the animated BO range of anim record 0 is read from this file before every frame (1152 B table + a u32 quit flag), written by touchcube */
+static int live_fd = -1;
 static u32 kcrtc, kconn, kfb[2], khandle[2], kpitch;
 static u64 kva[2] = { KVA0, KVA1 };
 static struct drm_mode_modeinfo kmode;
@@ -1038,6 +1040,13 @@ static int replay(int triangle)
 		for (a = 0; a < nanim; a++)
 			if (anim[a].n > nfr)
 				nfr = anim[a].n;
+		if (live_path) {
+			live_fd = (int)sys6(SYS_openat, AT_FDCWD, (long)live_path, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+			if (live_fd < 0) {
+				puts_("kms: cannot open the live file\n");
+				return 2;
+			}
+		}
 		if (kms && kms_setup())
 			return 2;
 		for (i = 0; i < nfr; i++) {	/* frame loop: one VM, context and HWRT set; the CPU rewrites the animated BO ranges between frames (after the previous frame's fence) */
@@ -1047,6 +1056,17 @@ static int replay(int triangle)
 				if (!ab || !ab->map)
 					return 2;
 				memcpy(ab->map + (anim[a].va - ab->va), anim[a].data + (u64)(i % anim[a].n) * anim[a].fb, anim[a].fb);
+			}
+			if (live_fd >= 0 && nanim) {	/* live data (touch demo): table + quit flag from the file */
+				u8 lv[1160];
+				struct bo *lb = bo_at(anim[0].va, anim[0].fb);
+				long lr = sys6(67 /* pread64 */, live_fd, (long)lv, anim[0].fb + 4, 0, 0, 0);
+
+				if (lb && lb->map && lr == (long)(anim[0].fb + 4)) {
+					memcpy(lb->map + (anim[0].va - lb->va), lv, anim[0].fb);
+					if (rd32(lv + anim[0].fb))
+						break;	/* quit requested */
+				}
 			}
 			if (kms) {	/* render into scanout buffer i & 1: it is free once the flip of frame i - 1 has completed */
 				struct bo *pb = bo_at(PROG_BO_VA, 0x1000);
@@ -1233,6 +1253,14 @@ static int main_(int argc, char **argv)
 		argv++;
 		argc--;
 	}
+	if (argc >= 2 && streq(argv[1], "kms")) {
+		kms = 1;
+		argv[1] = (char *)"compute";
+		if (argc == 5) {	/* kms FILE N LIVE */
+			live_path = argv[4];
+			argc--;
+		}
+	}
 	if (argc == 4 && !dry) {
 		const char *a = argv[3];
 		u32 v = 0;
@@ -1241,10 +1269,6 @@ static int main_(int argc, char **argv)
 			v = v * 10 + (u32)(*a++ - '0');
 		loop_n = v;
 		argc--;
-	}
-	if (argc >= 2 && streq(argv[1], "kms")) {
-		kms = 1;
-		argv[1] = (char *)"compute";
 	}
 	if (argc < 2 || (!streq(argv[1], "info") && argc < 3)) {
 		puts_("usage: a8-gpu-drm compute|triangle FILE.rpl | info | dry compute|triangle FILE.rpl\n");
