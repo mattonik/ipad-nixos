@@ -1,0 +1,52 @@
+node	resource	ADT value (J81)	Linux value (patch 0001 on Orchard main t7001.dtsi / t7001-j81.dts)	source	tag
+disp0	compatible	adbe0,t7000	"apple,t7000-display-pipe" (patch 0002: "apple,t7001-display-pipe", "apple,t7000-display-pipe")	ADT; adbe_of_match; apple,s8000-display-pipe.yaml	capture / code
+disp0	reg[0] ADP	arm-io + 0x6200000, 0x100000	<0x2 0x06200000 0x0 0x100000> "adp"	ADT; Orchard t7000.dtsi	capture / code
+disp0	reg[1]	arm-io + 0x6400000, 0x8000	not described (A9 name disp-a)	ADT; A9 binding example	capture / code
+disp0	reg[2]	arm-io + 0x6440000, 0x8000	not described (disp-b)	ADT; A9 binding	capture / code
+disp0	reg[3]	arm-io + 0x6480000, 0x8000	not described (disp-c)	ADT; A9 binding	capture / code
+disp0	reg[4]	arm-io + 0x64c0000, 0x8000	not described (disp-d)	ADT; A9 binding	capture / code
+disp0	reg[5]	arm-io + 0x6500000, 0x1c	not described (side)	ADT; A9 binding	capture / code
+disp0	reg dart0	(dart-disp0 reg[0]) 0x6304000, 0x4000	<0x2 0x06304000 0x0 0x4000> "dart0" (read only by adbe)	ADT dart-disp0	capture / code
+disp0	reg dart1	(dart-disp0 reg[1]) 0x6300000, 0x4000	<0x2 0x06300000 0x0 0x4000> "dart1" (read only by adbe)	ADT dart-disp0	capture / code
+disp0	reg dp	(displayport reg) 0x6700000, 0x1000	<0x2 0x06700000 0x0 0x1000> "dp" (names the connector eDP; mapped only with apple,lcd-ldo-gpios)	ADT displayport; Orchard t7000-mini4.dtsi	capture / orchard
+disp0	interrupt-parent	0x18 (AIC)	<&aic>	ADT; Orchard nodes	capture / code
+disp0	interrupts[0]	0x67	<AIC_IRQ 103 IRQ_TYPE_LEVEL_HIGH> (requested: vblank, packet applied, errors)	ADT; adbe_probe platform_get_irq(pdev, 0); binding	capture / code
+disp0	interrupts[1]	0x6c	<AIC_IRQ 108 IRQ_TYPE_LEVEL_HIGH> (unused; binding: back-end interrupt)	ADT; binding	capture / code
+disp0	interrupts[2]	0x6d	<AIC_IRQ 109 IRQ_TYPE_LEVEL_HIGH> (unused)	ADT	capture
+disp0	interrupts[3]	0x6e	<AIC_IRQ 110 IRQ_TYPE_LEVEL_HIGH> (unused)	ADT	capture
+disp0	interrupts[4]	0x6f	<AIC_IRQ 111 IRQ_TYPE_LEVEL_HIGH> (unused)	ADT	capture
+disp0	trigger type	not in the ADT	IRQ_TYPE_LEVEL_HIGH, as on every Orchard A8 node	Orchard t7000.dtsi	orchard / inferred
+disp0	power-gates	0x70 (gate 112, DISP0-V; dependency 28 DISP0; PMGR state 86)	power-domains[0] = <&ps_disp0> (0x202b0, parent ps_disp_busmux 0x202a8)	ADT; iOS 8.1 device-clocks capture; t7001-pmgr.dtsi	capture / code
+disp0	second domain (link)	displayport power-gates 0x72 (gate 114)	power-domains[1] = <&ps_dp> (0x202b8 on the T7001, parent ps_disp0)	ADT; t7001-pmgr.dtsi; mini 4 commit ad891924ddaa (gate 114 = ps_dp)	capture / code / orchard (gate-to-state mapping unknown)
+disp0	clock-gates	0x70, 0x76, 0x74	none (no clocks property; iBoot leaves them on)	ADT; Orchard A8 nodes	capture / orchard
+disp0	clock-ids	0x11d, 0x11c	none	ADT	capture
+disp0	iommu-parent	0x5c (mapper-disp0)	scanout { iommus = <&disp0_dart 0..3>; apple,dart-deferred-attach; }	ADT; Orchard t7000.dtsi	capture / code
+disp0	dot-pitch	0x108 (264 ppi)	adbe_panels_t7001 {1536, 2048, 148, 197} (patch 0002)	ADT	capture / inferred
+disp0	display-default-color, function-frame_swap, function-lcd_enable, function-clpc_enabled	present	none (iOS functions)	ADT	capture
+disp0	status	-	"disabled" in t7001.dtsi, "okay" in t7001-j81.dts	patch 0001	inferred
+dart-disp0	compatible	dart,t7001; dart,s5l8960x	"apple,t7000-dart", "apple,s5l8960x-dart" (as pcie_dart1 in t7001.dtsi; apple_dart_fault_count needs the s5l8960x string)	ADT; apple-dart.c match table and apple_dart_fault_count	capture / code
+dart-disp0	reg[0]	0x6304000, 0x4000	<0x2 0x06304000 0x0 0x4000> "dart"	ADT	capture
+dart-disp0	reg[1]	0x6300000, 0x4000	<0x2 0x06300000 0x0 0x4000> "smmu"	ADT; smmu-present 1	capture
+dart-disp0	interrupts	0x6a, 0x6b	<AIC_IRQ 106 IRQ_TYPE_LEVEL_HIGH>, <AIC_IRQ 107 IRQ_TYPE_LEVEL_HIGH>; interrupt-names "dart", "smmu"	ADT	capture / code
+dart-disp0	power-gates / clock-gates	0x24 / 0x24 (gate 36)	power-domains = <&ps_disp0> (TODO verify)	ADT; Orchard A8 node comment	capture / orchard / unknown
+dart-disp0	error-reflector	0x2_0ffff000 (twice)	apple,error-reflector = /bits/ 64 <0x20ffff000>	ADT	capture
+dart-disp0	fetch-config	0x000e0303	apple,fetch-config = <0x000e0303>	ADT	capture
+dart-disp0	diag-config	0x00000100	apple,diag-config = <0x00000100>	ADT	capture
+dart-disp0	bypass-address	0x800, 0x800	none (apple,bypass-address would fail the t7000 DART probe)	ADT; apple_dart_parse_bypass_address	capture / code
+dart-disp0	page-size	0x1000	none (driver fixes 4 KiB for s5l8960x)	ADT; apple_dart_probe	capture / code
+dart-disp0	stt-idx-width	0xa	none (meaning unknown)	ADT	capture / unknown
+dart-disp0	#iommu-cells	-	<1>	Orchard t7000.dtsi	code
+dart-disp0	status	-	"disabled" (adbe enables it only with dart_scanout=1)	Orchard design (adbe_dart_bind)	code
+mapper-disp0	iomd-cache-ttl, iomd-cache-size, tail-padding	0x7d0, 0x40, 1	none (iOS mapper policy)	ADT	capture
+displayport	compatible	displayport,t7000	none (window only, as disp0 "dp")	ADT	capture
+displayport	reg	0x6700000, 0x1000	disp0 "dp"	ADT	capture
+displayport	interrupts	0x70 (112)	none	ADT	capture
+displayport	power-gates / clock-gates	0x72 / 0x72 (gate 114)	via disp0 power-domains[1] <&ps_dp> and framebuffer0's existing <&ps_disp0 &ps_dp>	ADT; t7001-air2.dtsi	capture / code
+displayport	function-lcd_ldo	PMU GPIO 17	none (reserved in pmu_gpio gpio-reserved-ranges <13 8>)	ADT; t7001-air2.dtsi	capture / code
+displayport	min_lane_count, embedded, pre_configured	4, 1, 1	none	ADT	capture
+lpdp-phy	reg	0x6780000, 0x1000	none	ADT	capture
+lcd (child of displayport)	compatible	lcd,edp	none	ADT	capture
+/chosen/framebuffer@0	reg, format	filled by the loader; phys 0x8_7d0de000, 1536x2048, stride 6144 (request 106)	unchanged; adbe reads it (memory-region first, else reg)	t7001-air2.dtsi; adbe_find_boot_fb	code / capture
+/chosen/framebuffer@0	power-domains	-	<&ps_disp0 &ps_dp> (unchanged)	t7001-air2.dtsi	code
+/reserved-memory	linux,cma	-	shared-dma-pool, reusable, size 0x4000000, alignment 0x2000000, linux,cma-default (t7001-j81.dts)	pattern of Orchard PR linux#78 (N56, 32 MiB)	orchard / inferred
+ps_disp0 / ps_dp	flags	-	apple,always-on; apple,manual-pm (already in Orchard main t7001-air2.dtsi)	t7001-air2.dtsi; commit 8b3101f2d365	code
