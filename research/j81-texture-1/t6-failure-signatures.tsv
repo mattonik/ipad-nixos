@@ -1,0 +1,16 @@
+variant	signature (triangle pixels)	meaning	next step
+T1	0xff809090 everywhere (texel 4,4)	state, sampler, DMA, smp and wait all work	T2
+T1	0x00000000 or 0x0000xxxx with alpha 0	the TPU ran but read zeros: texaddr wrong (shift or field), format or swizzle words wrong (SRC_ZERO), or the state/sampler are not at common 0/4 (DMA bsize 8 or address)	T1 with two DOUTDs (Apple's 10000004 / 90008004 into 0 and 4); check +0x380 words with a dump
+T1	one constant colour, not 0xff809090	the TPU ran: wrong texel (coordinates treated as non-normalised, or clamped to 0 or 7: compare with texel words), or the byte order/swizzle is reversed (0xff909080 style)	compare with the 64 texel words; flip swiz0..3 or the non_normalized bit
+T1	sentinel / 0x5a5a5a5a, job times out (3D stall)	the sample never returned or the pixel task never ended: smp encoding wrong, or the sampler/state is invalid enough to hang the TPU	try the 32-bit form 1a 79 ...; try Apple's exact load sampler words with non-normalized coordinates
+T1	MMU fault in dmesg at an address near 0x1_01000000, 0x0_40400000 or 0x4_04000000	texaddr placed wrong: the fault address shows the factor (no shift or a double shift)	fix the texaddr field
+T2	a 2 x 2-pixel texel pattern, R rising to the right, G downwards	done: the twiddle order matches (x on even bits)	T3
+T2	the same pattern transposed (R rising downwards)	the TPU's Morton order is y first	rewrite the texture BO with morton(y, x) (t7 T2-alt), and correct j81_show_target.py
+T2	scrambled 2 x 2 blocks	the layout is not Morton as assumed (linear, or another tiling)	T2L (linear STRIDE form)
+T2	constant texel (0,0) over the whole triangle	the coordinates are zero: the f32 iterator read the wrong slot or returned 0 (the f32 shape at this slot)	T2 with slot 0x08 (byte 4) or the narrow iterator plus a convert
+T2	constant texel (7,7) or the edge texels only	coordinates out of range (clamped): the iterator read W or the wrong set	check the slot byte (0x04 = set 1)
+T2	stall	the f32 iterator or the iterate-wait-sample order; T1 passed, so the TPU itself works	insert a second 4d 00; swap to the narrow iterator form
+T2L	fault or zeros where T2 worked	the stride form needs another alignment or field	pad rows to 16 or 32 texels
+T3	smooth gradient between texel centres; T3c = 0xff808080	bilinear works	-
+T3	identical to T2	the filter bits are ignored or in other positions	try magfilter only, then BICUBIC 2 to see any change
+T3	stall or fault	the linear filter needs something more (unknown)	keep nearest

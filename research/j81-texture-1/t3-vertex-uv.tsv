@@ -1,0 +1,7 @@
+item	g5i / variant 2	texture variants	why	tag
+vertex outputs	2: 4 = (i & 1) * 1.0, 5 = (i >> 1) * 1.0, 6 = 0.5, 7 = 1.0	unchanged: outputs 4 and 5 already are u and v (v0 (0,0), v1 (1,0), v2 (0,1))	variant 2's R and G are exactly the texture coordinates we want	code / capture
+DOUTI items	03000000 00000000 (W, set 0) + 030d0202 80400000 (vec4, 4D, perspective, set 1)	unchanged	the fragment reads components 0-1 of the vec4 at sets 1-2 with the f32 iterator; no texture-coordinate DOUTI mode exists on this path: the A8 iterates a texture coordinate with its plain iterator (Apple's f_tex)	code / orchard
+DOUTI for a vec2 only (optional)	-	030d0202 -> 03050202 (size 2D)	Orchard's A10 tex capture uses 03050202 80400000 for a vec2 uv; then VARYING0 = 4 still (Mesa counts 4 per location) and usc_varyingsize stays 2	orchard / inferred
+perspective vs no-perspective	perspective (W item + bit 16)	perspective	the A8 no-perspective iterator is uncaptured and read zeros in an Orchard port; w = 1 makes both equal	orchard
+SIZEINFO1, VDM_STATE4, OUTPUT_SEL, VARYING0, VARYINGBASE	00800420, 8, 08010000, 4, 0x14a0	unchanged	proven in variant 2	capture
+expected coordinates	-	u = (px + 0.5 - 8) / 16, v = (py + 0.5 - 8) / 16 inside the triangle; texel = floor(8u), floor(8v): 2 x 2 pixels per texel, the texture's upper-left half triangle	g5i's vertices (8,8) (24,8) (8,24)	inferred

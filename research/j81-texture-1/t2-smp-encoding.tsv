@@ -1,0 +1,9 @@
+step	bytes	fields	source	proven on J81?	tag
+iterate (u, v)	18 11 00 81 04 00	A8 plain f32 iterator: 0x18; (count 2) << 3 | 1; destination half 0 (r0 = u, r1 = v); 0x81 (perspective); slot << 2 = coefficient set 1 (W at set 0); 0 (32-bit)	Mesa iterator_g4p (Apple's 18 11 00 81 04 00 for two f32); SHADERS.md: the A8 iterates a texture coordinate with its plain iterator	no (the narrow form of the same family is proven, variant 2)	orchard
+wait	4d 00	dependent-read counter 0; required on the A8 between the coordinate iterator and the sample (without it texels were wrong)	SHADERS.md [HW]; our compute WAIT	form yes	orchard / capture
+sample	1a 59 00 41 00 01 88 01 00 01 00 80	12 bytes: 0x1a; 0x59 = narrow (4 x f16) result, sampler slot S = 1 (dword 4), 4 components (bits 4:3 = 3); destination half 0; 41 00 = image at common dword 0; 01; 0x88 = 0x80 | mode 0 (implicit LOD) << 4 | sampler dword 4 << 1; 01 (implicit level); coordinate dword << 1 = 0 (r0:r1); 01; 00; 80	Mesa sample_g4p (Apple's f_tex, iPod touch 6, iOS 12.4); SHADERS.md byte table	no	orchard
+wait	4d 00	the TPU result	as above	form yes	capture
+output	1c 21 00 09 00 82 / 00 80	emitpix 2 words from half 0 (the f16 RGBA the sample wrote), END	proven (clear, variant 2)	yes	capture
+T1 coordinates	98 01 00 01 01 01 21 81 00 3f 54 01 38 00 / 98 01 02 01 01 01 21 81 00 3f 54 01 38 00	r0 = 0x3f000000, r1 = 0x3f000000 (bank-0 mov_imm)	the 3b form	yes (3b-32)	capture
+32-bit result (not used)	1a 79 ...	byte 1 bit 5: one f32 per channel in registers, for ALU after the wait	Mesa sample_g4p	no	orchard
+destination over the coordinate	-	Apple's f_tex writes the result over the coordinate register (destination half 0 = coordinate dword 0); our program does the same	Mesa (Apple's bytes)	no	orchard

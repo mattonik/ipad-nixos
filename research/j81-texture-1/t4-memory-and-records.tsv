@@ -1,0 +1,13 @@
+item	value / rule	evidence	tag
+texture BO heap	general heap (0x1_xxxxxxxx), e.g. 0x1_01000000, above the full-panel target (0x1_003a0000 + 12 MiB = 0x1_00fa0000)	the TPU reads through the job's VM like the PBE writes the target and the PDS DMA reads the programs page; the PDS/USC heap at 0x3_00000000 is code, keep data out of it (the state words may stay there: the PDS DMA reads them)	inferred
+alignment	page-aligned BO; texaddr is address >> 2 (4-byte field); the TPU's real base alignment for twiddled textures is unknown (Mesa lays out layers at 64 bytes or more)	texstate.xml; Mesa pvr_g5p_image_layout	code / inferred
+layout	twiddled for power-of-two single-level textures (Apple: every texture twiddled except buffers, IOSurfaces, 4:2:2); linear STRIDE form also samples on the A8 (Mesa's linear path, texel buffers)	SHADERS.md [KC][HW]; Mesa	orchard
+twiddle order	Morton across the texture; x on even bits is our render-target assumption, Orchard's A10 says y first; T2 shows which (a transposed picture means y first)	j81_show_target.py; Orchard a10/RENDER.md	inferred
+linear stride	stride in texels - 1 (STRIDE_IMAGE_WORD1 bits 0-14); a minimum or alignment is unknown, so T2L may fail where T2 works	texstate.xml	unknown
+CPU writes before the job	the replay writes BO contents before any job (record 3), the same path the VDM page, programs page and colour data already use and the GPU reads correctly; a fresh VM per run, so no stale TPU/SLC lines. Rewriting a texture between jobs in one run is untested (would need the firmware's cache invalidation)	capture (stages C3-C6)	capture / inferred
+usc_pixel_output_ctrl, pixel_output_width	unchanged (A9 0x408 from the kernel, width 2)	the output is still 2 x f16 pairs	code
+EVENT_PIXEL_PDS_INFO	0x402 unchanged	the end of tile does not change	capture
+PBE words	unchanged	the target is unchanged	capture
+tpu_border (fragment command) / border BO	0 is fine with clamp-to-edge; the border table is read only for CLAMP_TO_BORDER (addrmode 4) or with the image's border bit	texstate.xml; Rogue semantics	inferred
+TA / 3D record TPU words	none known: the A9-form 3D record and the A8X loader carry no TPU field (the 3D loader map lists none); TPU cache partitioning is unknown on this core	request 74/75 loader map	fwdis / unknown
+SIZEINFO2 usc_sharedsize	stays 1 (8 dwords < 16)	Mesa rule; PX showed usc_sharedsize is not doubled	capture / code
