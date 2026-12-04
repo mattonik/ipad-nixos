@@ -1,0 +1,106 @@
+== clear64
+RESULT clear64 PASS 64x64 4096/4096 pixels job 3.8 ms
+== tri64
+RESULT tri64 PASS 64x64 3904/3904 pixels job 4.0 ms
+== clear256
+RESULT clear256 PASS 256x256 65536/65536 pixels job 5.8 ms
+== tri256
+RESULT tri256 PASS 256x256 64768/64768 pixels job 5.8 ms
+== frames100
+RESULT frames100 PASS 64x64 3904/3904 pixels 100 frames, fence wait avg 1.63 ms max 3.78 ms
+== pc
+RESULT pc PASS 64x64 4096/4096 pixels one push-constant rectangle
+== draws16
+RESULT draws16 PASS 64x64 4096/4096 pixels 16 draws, 16 colours
+== vbib
+RESULT vbib PASS 64x64 4096/4096 pixels indexed draw, vertex colours
+== ubo
+RESULT ubo PASS 64x64 4096/4096 pixels uniform-buffer colour
+== clear1024
+RESULT clear1024 PASS 1024x1024 1048576/1048576 pixels job 40.4 ms
+== clear750x1334
+RESULT clear750x1334 PASS 750x1334 1000500/1000500 pixels job 37.9 ms
+== compute64k
+RESULT compute64k PASS 65536/65536 values (2048 workgroups of 32) job 2.0 ms
+== c2g
+RESULT c2g PASS 64x64 3904/3904 pixels vertices written by a compute dispatch in the same command buffer
+== timing
+RESULT timing PASS timestampValidBits 0 timestampPeriod 0.0 ns (queries not used: wall clock per job) clear64 avg 1.67 max 4.03 ms, tri64 avg 1.44 max 1.65 ms, compute32 
+== tri1024
+RESULT tri1024 PASS 1024x1024 1045504/1045504 pixels job 39.7 ms
+== tri750x1334
+RESULT tri750x1334 PASS 750x1334 998046/998046 pixels job 36.9 ms
+== blend
+RESULT blend PASS 64x64 4096/4096 pixels SRC_ALPHA / ONE_MINUS_SRC_ALPHA over the left half
+== depth32
+RESULT depth32 PASS 64x64 4096/4096 pixels D32 LESS, 3 layers
+== depth16
+RESULT depth16 FAIL 64x64 4096/4096 pixels wrong, first (0,0) got 00000000 want 00ff00ff D16 LESS, 3 layers
+== texnearest
+RESULT texnearest PASS 64x64 4096/4096 pixels 64x64 texture, NEAREST
+== texlinear
+RESULT texlinear PASS 128x128 16384/16384 pixels 64x64 texture, LINEAR to 128x128
+== varyings
+RESULT varyings PASS 64x64 4096/4096 pixels four vertex colours interpolated over two triangles
+== texmap
+RESULT texmap PASS 4096/4096 pixels took their own texel (2 level(s))
+== texmaplin
+RESULT texmaplin PASS 4096/4096 pixels took their own texel (1 level(s))
+== texmath
+RESULT texmath PASS 64x64 4096/4096 pixels 0.5 * texel + 0.5 * right neighbour (32-bit sample results into arithmetic)
+== texrgba
+RESULT texrgba PASS 64x64 4096/4096 pixels an RGBA8 texture (R = 4x, G = 4y) into a BGRA8 target, NEAREST 1:1
+== texnpot
+RESULT texnpot PASS 100x60 6000/6000 pixels 100x60 texture (twiddled), NEAREST 1:1
+== texnpotlin
+RESULT texnpotlin PASS 100x60 6000/6000 pixels 100x60 texture (one level, linear)
+== texrepeat
+RESULT texrepeat PASS 64x64 4096/4096 pixels REPEAT, uv 0..1.5
+== texmirror
+RESULT texmirror PASS 64x64 4096/4096 pixels MIRRORED_REPEAT, uv 0..1.5
+STEP texmirror +60.2 exit 0
+== texmip
+RESULT texmip PASS LOD 0..4 each took its level (64..4 pixel targets, every pixel)
+== texhostlinear
+RESULT texhostlinear PASS 64x64 4096/4096 pixels linear-tiling host image, row pitch 256, offset 0
+== tex2
+RESULT tex2 PASS 64x64 4096/4096 pixels two textures in one fragment program
+== load2
+RESULT load2 PASS 64x64 4096/4096 pixels 2 passes (clear, then LOAD), job 5.8 ms
+== load3
+RESULT load3 PASS 64x64 4096/4096 pixels 3 passes (clear, then LOAD), job 7.2 ms
+== load750x1334
+RESULT load750x1334 PASS 750x1334 1000500/1000500 pixels 2 passes (clear, then LOAD), job 40.1 ms
+== texdiag
+RESULT texdiag PASS 64x64 4096/4096 pixels 64x64 texture, NEAREST
+== rtt
+RESULT rtt PASS 64x64 4096/4096 pixels grid rendered (4.3 ms) then sampled (1.7 ms)
+== clearimg
+RESULT clearimg PASS 256x256 65536/65536 pixels level 0 = B; first job 7.56 ms (2 clears + copy), one clear 1.28 ms
+== clearimg750x1334
+RESULT clearimg750x1334 PASS 750x1334 1000500/1000500 pixels level 0 = B; first job 39.56 ms (2 clears + copy), one clear 1.91 ms
+== clearimglin
+RESULT clearimglin PASS 256x256 65536/65536 pixels one-level target = B; first job 5.83 ms (2 clears + copy), one clear 1.28 ms
+== clearimglin750x1334
+RESULT clearimglin750x1334 PASS 750x1334 1000500/1000500 pixels one-level target = B; first job 9.31 ms (2 clears + copy), one clear 2.41 ms
+== clearimgmip
+RESULT clearimgmip PASS 256x256 65536/65536 pixels level 0 = B, level 1 = A; first job 9.64 ms (2+1 clears + copy), one clear 1.29 ms
+== vkmtexture
+RESULT vkmtexture SKIP vkmark's shader /opt/a8vk/lib/../vkmark/data/shaders/light-basic-tex.vert.spv not found (install the vkmark side bundle next to the ladder, or set 
+== vkmeffect2d
+RESULT vkmeffect2d SKIP vkmark's shader /opt/a8vk/lib/../vkmark/data/shaders/effect2d.vert.spv not found (install the vkmark side bundle next to the ladder, or set A8_VKM
+== vkmdesktop
+RESULT vkmdesktop SKIP vkmark's shader /opt/a8vk/lib/../vkmark/data/shaders/desktop.vert.spv not found (install the vkmark side bundle next to the ladder, or set A8_VKMAR
+== texminperf
+RESULT texminperf SKIP vkmark's shader /opt/a8vk/lib/../vkmark/data/shaders/effect2d.vert.spv not found (install the vkmark side bundle next to the ladder, or set A8_VKMA
+== texvkmark
+RESULT texvkmark SKIP vkmark's shader /opt/a8vk/lib/../vkmark/data/shaders/effect2d.vert.spv not found (install the vkmark side bundle next to the ladder, or set A8_VKMAR
+== mesh
+RESULT mesh PASS 1k..64k triangles at 256x256, every pixel; curve 1k:6ms 2k:3ms 4k:3ms 8k:3ms 16k:4ms 32k:4ms 64k:5ms
+== meshvary
+RESULT meshvary PASS 1k..64k triangles at 256x256, every pixel; curve 1k:6ms 2k:3ms 4k:3ms 8k:4ms 16k:4ms 32k:5ms 64k:5ms
+== litmesh
+RESULT litmesh PASS 3072 triangles, lit 31628/31628 inside, clear 31328/31328 outside, frames identical, 3.3 ms
+== litmeshbig
+RESULT litmeshbig PASS 24576 triangles, lit 31628/31628 inside, clear 31328/31328 outside, frames identical, 4.0 ms
+LADDERDONE
