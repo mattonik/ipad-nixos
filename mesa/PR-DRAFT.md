@@ -1,4 +1,4 @@
-# PR draft for OrchardLinux/mesa: the Apple A8X device info (2026-12-04) — READY, NOT OPENED
+# PR draft for OrchardLinux/mesa: the Apple A8X device info (2026-12-04) — OPENED: OrchardLinux/mesa#56
 
 Branch `mattonik:a8x-device-info` (https://github.com/mattonik/mesa/tree/a8x-device-info), one commit `393bd1edfcd5` on OrchardLinux/mesa `main` 92b90cf. Fork `mattonik/mesa` created 2026-12-04.
 
