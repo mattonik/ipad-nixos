@@ -13,3 +13,6 @@ First frame of a loop after >10 s idle took ~520 ms (autosuspend restart), as in
 
 So proven on J81: vertex-task USC loads (U32 from a UBO) return correct values and are not stale between jobs; PPP viewport words, programs-page DMA data and UBO contents rewritten by the CPU between jobs take effect on the next job; a frame loop of 20-100 frames in one context is stable.
 Not done: per-frame texture rewrite (A1d), float ALU rotation on the GPU (A3g), full-panel animation timings (sA2-full etc. built, not run), scanout without the CPU copy (needs adbe/J81 display nodes).
+
+## Full-panel rotation (same boot, replays hot-swapped into /tmp)
+`sA2-full` (Gouraud) and `sA2T-full` (textured): 120 frames of the CPU-rotated triangle on the 1536x2048 linear target, every frame shown on /dev/fb0 (12 MiB CPU copy) with a 16 ms pause: ~3-4 s for 120 frames, i.e. about 30 fps end to end (the GPU needs ~3.5 ms per frame; the 523 ms in the average is the first frame after the autosuspend idle). Last frame 393197-pixel triangle (2752531 clear words, = the static area), no fault/timeout/reset.
