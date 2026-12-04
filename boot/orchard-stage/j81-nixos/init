@@ -57,6 +57,13 @@ echo $! > /run/serial-loop.pid
 if [ -f /etc/j81-nixos-url ]; then
     . /usr/bin/nixos-handoff
     nixos_handoff
-    echo "nixos hand-off did not complete; the serial shell stays available"
+    echo "nixos hand-off did not complete; the serial shell stays available (touch /run/retry-handoff to try again)"
 fi
-while :; do sleep 3600; done
+# PID 1 must not exit, and switch_root needs PID 1: a retry is requested from the serial shell with `touch /run/retry-handoff`
+while :; do
+    if [ -f /run/retry-handoff ]; then
+        rm -f /run/retry-handoff
+        [ -f /etc/j81-nixos-url ] && nixos_handoff
+    fi
+    sleep 2
+done

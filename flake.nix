@@ -4414,6 +4414,18 @@
           storeContents = [ ramSystem.config.system.build.toplevel ];
           comp = "zstd -Xcompression-level 19";
         };
+        # The same system with gzip (zlib) compression, for kernels without SQUASHFS_ZSTD: Orchard's apple-4k kernel (the j81-nixos payload, boot/orchard-stage/j81-nixos) only has SQUASHFS_ZLIB.
+        # nix build .#packages.aarch64-linux.ipad-air2-ram-serve-gzip -o artifacts/live/gcroot-nixos-ram-serve-gzip
+        ipad-air2-ram-rootfs-gzip = ramSystem.pkgs.callPackage "${nixpkgs}/nixos/lib/make-squashfs.nix" {
+          fileName = "root";
+          storeContents = [ ramSystem.config.system.build.toplevel ];
+          comp = "gzip -Xcompression-level 9";
+        };
+        ipad-air2-ram-serve-gzip = ramSystem.pkgs.runCommand "ipad-air2-ram-serve-gzip" { } ''
+          mkdir -p $out
+          ln -s ${self.packages.aarch64-linux.ipad-air2-ram-rootfs-gzip} $out/root.squashfs
+          echo ${builtins.unsafeDiscardStringContext (toString ramSystem.config.system.build.toplevel)} > $out/toplevel
+        '';
       };
 
       # macOS remote Linux builder used for every x86_64-linux/aarch64-linux
