@@ -167,13 +167,40 @@ def main():
             bos[1] = (PROG_VA, 0x1000, 0, bytes(prog))
             ubo_bo = (0x100204000, 0x1000, 0, j81_cube.frame(0, nf, w, h))
             anim_recs.append(rec(14, struct.pack("<QIIII", 0x100204000, 1152, nf, 16, 0) + b"".join(j81_cube.frame(k, nf, w, h) for k in range(nf))))
+        elif kind == "stress":   # hardening: N random small triangles at random depths through the cube vertex program (one frame, UBO sized to the table)
+            import j81_cube
+            nt = int(mp[0])
+            assert nt * 96 <= 0x2c000, "UBO would run into the VDM BO at 0x1_00231000"
+            assert struct.unpack_from("<I", vdm, 0x64)[0] == 3 and struct.unpack_from("<I", vdm, 0x158)[0] == 0x003e0f00
+            struct.pack_into("<I", vdm, 0x64, 3 * nt)
+            struct.pack_into("<I", vdm, 0x158, 0x00120f00)
+            code = j81_cube.vertex_program()
+            prog[0x500:0x644] = bytes(0x144)
+            prog[0x500:0x500 + len(code)] = code
+            bos[0] = (VDM_VA, 0x1000, 0, bytes(vdm))
+            bos[1] = (PROG_VA, 0x1000, 0, bytes(prog))
+            tab = j81_cube.stress_vertices(nt)
+            ubo_bo = (0x100204000, (len(tab) + 4095) // 4096 * 4096, 0, tab)
+        elif kind == "stressw":   # hardening: TOTAL triangles drawn from a 4096-vertex table by masking the vertex index (i & 4095): primitive count far beyond the table size
+            import j81_cube
+            nt = int(mp[0])
+            assert struct.unpack_from("<I", vdm, 0x64)[0] == 3 and struct.unpack_from("<I", vdm, 0x158)[0] == 0x003e0f00
+            struct.pack_into("<I", vdm, 0x64, 3 * nt)
+            struct.pack_into("<I", vdm, 0x158, 0x00120f00)
+            code = j81_cube.vertex_program(mask=4095)
+            prog[0x500:0x644] = bytes(0x144)
+            prog[0x500:0x500 + len(code)] = code
+            bos[0] = (VDM_VA, 0x1000, 0, bytes(vdm))
+            bos[1] = (PROG_VA, 0x1000, 0, bytes(prog))
+            tab = j81_cube.stress_vertices(1366)[:4096 * 32]
+            ubo_bo = (0x100204000, len(tab), 0, tab)
         elif kind == "col":
             nf = int(mp[0])
             g, r = struct.pack("<4f", 0, 1, 0, 1), struct.pack("<4f", 1, 0, 0, 1)
             anim_recs.append(rec(14, struct.pack("<QIIII", PROG_VA + 0x460, 16, nf, 0, 0) + b"".join(g if k % 2 == 0 else r for k in range(nf))))
         else:
             raise SystemExit("unknown --motion " + motion)
-    if motion and (motion.startswith("rot") or motion.startswith("cube")):
+    if motion and (motion.startswith("rot") or motion.startswith("cube") or motion.startswith("stress")):
         bos.append(ubo_bo)
     if texmode:
         def mort(a, b):   # a on the even bits, b on the odd bits (3 bits each)

@@ -15,8 +15,8 @@ def vout(slot, reg, last=False):
 W = b(kl.WAIT)
 def LD(reg): return b(kl.mem(False, kl.U32, reg, 2)) + W
 def ADD4(): return b(kl.add_imm(2, 2, 4))
-def vertex_program(at=0x500):
-    c = b(kl.shift_imm(2, 0, 5)) + b(kl.mov_imm(1, UBO_LO)) + b(kl.alu2(kl.IADD, 2, 2, 1)) + b(kl.mov_imm(3, 1))   # r2 = UBO + 32 i
+def vertex_program(at=0x500, mask=None):
+    c = (b(kl.mov_imm(1, mask)) + b(kl.alu2(kl.AND, 2, 0, 1)) + b(kl.shift_imm(2, 2, 5)) if mask else b(kl.shift_imm(2, 0, 5))) + b(kl.mov_imm(1, UBO_LO)) + b(kl.alu2(kl.IADD, 2, 2, 1)) + b(kl.mov_imm(3, 1))   # r2 = UBO + 32 i
     c += LD(4) + ADD4() + LD(5) + ADD4() + LD(6) + ADD4() + LD(1) + ADD4() + LD(0)                                  # x y z u v
     c += b(kl.mov_imm(7, 0x3f800000))
     c += vout(0, 4) + vout(1, 5) + vout(2, 6) + vout(3, 7) + vout(4, 1) + vout(5, 0) + vout(6, 7) + vout(7, 7, True)
@@ -44,4 +44,15 @@ def frame(k, nf, w, h, s=0.8):
         zn = min(0.98, max(0.02, (Z - 2.2) / 3.6))
         out += struct.pack("<8f", F * x / Z / sx, F * y / Z / sy, zn, u, v, 0, 0, 0)
     assert len(out) == 1152
+    return out
+
+def stress_vertices(ntri, seed=1):
+    """ntri random small textured triangles at random depths (NDC), 32 B per vertex: the hardening stress scene."""
+    import random
+    r = random.Random(seed)
+    out = b""
+    for _ in range(ntri):
+        cx, cy, sz, z = r.uniform(-0.85, 0.85), r.uniform(-0.85, 0.85), r.uniform(0.04, 0.25), r.uniform(0.05, 0.95)
+        for (dx, dy, u, v) in ((0, 0, 0, 0), (1, 0, 1, 0), (0, 1, 0, 1)):
+            out += struct.pack("<8f", cx + dx * sz, cy + dy * sz, z, u, v, 0, 0, 0)
     return out

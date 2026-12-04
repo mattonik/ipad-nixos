@@ -59,6 +59,8 @@ $GEN $G $OUT/sA1dnA.rpl --tri --variant T2 --edits $TE --tex tw --motion tex:21
 $GEN $G $OUT/sA1dnB.rpl --tri --variant T2 --edits $TE --tex tw --motion tex:20
 $GEN $G $OUT/sCube.rpl --tri --variant T2 --edits $TE --tex chk --motion cube:90
 $GEN /tmp/g5i-full-nc.gfx $OUT/sCube-full.rpl --full --variant T2 --edits $TE --tex chk --motion cube:90
+for n in 100 500 1500; do $GEN /tmp/g5i-full-nc.gfx $OUT/sStress$n-full.rpl --full --variant T2 --edits $TE --tex chk --motion stress:$n; done
+for n in 3000 10000 20000 30000 40000; do $GEN /tmp/g5i-full-nc.gfx $OUT/sStressW$n-full.rpl --full --variant T2 --edits $TE --tex chk --motion stressw:$n; done
 $GEN $G $OUT/sA1c.rpl --tri --motion col:21
 $GEN $G $OUT/sA1cb.rpl --tri --variant A1c-bypass --edits $AE --motion col:21
 python3 "$here/../../j81_blit_library.py" payload blgrad /tmp/blgrad.payload
