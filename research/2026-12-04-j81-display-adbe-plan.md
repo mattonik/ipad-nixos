@@ -1,0 +1,11 @@
+# J81 tear-free scanout through Orchard's adbe driver: plan from request 107 (2026-12-04)
+
+Reply: `research/2026-12-04-j81-request107-display-result/` (RESULT.md, t1-t6, two patches). Summary: adbe_hw_t7000 fits J81's eDP pipe unchanged in DART bypass; J81 needs only the device-tree nodes (disp0 + disp0_dart, ps_disp0 + ps_dp, the `dp` window, NO panel supply property so adbe never touches the eDP link or panel) and a 64 MiB CMA region (two 12 MiB scanout buffers + the 12 MiB fbdev console buffer). Orchard's apple-4k kernel config already has DRM_APPLE_ADBE=y, CMA, DRM_FBDEV_EMULATION, DRM_POWERVR (+ PRIME import in pvr_drv.c), only CMA_SIZE is 16 MiB (the DT node overrides it).
+
+Checked against our tree (`~/Work/Sandbox/orchardlinux/linux-main-gpu`): adbe_drv.c is the 42e59eff revision (blob abd50164), `apple_dart_fault_count` is exported, `gem_prime_import_sg_table` is present, `ps_disp0`/`ps_dp` are always-on in t7001-air2.dtsi; t7001.dtsi/t7001-j81.dts had no display nodes. The researcher's patch 0001 applies to Orchard main; on our base the dtsi hunk applies with `git apply -C1` and the j81.dts hunk was appended by hand: branch `j81-adbe` (commit 682ce4065bf96, local, not pushed; `j81-series` is untouched, so the c9 payload kernel is unchanged). Patch 0002 (A8X panel size 148x197 mm instead of the mini 4's 120x160) is cosmetic and not applied yet.
+
+Plan (ranked, each one a boot):
+1. Boot the adbe payload in bypass: expect the picture unchanged, `Initialized adbe 1.0.0 for 206200000.display-controller`, `card*-eDP-1`, CmaTotal 65536 kB. A clean refusal leaves simpledrm in place (messages in RESULT.md q7). Recovery: DFU and the old payload; `initcall_blacklist=adbe_platform_driver_init` disables it.
+2. KMS client: a static `modetest` (built with the Linux builder from nixpkgs pkgsStatic.libdrm) shows a CPU pattern and flips two buffers (~60 flips/s, IRQ 103).
+3. The GPU path (S2): dumb buffers from adbe, PRIME-imported into powervr (untested anywhere), render into buffer k&1, atomic flip with PAGE_FLIP_EVENT. Needs runner support (KMS ioctls in a8-gpu-drm.c, or a small client).
+Risks to avoid: do not add `apple,lcd-ldo-gpios`; keep dart_scanout off (translated scanout is a later, separate boot); keep disp0_dart disabled; keep ps_disp0/ps_dp always-on.

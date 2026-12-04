@@ -1,0 +1,99 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Martin Puskac <martin@example.invalid>
+Date: Fri, 4 Dec 2026 12:05:00 +0000
+Subject: [PATCH 2/2] drm/adbe: Give the A8X its own panel size
+
+The physical panel size is looked up per SoC by the boot framebuffer's
+resolution. The A8 table's 1536x2048 entry is the iPad mini 4's 7.9-inch
+panel, so the iPad Air 2 (A8X, 9.7 inches at 264 ppi, its ADT disp0
+dot-pitch) would report 120x160 mm instead of about 148x197 mm.
+
+Add "apple,t7001-display-pipe", with "apple,t7000-display-pipe" as the
+fallback, and match data that differs from the A8's only in its panel
+table and in naming the connector eDP. Nothing that touches the hardware
+changes.
+
+Signed-off-by: Martin Puskac <martin@example.invalid>
+---
+ .../bindings/display/apple,s8000-display-pipe.yaml   |  3 +++
+ arch/arm64/boot/dts/apple/t7001.dtsi                 |  3 ++-
+ drivers/gpu/drm/adbe/adbe_drv.c                      | 21 +++++++++++++++++++++
+ 3 files changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/display/apple,s8000-display-pipe.yaml b/Documentation/devicetree/bindings/display/apple,s8000-display-pipe.yaml
+index 20fbd86a4e0b..c08f98767131 100644
+--- a/Documentation/devicetree/bindings/display/apple,s8000-display-pipe.yaml
++++ b/Documentation/devicetree/bindings/display/apple,s8000-display-pipe.yaml
+@@ -30,6 +30,9 @@
+       - const: apple,s8000-display-pipe
+       - const: apple,t7000-display-pipe
+       - items:
++          - const: apple,t7001-display-pipe
++          - const: apple,t7000-display-pipe
++      - items:
+           - const: apple,t8010-display-pipe
+           - const: apple,s8000-display-pipe
+ 
+diff --git a/arch/arm64/boot/dts/apple/t7001.dtsi b/arch/arm64/boot/dts/apple/t7001.dtsi
+index 51da3ed97ad6..fc1fc35a9654 100644
+--- a/arch/arm64/boot/dts/apple/t7001.dtsi
++++ b/arch/arm64/boot/dts/apple/t7001.dtsi
+@@ -168,7 +168,8 @@
+ 		 * used by the driver and are left out.
+ 		 */
+ 		disp0: display-controller@206200000 {
+-			compatible = "apple,t7000-display-pipe";
++			compatible = "apple,t7001-display-pipe",
++				     "apple,t7000-display-pipe";
+ 			reg = <0x2 0x06200000 0x0 0x100000>,
+ 			      <0x2 0x06304000 0x0 0x4000>,
+ 			      <0x2 0x06300000 0x0 0x4000>,
+diff --git a/drivers/gpu/drm/adbe/adbe_drv.c b/drivers/gpu/drm/adbe/adbe_drv.c
+index a93343e75ebf..421b3d24aea8 100644
+--- a/drivers/gpu/drm/adbe/adbe_drv.c
++++ b/drivers/gpu/drm/adbe/adbe_drv.c
+@@ -282,6 +282,15 @@
+ 	{ }
+ };
+ 
++/*
++ * The A8X iPad Air 2 has the same resolution on a 9.7-inch panel: its ADT
++ * disp0 dot-pitch is 264 ppi.
++ */
++static const struct adbe_panel adbe_panels_t7001[] = {
++	{ 1536, 2048, 148, 197 },	/* 9.7-inch iPad Air 2, 264 ppi */
++	{ }
++};
++
+ /* What differs between the SoCs whose pipe this driver adopts. */
+ struct adbe_hw {
+ 	/* SPDS version at ADP_SPDS that iOS requires; 0: iOS never reads it */
+@@ -317,6 +326,17 @@
+ 	.panels = adbe_panels_t7000,
+ };
+ 
++/*
++ * A8X (T7001): the A8's pipe (iOS's AppleH7GADBE0 matches adbe0,t7001 as
++ * well as adbe0,t7000) with an eDP panel, as on the iPad mini 4, and its
++ * own panel sizes.
++ */
++static const struct adbe_hw adbe_hw_t7001 = {
++	.spds_version = 0,
++	.connector_type = DRM_MODE_CONNECTOR_eDP,
++	.panels = adbe_panels_t7001,
++};
++
+ struct adbe {
+ 	struct drm_device drm;
+ 	const struct adbe_hw *hw;
+@@ -2794,6 +2814,7 @@
+ 
+ static const struct of_device_id adbe_of_match[] = {
+ 	{ .compatible = "apple,t7000-display-pipe", .data = &adbe_hw_t7000 },
++	{ .compatible = "apple,t7001-display-pipe", .data = &adbe_hw_t7001 },
+ 	{ .compatible = "apple,s8000-display-pipe", .data = &adbe_hw_s8000 },
+ 	{ }
+ };
+-- 
+2.47.0
+
