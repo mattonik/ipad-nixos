@@ -1,0 +1,62 @@
+#!/bin/busybox sh
+# j81-nixos PID 1 (2026-12-04): Orchard's minimal-boot plus a USB serial shell AND USB Ethernet (172.16.42.1, DHCP lease 172.16.42.2 for the Mac),
+# then the stage-1 hand-off to a NixOS system that lives in RAM (boot/nixos-handoff.sh's logic, adapted): it fetches root.squashfs from the Mac
+# (boot/nixos_ram_serve.py on http://172.16.42.2:8000/, the URL is in /etc/j81-nixos-url) and switch_roots into it. If the Mac does not serve
+# within the timeout, or anything fails, the USB serial shell stays available (ttyGS0). RAM-only; the serial shell is unauthenticated: trusted host only.
+set -u
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+/bin/busybox --install -s /bin
+mount -t proc -o nosuid,nodev,noexec proc /proc
+mount -t sysfs -o nosuid,nodev,noexec sysfs /sys
+mount -t devtmpfs -o nosuid devtmpfs /dev
+mount -t tmpfs -o nosuid,nodev tmpfs /run
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts
+exec </dev/console >/dev/console 2>&1
+echo /bin/false > /proc/sys/kernel/modprobe
+mount -t configfs -o nosuid,nodev,noexec configfs /sys/kernel/config
+name=$(cat /etc/hostname)
+g=/sys/kernel/config/usb_gadget/$name
+mkdir "$g"
+echo 0x05ac > "$g/idVendor"
+echo 0x4145 > "$g/idProduct"
+mkdir -p "$g/strings/0x409" "$g/configs/c.1/strings/0x409"
+echo "Orchard $name" > "$g/strings/0x409/product"
+echo j81-gpu-stage > "$g/strings/0x409/serialnumber"	# constant: a per-boot serial makes macOS ask to Allow the accessory every boot
+echo 'Physical USB diagnostic shell + Ethernet' > "$g/configs/c.1/strings/0x409/configuration"
+echo 100 > "$g/configs/c.1/MaxPower"
+mkdir "$g/functions/acm.usb0"
+ln -s "$g/functions/acm.usb0" "$g/configs/c.1/acm.usb0"
+mkdir "$g/functions/ecm.usb0"
+echo 02:00:00:6a:81:01 > "$g/functions/ecm.usb0/dev_addr"	# fixed locally administered MACs: the Mac keeps one interface name
+echo 02:00:00:6a:81:02 > "$g/functions/ecm.usb0/host_addr"
+ln -s "$g/functions/ecm.usb0" "$g/configs/c.1/ecm.usb0"
+set -- /sys/class/udc/*
+[ "$#" -eq 1 ] && [ -e "$1" ] && printf '%s\n' "${1##*/}" > "$g/UDC"
+ip link set usb0 up 2>/dev/null
+ip addr add 172.16.42.1/24 dev usb0 2>/dev/null
+mkdir -p /var/lib/misc /etc
+cat > /etc/udhcpd.conf <<'D'
+start 172.16.42.2
+end 172.16.42.2
+interface usb0
+option subnet 255.255.255.0
+option lease 86400
+D
+udhcpd /etc/udhcpd.conf 2>/dev/null
+echo "$name: RAM-only. USB root shell (ttyGS0) is unauthenticated; trusted host only. usb0 = 172.16.42.1"
+mkdir -p /run/j81-gpu-stage
+# the serial shell in the background, so it is there whatever the hand-off does
+(
+    while :; do
+        setsid sh -c 'echo "j81-nixos: j81-gpu-stage b | j81-touch-demo | nixos-handoff (retry the hand-off)"; exec sh -i' </dev/ttyGS0 >/dev/ttyGS0 2>&1 || true
+        sleep 1
+    done
+) &
+echo $! > /run/serial-loop.pid
+if [ -f /etc/j81-nixos-url ]; then
+    . /usr/bin/nixos-handoff
+    nixos_handoff
+    echo "nixos hand-off did not complete; the serial shell stays available"
+fi
+while :; do sleep 3600; done
