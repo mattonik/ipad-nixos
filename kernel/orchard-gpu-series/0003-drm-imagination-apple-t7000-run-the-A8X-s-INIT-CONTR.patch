@@ -1,8 +1,11 @@
-From aec8758283c955f7d506aa6987991cc6cb4f7969 Mon Sep 17 00:00:00 2001
+From a172b6cdbce5d6c1867e997f75ea46b4bdcdc91c Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:18:38 +0100
 Subject: [PATCH 03/14] drm/imagination: apple: t7000: run the A8X's INIT,
  CONTROL and POLICY on the A9 writers
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
 The A8X firmware (AGXG4G, iPadOS 15.8.5 19H394) has the A9 builder's INIT,
 CONTROL and POLICY offsets; only PLATFORM differs and is shorter (0x318 bytes,
@@ -12,13 +15,14 @@ PLATFORM flag words as a per-layout table, and a provisional A8X variant and SoC
 entry. Image size, core memory and the ring-lane size are placeholders until the
 next patch. Compile-checked only; not run on hardware.
 
-Signed-off-by: Martin Puskac <martin@example.invalid>
+Assisted-by: LLM
+Signed-off-by: Martin Puškáč <martin@icebear.sk>
 ---
- drivers/gpu/drm/imagination/pvr_apple_s8003.c | 528 +++++++++++++-----
- 1 file changed, 386 insertions(+), 142 deletions(-)
+ drivers/gpu/drm/imagination/pvr_apple_s8003.c | 526 +++++++++++++-----
+ 1 file changed, 384 insertions(+), 142 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 278b0e4aece40..eafbd3c6b0402 100644
+index 278b0e4aece40..1746478665816 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -265,8 +265,10 @@ struct t7000_soc {
@@ -685,16 +689,14 @@ index 278b0e4aece40..eafbd3c6b0402 100644
  	.channels_init = s8003_channels_init,
  	.boot = s8003_boot,
  	.release = s8003_release,
-@@ -6995,6 +7183,62 @@ static const struct s8003_variant s8003_variant_a7 = {
+@@ -6995,6 +7183,60 @@ static const struct s8003_variant s8003_variant_a7 = {
  	.event_fault = t7000_event_fault,
  };
  
 +/*
 + * The A8X: the A8's SoC steps, boot and objects in the kernel VM, the A9's
 + * INIT, CONTROL, POLICY and channels, its own PLATFORM (t7001_init_chip()).
-+ * Its jobs take the A9's record and PM control forms: until patch 11 the
-+ * submitters below are the A8's. s8003_variant_of() returns it once the
-+ * T7001 chip exists (patch 7).
++ * Its jobs take the A9's record and PM control forms.
 + */
 +static const struct s8003_variant s8003_variant_a8x = {
 +	.name = "A8X",

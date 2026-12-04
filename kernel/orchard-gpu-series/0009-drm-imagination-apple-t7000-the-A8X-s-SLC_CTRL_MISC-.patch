@@ -1,21 +1,25 @@
-From 190ecbde4bf51142bbfcb459c77af5cd2646ebb8 Mon Sep 17 00:00:00 2001
+From e670c6ab12bd879e74bc8dab0204fff6512df31f Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:22:35 +0100
 Subject: [PATCH 09/14] drm/imagination: apple: t7000: the A8X's SLC_CTRL_MISC
  boot word
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
 The A8's boot stream stores 0x200001 in SLC_CTRL_MISC; the A8X's firmware boots
 only with its own 64-bit word (0x0003550000300001, from the J81's firmware list).
 Make the word a per-SoC value (slc_misc) instead of a constant. The A8 keeps its
 value. Compile-checked only; not run on hardware.
 
-Signed-off-by: Martin Puskac <martin@example.invalid>
+Assisted-by: LLM
+Signed-off-by: Martin Puškáč <martin@icebear.sk>
 ---
  drivers/gpu/drm/imagination/pvr_apple_s8003.c | 5 ++++-
  1 file changed, 4 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index cc28f4e1b50c7..08d7052d28fbd 100644
+index f6aee508b2e6d..e1b58dad2c01f 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -293,6 +293,7 @@ struct t7000_soc {

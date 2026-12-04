@@ -1,8 +1,11 @@
-From 796e940059baed2bada775f57a1c98fe413e209d Mon Sep 17 00:00:00 2001
+From aef39a134a9b4f060459afd10b9862cad21ab744 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:41:17 +0100
 Subject: [PATCH 04/14] drm/imagination: apple: t7000: derive the A8X image
  layout from the LDR records
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
 The load records of the A8X LDR give the four segments, the core memory, the
 image size and the handover offset (segment = address bits 29-30, laid out in
@@ -11,13 +14,14 @@ firmware's own loader computes them. Do it at probe for variants with
 ldr_layout set instead of keeping a table of numbers. The ring-lane size cannot
 be derived and stays open. Compile-checked only.
 
-Signed-off-by: Martin Puskac <martin@example.invalid>
+Assisted-by: LLM
+Signed-off-by: Martin Puškáč <martin@icebear.sk>
 ---
  drivers/gpu/drm/imagination/pvr_apple_s8003.c | 179 +++++++++++++++---
  1 file changed, 149 insertions(+), 30 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index eafbd3c6b0402..b37b33cf70364 100644
+index 1746478665816..7abe68b2085cf 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -230,6 +230,11 @@ enum {
@@ -296,7 +300,7 @@ index eafbd3c6b0402..b37b33cf70364 100644
  	s->pmgr = t7000_ioremap(dev, "pmgr");
  	s->bridges = t7000_ioremap(dev, "bridges");
  	if (!s->pmgr || !s->bridges)
-@@ -7196,7 +7317,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7194,7 +7315,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.fws = t7001_fw_layouts,
  	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
  	.page_size = SZ_4K,
@@ -305,7 +309,7 @@ index eafbd3c6b0402..b37b33cf70364 100644
  	.root_size = T7000_ROOT_SIZE,
  	.shared_size = T7000_SHARED_SIZE,
  	.root_objects_end = T7000_ROOT_OBJECTS_END,
-@@ -7217,8 +7338,6 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7215,8 +7336,6 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.unmap = t7000_unmap,
  	.init_build = s8003_init_build,
  	.init_chip = t7001_init_chip,

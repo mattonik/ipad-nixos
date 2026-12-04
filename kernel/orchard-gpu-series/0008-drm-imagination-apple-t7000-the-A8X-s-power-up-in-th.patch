@@ -1,8 +1,11 @@
-From 98695cb13be1c24b08b19fdc71aea8f91c14eec4 Mon Sep 17 00:00:00 2001
+From 6127e3965c37d1a4639225a93fa886379631e525 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:08:14 +0100
 Subject: [PATCH 08/14] drm/imagination: apple: t7000: the A8X's power-up, in
  the order the J81 bring-up proved
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
 The A8X needs PMGR stores before its GPU power state is switched on: two PLL
 words, five memory-controller bank enables, the clock gating enable and the SoC
@@ -17,13 +20,14 @@ gated on a8_globals, which the A8X does not set; the A8X's border file is its
 own; jobs are refused until the A9-form records exist. Whether each PMGR store
 is needed was never ablated. Compile-checked only; not run on hardware.
 
-Signed-off-by: Martin Puskac <martin@example.invalid>
+Assisted-by: LLM
+Signed-off-by: Martin Puškáč <martin@icebear.sk>
 ---
  drivers/gpu/drm/imagination/pvr_apple_s8003.c | 119 +++++++++++++++++-
  1 file changed, 115 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 3f432eac11dfd..cc28f4e1b50c7 100644
+index 69a746db517c5..f6aee508b2e6d 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -262,12 +262,28 @@ struct s8003_vm;
@@ -205,7 +209,7 @@ index 3f432eac11dfd..cc28f4e1b50c7 100644
  		if (!(pmgr_read(s, T7000_PMGR_GPU_TABLE + 0x10 * n) & T7000_GPU_TABLE_VALID)) {
  			dev_err(apple_dev(apple), "GPU performance record %u not valid\n", n);
  			return -EIO;
-@@ -7352,6 +7461,8 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7350,6 +7459,8 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.soc = &t7000_soc_a8x,
  	.fws = t7001_fw_layouts,
  	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),

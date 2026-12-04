@@ -1,8 +1,11 @@
-From 3dd88e329e9614ff594679611c1f2d8ced63638f Mon Sep 17 00:00:00 2001
+From 8a4fe835dfa430f90322ee4267ed98c6c05b9f58 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 18:51:27 +0100
 Subject: [PATCH 13/14] drm/imagination: apple: t7000: the A8X's PM set and
  geometry job (A9-form TA)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
 The A8X's geometry job is the A9's TA record and microsequence (s8003_fill_ta,
 s8003_job_write) on the A8's job bookkeeping. The PM set takes the A9's control
@@ -15,13 +18,14 @@ ring), the pool does not grow, and the render channels publish in the A9's
 form (host watermark at S8003_CH_CTL, no +12 word). The A8X now takes compute
 and geometry jobs. Compile-checked only; not run on hardware.
 
-Signed-off-by: Martin Puskac <martin@example.invalid>
+Assisted-by: LLM
+Signed-off-by: Martin Puškáč <martin@icebear.sk>
 ---
  drivers/gpu/drm/imagination/pvr_apple_s8003.c | 251 ++++++++++++++++--
  1 file changed, 233 insertions(+), 18 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index bbf6fc5bc8c91..45b7e59d3ccdd 100644
+index 0b350a96bdf36..b29468a1a241d 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -303,6 +303,13 @@ struct t7000_soc {
@@ -75,7 +79,7 @@ index bbf6fc5bc8c91..45b7e59d3ccdd 100644
  		put32(entry + 12, 1);
  	wmb();
  	put32(p + host + S8003_CH_CTL_HOST, end);
-@@ -5989,8 +6001,12 @@ static void t7000_pm_obj_put(struct pvr_apple *apple, struct pvr_gem_object **ob
+@@ -5982,8 +5994,12 @@ static void t7000_pm_obj_put(struct pvr_apple *apple, struct pvr_gem_object **ob
  }
  
  /* A VM's PM objects go with it; their VM mappings with the VM */
@@ -88,7 +92,7 @@ index bbf6fc5bc8c91..45b7e59d3ccdd 100644
  	t7000_pm_obj_put(apple, &vm->t7000.aux, &vm->t7000.aux_map);
  	t7000_pm_obj_put(apple, &vm->t7000.stack, &vm->t7000.stack_map);
  	t7000_pm_obj_put(apple, &vm->t7000.pool, &vm->t7000.pool_map);
-@@ -6063,8 +6079,9 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6056,8 +6072,9 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  	struct s8003_vm *vm;
  	struct pvr_hwrt_dataset *dataset;
  	struct s8003_rt rt;
@@ -99,7 +103,7 @@ index bbf6fc5bc8c91..45b7e59d3ccdd 100644
  	int err;
  
  	if (job->type != DRM_PVR_JOB_TYPE_GEOMETRY)
-@@ -6083,13 +6100,15 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6076,13 +6093,15 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  		return -EOPNOTSUPP;
  	}
  	slice = ALIGN(rt.header, SZ_4K);
@@ -122,7 +126,7 @@ index bbf6fc5bc8c91..45b7e59d3ccdd 100644
  	}
  
  	/*
-@@ -6109,7 +6128,7 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6102,7 +6121,7 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  			err = t7000_pm_obj(apple, T7000_PM_STACK_SIZE, &stack, &stack_map);
  		blocks = clamp(max(READ_ONCE(a8_pm_blocks), READ_ONCE(s->t7000_pm_floor)), 2u,
  			       (u32)T7000_PM_BLOCKS_MAX);
@@ -131,7 +135,7 @@ index bbf6fc5bc8c91..45b7e59d3ccdd 100644
  			err = t7000_pm_obj(apple, (size_t)blocks * T7000_PM_SLICE_PAGES * SZ_4K,
  					   &pool, &pool_map);
  		if (!err)
-@@ -6126,6 +6145,16 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6119,6 +6138,16 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  			t7000_pm_obj_put(apple, &pool, &pool_map);
  			goto out;
  		}
@@ -148,7 +152,7 @@ index bbf6fc5bc8c91..45b7e59d3ccdd 100644
  		mutex_lock(&apple->submit_lock);
  		vm->t7000.aux = aux;
  		vm->t7000.aux_map = aux_map;
-@@ -6144,7 +6173,7 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6137,7 +6166,7 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  	 */
  	mutex_lock(&apple->submit_lock);
  	blocks = max(vm->t7000.want, READ_ONCE(s->t7000_pm_floor));
@@ -157,7 +161,7 @@ index bbf6fc5bc8c91..45b7e59d3ccdd 100644
  		 min_t(u32, blocks, T7000_PM_BLOCKS_MAX);
  	mutex_unlock(&apple->submit_lock);
  	if (blocks) {
-@@ -6169,15 +6198,201 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6162,15 +6191,201 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  	 * freed: no other target's job can take it before this one is
  	 * submitted. Its cursor starts at 0 with the data set.
  	 */
@@ -363,7 +367,7 @@ index bbf6fc5bc8c91..45b7e59d3ccdd 100644
  /* The A8's records */
  #define T7000_TA_W_SIZE			0x568
  #define T7000_3D_W_SIZE			0x8b0
-@@ -7611,7 +7826,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7602,7 +7817,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.fws = t7001_fw_layouts,
  	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
  	.prepare = t7001_pmgr_prepare,
@@ -372,7 +376,7 @@ index bbf6fc5bc8c91..45b7e59d3ccdd 100644
  	.page_size = SZ_4K,
  	.image_layout = t7000_ldr_layout,	/* image size, segments, core memory */
  	.root_size = T7000_ROOT_SIZE,
-@@ -7648,7 +7863,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7639,7 +7854,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.vm_unmap = t7000_vm_unmap,
  	.engine_done = t7000_engine_done,
  	.prepare_job = t7000_prepare_job,

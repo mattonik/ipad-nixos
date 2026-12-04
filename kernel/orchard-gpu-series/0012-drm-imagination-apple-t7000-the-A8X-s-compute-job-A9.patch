@@ -1,8 +1,11 @@
-From e293f672bb7ed624c2a4e2578aa4c121a8a2aba3 Mon Sep 17 00:00:00 2001
+From f8b6d10ee844878c162caf89fed4e3feba32fe79 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 18:06:48 +0100
 Subject: [PATCH 12/14] drm/imagination: apple: t7000: the A8X's compute job
  (A9 record, A8X words)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
 The A8X's compute job is the A9's record and microsequence (s8003_submit_compute)
 with the words the 19H394 firmware ran with on the J81 (cluster mask 0xff at
@@ -14,13 +17,14 @@ page behind the channel's. Jobs are now a per-variant type mask: the A8X takes
 compute only, geometry and fragment follow with the A9-form TA and 3D records.
 Compile-checked only; not run on hardware.
 
-Signed-off-by: Martin Puskac <martin@example.invalid>
+Assisted-by: LLM
+Signed-off-by: Martin Puškáč <martin@icebear.sk>
 ---
- drivers/gpu/drm/imagination/pvr_apple_s8003.c | 132 +++++++++++++++++-
- 1 file changed, 126 insertions(+), 6 deletions(-)
+ drivers/gpu/drm/imagination/pvr_apple_s8003.c | 125 +++++++++++++++++-
+ 1 file changed, 119 insertions(+), 6 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 78a23008c9eec..bbf6fc5bc8c91 100644
+index b59bfee164483..0b350a96bdf36 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -293,6 +293,16 @@ struct t7000_soc {
@@ -73,7 +77,7 @@ index 78a23008c9eec..bbf6fc5bc8c91 100644
  	.rev_major = 7,
  	.chip_info = { 3, 2, 8 },
  	.settle_ms = 100,
-@@ -5696,6 +5710,112 @@ static int t7000_submit_compute(struct pvr_apple *apple, struct s8003_vm *vm, st
+@@ -5696,6 +5710,105 @@ static int t7000_submit_compute(struct pvr_apple *apple, struct s8003_vm *vm, st
  	return seq;
  }
  
@@ -85,7 +89,7 @@ index 78a23008c9eec..bbf6fc5bc8c91 100644
 + * finish op's last operand is a byte offset back to the start op, which
 + * grows with every inserted word.
 + */
-+#define T7001_CU_PAD_MAX		400
++#define T7001_CU_PAD_MAX		64
 +#define T7001_CU_USEQ_WORDS_MAX		(39 + 5 * T7001_CU_PAD_MAX + 3)
 +
 +static int t7001_submit_compute(struct pvr_apple *apple, struct s8003_vm *vm, struct pvr_job *job)
@@ -98,10 +102,10 @@ index 78a23008c9eec..bbf6fc5bc8c91 100644
 +	u32 global = s8003_object_addr(&s->layout, S8003_CHANNEL + 2);
 +	u32 w = addr + S8003_CH_W, slot = vm->slot[0], seq;
 +	u32 pad = soc->cu_pad, useq_off = pad ? T7000_CU_SLOT1 : S8003_CU_USEQ;
-+	u32 useq[T7001_CU_USEQ_WORDS_MAX];
 +	u8 *p = s8003_channel(s, APPLE_ENGINE_COMPUTE);
 +	u8 *work = p + S8003_CH_W;
-+	unsigned int i, n, nw = 0;
++	u8 *useq = p + useq_off, *out = useq;	/* written straight into the channel's second page */
++	unsigned int i, nw;
 +	int err;
 +
 +	BUILD_BUG_ON(T7000_CU_CHANNEL + T7000_CU_SLOT1 + 4 * T7001_CU_USEQ_WORDS_MAX > T7000_TA_CHANNEL);
@@ -130,27 +134,20 @@ index 78a23008c9eec..bbf6fc5bc8c91 100644
 +			0x40000017,
 +		};
 +
-+		memcpy(useq, head, sizeof(head));
-+		nw = ARRAY_SIZE(head);
-+		for (i = 0; i <= pad; i++) {	/* the start op, and @pad more copies of it */
-+			memcpy(useq + nw, start, sizeof(start));
-+			nw += ARRAY_SIZE(start);
-+		}
-+		memcpy(useq + nw, mid, sizeof(mid));
-+		nw += ARRAY_SIZE(mid);
-+		if (soc->cu_wait) {	/* op 0xa: (RGX[0x0008] & mask) == 0 */
-+			useq[nw++] = 0x0008u << 12 | 0xa;
-+			useq[nw++] = soc->cu_wait;
-+			useq[nw++] = 0;
-+		}
-+		memcpy(useq + nw, tail, sizeof(tail));
-+		nw += ARRAY_SIZE(tail);
++		const u32 wait[] = { 0x0008u << 12 | 0xa, soc->cu_wait, 0 };	/* op 0xa: (RGX[0x0008] & mask) == 0 */
++
++		memset(useq, 0, 4 * T7001_CU_USEQ_WORDS_MAX);
++		out = useq_put(out, head, ARRAY_SIZE(head));
++		for (i = 0; i <= pad; i++)	/* the start op, and @pad more copies of it */
++			out = useq_put(out, start, ARRAY_SIZE(start));
++		out = useq_put(out, mid, ARRAY_SIZE(mid));
++		if (soc->cu_wait)
++			out = useq_put(out, wait, ARRAY_SIZE(wait));
++		out = useq_put(out, tail, ARRAY_SIZE(tail));
++		nw = (out - useq) / 4;
 +		/* the finish op's operand, 3 words before the end op: back to the start op's first copy */
-+		n = nw - 2;
-+		useq[n] = (u32)-(4 * (27 + 5 * pad + (soc->cu_wait ? 3 : 0)));
++		put32(useq + 4 * (nw - 2), -(4 * (27 + 5 * pad + (soc->cu_wait ? 3 : 0))));
 +	}
-+	memset(p + useq_off, 0, 4 * T7001_CU_USEQ_WORDS_MAX);
-+	useq_put(p + useq_off, useq, nw);
 +	memset(work, 0, S8003_CU_W_SIZE);
 +	put32(work, 3);
 +	put32(work + 8, slot);
@@ -186,7 +183,7 @@ index 78a23008c9eec..bbf6fc5bc8c91 100644
  /*
   * Render jobs. The A8's parameter manager keeps one set per VM: a control
   * block with 36 state records "S" of 0xc0 bytes behind its first 0x80 (root
-@@ -7491,7 +7611,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7489,7 +7602,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.fws = t7001_fw_layouts,
  	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
  	.prepare = t7001_pmgr_prepare,
@@ -195,7 +192,7 @@ index 78a23008c9eec..bbf6fc5bc8c91 100644
  	.page_size = SZ_4K,
  	.image_layout = t7000_ldr_layout,	/* image size, segments, core memory */
  	.root_size = T7000_ROOT_SIZE,
-@@ -7530,7 +7650,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7528,7 +7641,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.prepare_job = t7000_prepare_job,
  	.submit_geom = t7000_submit_geom,
  	.submit_frag = t7000_submit_frag,

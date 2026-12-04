@@ -1,4 +1,4 @@
-From cdf5fcab66d45890f10a3342c8c903bdf31a80c4 Mon Sep 17 00:00:00 2001
+From 7a5780cb10314532df190fb1a8f86b9817a594cb Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Wed, 2 Dec 2026 15:58:49 +0100
 Subject: [PATCH 01/14] drm/imagination: apple: t7000: move the firmware layout
@@ -20,7 +20,7 @@ change: every offset written is the value that was there before.
 
 Later patches add the A8X's firmware as a second entry.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Assisted-by: LLM
 Signed-off-by: Martin Puškáč <martin@icebear.sk>
 ---
  drivers/gpu/drm/imagination/pvr_apple_s8003.c | 114 ++++++++++++++----

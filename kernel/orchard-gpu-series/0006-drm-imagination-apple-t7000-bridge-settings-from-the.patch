@@ -1,8 +1,11 @@
-From af3256b34b51d08163e6b41d89a3f96597a43ca7 Mon Sep 17 00:00:00 2001
+From 4392bfd69199d84f5e30c9a28ac6a0eaba186246 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:52:51 +0100
 Subject: [PATCH 06/14] drm/imagination: apple: t7000: bridge settings from the
  device tree for the A8X
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
 The A8 path writes one store and a table of 32 words (Apple's values for the A8's
 bridges) after every GPU power-on. The A8X's firmware has its own settings, so
@@ -11,13 +14,14 @@ apple,bridge-settings {offset, value} rows instead, and refuses a missing,
 odd-sized or out-of-region list at probe. The A8's bridge_reg/bridge_val are no
 longer set for the A8X. Compile-checked only; not run on hardware.
 
-Signed-off-by: Martin Puskac <martin@example.invalid>
+Assisted-by: LLM
+Signed-off-by: Martin Puškáč <martin@icebear.sk>
 ---
  drivers/gpu/drm/imagination/pvr_apple_s8003.c | 37 ++++++++++++++++++-
  1 file changed, 35 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index b37b33cf70364..ea38a34a8ad09 100644
+index 7abe68b2085cf..aad9b932d6c83 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 @@ -269,6 +269,7 @@ struct t7000_soc {

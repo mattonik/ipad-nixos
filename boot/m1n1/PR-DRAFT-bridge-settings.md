@@ -1,4 +1,4 @@
-# PR draft for OrchardLinux/m1n1: forward the A8X GPU's bridge settings (2026-12-04) — READY, NOT OPENED
+# PR draft for OrchardLinux/m1n1: forward the A8X GPU's bridge settings (2026-12-04) — OPENED: OrchardLinux/m1n1#25
 
 Branch `mattonik:a8x-gpu-bridge-settings` (https://github.com/mattonik/m1n1/tree/a8x-gpu-bridge-settings), one commit `2bec582d7fcf` on OrchardLinux/m1n1 `main` 2a5fe33e. Fork `mattonik/m1n1` created 2026-12-04. Ported by hand from our Hoolock-based `boot/m1n1/patches/0003-forward-a8x-gpu-bridge-settings.patch` (that patch no longer applies: `src/kboot.c` moved).
 
