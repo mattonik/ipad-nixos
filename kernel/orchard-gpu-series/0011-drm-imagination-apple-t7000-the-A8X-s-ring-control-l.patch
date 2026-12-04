@@ -1,4 +1,4 @@
-From 0426ccff35282d559ed18c02b7d3f550d79c380b Mon Sep 17 00:00:00 2001
+From 7fad189d3c01c2413426e7f8540a2e259dd0c418 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 17:08:24 +0100
 Subject: [PATCH 11/14] drm/imagination: apple: t7000: the A8X's ring-control

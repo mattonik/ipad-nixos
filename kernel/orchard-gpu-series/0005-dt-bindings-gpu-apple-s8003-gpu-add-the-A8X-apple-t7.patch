@@ -1,4 +1,4 @@
-From 85b63e84c015836dec81cc396387e69059f09879 Mon Sep 17 00:00:00 2001
+From 6bece1e4e996f222ab8e411eada7fe3a83dc6945 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:41:48 +0100
 Subject: [PATCH 05/14] dt-bindings: gpu: apple,s8003-gpu: add the A8X
@@ -14,11 +14,11 @@ as YAML only; dt_binding_check was not run.
 
 Signed-off-by: Martin Puskac <martin@example.invalid>
 ---
- .../bindings/gpu/apple,s8003-gpu.yaml         | 59 ++++++++++++++++++-
- 1 file changed, 58 insertions(+), 1 deletion(-)
+ .../bindings/gpu/apple,s8003-gpu.yaml         | 61 ++++++++++++++++++-
+ 1 file changed, 60 insertions(+), 1 deletion(-)
 
 diff --git a/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml b/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
-index 906e65d8d6f1e..3a6b23211a6c0 100644
+index 906e65d8d6f1e..05753875ca5b8 100644
 --- a/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
 +++ b/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
 @@ -4,7 +4,7 @@
@@ -52,7 +52,7 @@ index 906e65d8d6f1e..3a6b23211a6c0 100644
        - items:
            - const: apple,s8000-gpu
            - const: apple,s8003-gpu
-@@ -83,6 +91,16 @@ properties:
+@@ -83,6 +91,20 @@ properties:
        Apple's bootloader sets them per chip; the bootloader that starts
        Linux (m1n1) fills an empty table from them.
  
@@ -65,11 +65,15 @@ index 906e65d8d6f1e..3a6b23211a6c0 100644
 +    description:
 +      The register stores of the GPU's two bus bridges (A8X), one row per
 +      store, in the order the driver writes them.
++      The bootloader that starts Linux (m1n1) adds this property from
++      Apple's device tree: a device tree source does not carry it, so it is
++      not a required property of the schema, and the driver refuses to probe
++      without it.
 +
    firmware-name:
      maxItems: 1
      description:
-@@ -107,6 +125,19 @@ allOf:
+@@ -107,6 +129,17 @@ allOf:
          reg-names:
            minItems: 4
          power-domains: false
@@ -84,12 +88,10 @@ index 906e65d8d6f1e..3a6b23211a6c0 100644
 +        reg-names:
 +          minItems: 4
 +        power-domains: false
-+      required:
-+        - apple,bridge-settings
    - if:
        properties:
          compatible:
-@@ -211,3 +242,29 @@ examples:
+@@ -211,3 +244,29 @@ examples:
              firmware-name = "apple/gfx-s5l8960x.bin";
          };
      };

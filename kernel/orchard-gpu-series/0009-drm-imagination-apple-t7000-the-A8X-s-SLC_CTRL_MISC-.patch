@@ -1,4 +1,4 @@
-From 870c98a360b61fa64d913443c73c9d910dc592b9 Mon Sep 17 00:00:00 2001
+From 190ecbde4bf51142bbfcb459c77af5cd2646ebb8 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:22:35 +0100
 Subject: [PATCH 09/14] drm/imagination: apple: t7000: the A8X's SLC_CTRL_MISC

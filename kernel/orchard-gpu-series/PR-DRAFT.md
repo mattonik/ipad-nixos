@@ -1,6 +1,6 @@
 # PR draft for OrchardLinux/linux: the Apple A8X GPU (iPad Air 2, J81) (2026-12-04, rebased)
 
-**Status: ready for review, NOT opened.** Branch `j81-gpu-rebase` (tip bb3ca6c710b99) on the fork `mattonik/linux` (git@github.com:mattonik/linux.git), 14 commits on OrchardLinux/linux `main` 56c992e91b717 (2026-12-04). The display pipe is a separate, small PR: branch `j81-display-dt`, see `PR-DRAFT-display-dt.md`. The combined tree used for the hardware run is `j81-gpu-rebase-test` (= this series + the display DT commit).
+**Status: ready for review, NOT opened.** Branch `j81-gpu-rebase` (tip 0ea92de329f6d) on the fork `mattonik/linux` (git@github.com:mattonik/linux.git), 14 commits on OrchardLinux/linux `main` 56c992e91b717 (2026-12-04). The display pipe is a separate, small PR: branch `j81-display-dt`, see `PR-DRAFT-display-dt.md`. The combined tree used for the hardware run is `j81-gpu-rebase-test` (= this series + the display DT commit).
 
 ## Title
 drm/imagination: apple: add the A8X (T7001) GPU for the iPad Air 2
@@ -20,16 +20,16 @@ Earlier on the pre-rebase base (same code): 20000-frame soak, 6 runtime-suspend 
  2. d12fb365d3af7 drm/imagination: apple: t7000: select the layout by the firmware's hash
  3. aec8758283c95 drm/imagination: apple: t7000: run the A8X's INIT, CONTROL and POLICY on the A9 writers
  4. 796e940059bae drm/imagination: apple: t7000: derive the A8X image layout from the LDR records
- 5. 85b63e84c0158 dt-bindings: gpu: apple,s8003-gpu: add the A8X (apple,t7001-gpu)
- 6. 519803efe57f5 drm/imagination: apple: t7000: bridge settings from the device tree for the A8X
- 7. c8a91f8771e2c drm/imagination: apple: t7000: add the A8X chip (apple,t7001-gpu)
- 8. bd3a264cfb6c2 drm/imagination: apple: t7000: the A8X's power-up, in the order the J81 bring-up proved
- 9. 870c98a360b61 drm/imagination: apple: t7000: the A8X's SLC_CTRL_MISC boot word
-10. b421d81a27482 arm64: dts: apple: t7001: add the GPU node
-11. 0426ccff35282 drm/imagination: apple: t7000: the A8X's ring-control lane size, LOG lane 0 only
-12. 0d9580fa338cc drm/imagination: apple: t7000: the A8X's compute job (A9 record, A8X words)
-13. 19e195dc246f5 drm/imagination: apple: t7000: the A8X's PM set and geometry job (A9-form TA)
-14. bb3ca6c710b99 drm/imagination: apple: t7000: the A8X's fragment job (A9 3D record, A8X words)
+ 5. 6bece1e4e996f dt-bindings: gpu: apple,s8003-gpu: add the A8X (apple,t7001-gpu)
+ 6. af3256b34b51d drm/imagination: apple: t7000: bridge settings from the device tree for the A8X
+ 7. 661ebe077669f drm/imagination: apple: t7000: add the A8X chip (apple,t7001-gpu)
+ 8. 98695cb13be1c drm/imagination: apple: t7000: the A8X's power-up, in the order the J81 bring-up proved
+ 9. 190ecbde4bf51 drm/imagination: apple: t7000: the A8X's SLC_CTRL_MISC boot word
+10. 0ab229e108bad arm64: dts: apple: t7001: add the GPU node
+11. 7fad189d3c01c drm/imagination: apple: t7000: the A8X's ring-control lane size, LOG lane 0 only
+12. e293f672bb7ed drm/imagination: apple: t7000: the A8X's compute job (A9 record, A8X words)
+13. 3dd88e329e961 drm/imagination: apple: t7000: the A8X's PM set and geometry job (A9-form TA)
+14. 0ea92de329f6d drm/imagination: apple: t7000: the A8X's fragment job (A9 3D record, A8X words)
 
 Rebase notes: the conflicts were in `pvr_apple_s8003.c` (per-device `s->mhz/s->mv`, the shared perf rows, `s8003_job_write()`'s new `s`/`gpu_ticks`/`op_f` arguments) and the binding's if/then blocks; resolutions are in REBASE-NOTES-2026-12-04.md. The `s8003_job_write()` caller fix is squashed into commit 14. Commits 13 and 14 were not built one by one on their own (the whole series compiles and runs).
 
@@ -44,6 +44,6 @@ Rebase notes: the conflicts were in `pvr_apple_s8003.c` (per-device `s->mhz/s->m
 - [x] fork `mattonik/linux`: `j81-gpu-rebase`, `j81-gpu-rebase-test`, `j81-display-dt`, `j81-series` pushed
 - [x] Signed-off-by on all 14 commits (added to 1 and 2 on Martin's instruction, 2026-12-04; they also carry a Co-Authored-By trailer); the fork branches were force-updated, hashes above are the current ones
 - [ ] checkpatch (`--no-tree --strict`): 0 errors (confirmed after the sign-offs), 85 warnings, almost all lines over 100 columns in `pvr_apple_s8003.c` (the file's existing style is mixed); decide whether to reflow
-- [ ] `make dt_binding_check` / `dtbs_check` on the rebased tree (off-hardware targets `j81-dtbs-check`, `j81-kunit` on the Linux builder): not run yet
+- [x] `dtbs_check` (the project's j81-dtbs-check derivation pointed at this tree on the aarch64 builder, defconfig orchard_apple4k_defconfig, combined with the display DT): one warning on our nodes, `gpu@201000000: 'apple,bridge-settings' is a required property`; fixed by making the property bootloader-provided in the binding (commit 5, 2026-12-04; a placeholder in the DT was rejected because the driver would then write zeros to the bridges if a loader did not fill it). All other reported warnings are on pre-existing nodes. `make dt_binding_check` itself (example validation) and KUnit not run.
 - [ ] per-commit build of 13 and 14 (optional)
 - [ ] open as a PR from `mattonik:j81-gpu-rebase` to `OrchardLinux/linux:main` only when Martin says so; the display DT PR is separate

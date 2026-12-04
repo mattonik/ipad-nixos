@@ -1,4 +1,4 @@
-From 519803efe57f5681826f4d00dc993d4f5962a62c Mon Sep 17 00:00:00 2001
+From af3256b34b51d08163e6b41d89a3f96597a43ca7 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:52:51 +0100
 Subject: [PATCH 06/14] drm/imagination: apple: t7000: bridge settings from the

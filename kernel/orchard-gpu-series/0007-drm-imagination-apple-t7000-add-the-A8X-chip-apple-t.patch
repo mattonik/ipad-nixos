@@ -1,4 +1,4 @@
-From c8a91f8771e2c97f4e43f4feb223e4602b7100a9 Mon Sep 17 00:00:00 2001
+From 661ebe077669f8d80cbb0a57dea0222481a6b7f8 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:03:32 +0100
 Subject: [PATCH 07/14] drm/imagination: apple: t7000: add the A8X chip

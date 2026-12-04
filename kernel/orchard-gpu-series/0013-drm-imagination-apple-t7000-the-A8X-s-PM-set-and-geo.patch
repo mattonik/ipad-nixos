@@ -1,4 +1,4 @@
-From 19e195dc246f51837b2f4ccaf50ebf5f652059ec Mon Sep 17 00:00:00 2001
+From 3dd88e329e9614ff594679611c1f2d8ced63638f Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 18:51:27 +0100
 Subject: [PATCH 13/14] drm/imagination: apple: t7000: the A8X's PM set and
