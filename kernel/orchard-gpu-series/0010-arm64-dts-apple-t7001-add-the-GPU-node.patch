@@ -1,7 +1,7 @@
-From ff2901d1d4492cd50e1397fc979b8c6e998aa355 Mon Sep 17 00:00:00 2001
+From b421d81a274820ba0928281245dc0e4a7e46c236 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:22:36 +0100
-Subject: [PATCH 10/10] arm64: dts: apple: t7001: add the GPU node
+Subject: [PATCH 10/14] arm64: dts: apple: t7001: add the GPU node
 
 The A8X's GPU (apple,t7001-gpu): the Rogue core, Fender, the power manager and
 the bridges' register regions (the bridges region is 0xc1000 bytes: the second
@@ -31,7 +31,7 @@ index aaf8b4165a7d7..037cadaeca256 100644
 +	status = "okay";
 +};
 diff --git a/arch/arm64/boot/dts/apple/t7001.dtsi b/arch/arm64/boot/dts/apple/t7001.dtsi
-index 8716534b6d04d..21582c308c95e 100644
+index a3ac9f31fefdd..2a43769309d5f 100644
 --- a/arch/arm64/boot/dts/apple/t7001.dtsi
 +++ b/arch/arm64/boot/dts/apple/t7001.dtsi
 @@ -147,6 +147,30 @@ soc {

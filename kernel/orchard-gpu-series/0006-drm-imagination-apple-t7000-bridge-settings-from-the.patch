@@ -1,7 +1,7 @@
-From 1015624bd8094b329df1252ad2e592faf6398754 Mon Sep 17 00:00:00 2001
+From 519803efe57f5681826f4d00dc993d4f5962a62c Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:52:51 +0100
-Subject: [PATCH 06/10] drm/imagination: apple: t7000: bridge settings from the
+Subject: [PATCH 06/14] drm/imagination: apple: t7000: bridge settings from the
  device tree for the A8X
 
 The A8 path writes one store and a table of 32 words (Apple's values for the A8's
@@ -17,10 +17,10 @@ Signed-off-by: Martin Puskac <martin@example.invalid>
  1 file changed, 35 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 958c6b3519522..fdabbc0123711 100644
+index b37b33cf70364..ea38a34a8ad09 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-@@ -256,6 +256,7 @@ struct t7000_soc {
+@@ -269,6 +269,7 @@ struct t7000_soc {
  	u32 pll, pll_lock;		/* the GPU PLL's lock bit in the PMGR */
  	bool a8_globals;		/* perf records, voltage manager, SOC_TVM (A8) */
  	u32 bridge_reg, bridge_val;	/* the first bridge's one store */
@@ -28,7 +28,7 @@ index 958c6b3519522..fdabbc0123711 100644
  	const u32 *platform_38;		/* PLATFORM +0x38: the CSC block, 30 words */
  	const u32 *mhz, *mv;		/* the ADT's perf-states, @nr_mhz rows; @mv may be NULL */
  	unsigned int nr_mhz;
-@@ -594,6 +595,8 @@ struct pvr_apple_s8003 {
+@@ -623,6 +624,8 @@ struct pvr_apple_s8003 {
  	/* The A8's (T7000_*) */
  	void __iomem *pmgr;		/* the power manager: GPU power state, PLL5 */
  	void __iomem *bridges;		/* the GPU's two bus bridges */
@@ -36,8 +36,8 @@ index 958c6b3519522..fdabbc0123711 100644
 +	unsigned int nr_bridge_set;
  	u8 *border;			/* BorderColorTable's contents (firmware file) */
  	u32 chip_info[3];		/* PLATFORM +0x300..+0x308, from the core's ID */
- 	struct s8003_mem hwobj[4];	/* the hardware objects at 0x8_00000000 */
-@@ -4193,8 +4196,7 @@ static const struct t7000_soc t7000_soc_a8x = {
+ 	u32 mhz[7], mv[7];		/* PLATFORM +0x314, +0x354: the performance rows */
+@@ -4433,8 +4436,7 @@ static const struct t7000_soc t7000_soc_a8x = {
  	.pll = T7000_PMGR_PLL5,
  	.pll_lock = T7000_PLL_LOCKED,
  	.a8_globals = true,
@@ -47,7 +47,7 @@ index 958c6b3519522..fdabbc0123711 100644
  	.mhz = t7001_mhz,
  	.nr_mhz = ARRAY_SIZE(t7001_mhz),
  	.perf_states = 4,
-@@ -4599,6 +4601,9 @@ static bool t7000_ps_on(struct pvr_apple_s8003 *s)
+@@ -4839,6 +4841,9 @@ static bool t7000_ps_on(struct pvr_apple_s8003 *s)
   * Apple's bridge settings for the GPU (0x84a0098, from the ADT): one store to
   * bridge 10, 32 to bridge 11, after the GPU powers on.
   */
@@ -57,7 +57,7 @@ index 958c6b3519522..fdabbc0123711 100644
  static const u32 t7000_bridge11[32] = {
  	0x007c7c01, 0x007c7c01, 0x007c7c01, 0x007c7901, 0x007c7901, 0x007c7c01, 0x007c7c01,
  	0x007c7c01, 0x007c7c01, 0x007c7c01, 0x007c7c01, 0x007c7c01, 0x006c6901, 0x007c7901,
-@@ -4611,6 +4616,11 @@ static void t7000_bridges(struct pvr_apple_s8003 *s)
+@@ -4851,6 +4856,11 @@ static void t7000_bridges(struct pvr_apple_s8003 *s)
  {
  	unsigned int i;
  
@@ -69,7 +69,7 @@ index 958c6b3519522..fdabbc0123711 100644
  	writel(s->v->soc->bridge_val, s->bridges + s->v->soc->bridge_reg);
  	for (i = 0; i < ARRAY_SIZE(t7000_bridge11); i++)
  		writel(t7000_bridge11[i], s->bridges + 0x80000 + 4 * i);
-@@ -6845,6 +6855,29 @@ static int t7000_init(struct pvr_apple *apple)
+@@ -7143,6 +7153,29 @@ static int t7000_init(struct pvr_apple *apple)
  	if (!s->pmgr || !s->bridges)
  		return dev_err_probe(dev, -EINVAL, "no power manager or bridge registers\n");
  

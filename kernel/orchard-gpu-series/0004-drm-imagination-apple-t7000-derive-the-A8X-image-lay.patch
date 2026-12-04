@@ -1,8 +1,8 @@
-From 997ce3eea6a241d7f5381615c34c6840e5d6a20b Mon Sep 17 00:00:00 2001
+From 796e940059baed2bada775f57a1c98fe413e209d Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:41:17 +0100
-Subject: [PATCH] drm/imagination: apple: t7000: derive the A8X image layout
- from the LDR records
+Subject: [PATCH 04/14] drm/imagination: apple: t7000: derive the A8X image
+ layout from the LDR records
 
 The load records of the A8X LDR give the four segments, the core memory, the
 image size and the handover offset (segment = address bits 29-30, laid out in
@@ -17,10 +17,10 @@ Signed-off-by: Martin Puskac <martin@example.invalid>
  1 file changed, 149 insertions(+), 30 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 9697cdc12df95..958c6b3519522 100644
+index eafbd3c6b0402..b37b33cf70364 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-@@ -217,6 +217,11 @@ enum {
+@@ -230,6 +230,11 @@ enum {
   */
  #define S8003_DRAIN_MS			100
  
@@ -32,7 +32,7 @@ index 9697cdc12df95..958c6b3519522 100644
  struct s8003_layout {
  	u32 offset[S8003_OBJECTS];
  	u8 shared[S8003_OBJECTS];	/* in the shared memory, not the root */
-@@ -365,6 +370,8 @@ struct s8003_variant {
+@@ -379,6 +384,8 @@ struct s8003_variant {
  	/* s8003_init_build(): the words the chip's firmware has its own layout for (PLATFORM) */
  	void (*init_chip)(struct pvr_apple *apple);
  	u32 coremem, coremem_size;	/* core memory's contents in the image (s8003_init_build()) */
@@ -41,7 +41,7 @@ index 9697cdc12df95..958c6b3519522 100644
  	u32 perf_states;		/* the governor's states above 0 (s8003_init_pins()) */
  	void (*channels_init)(struct pvr_apple_s8003 *s);
  	int (*boot)(struct pvr_apple *apple);
-@@ -567,6 +574,10 @@ struct pvr_apple_s8003 {
+@@ -596,6 +603,10 @@ struct pvr_apple_s8003 {
  
  	struct s8003_layout layout;
  	u8 *image;			/* the unpacked image, as the bootloader finds it */
@@ -52,7 +52,7 @@ index 9697cdc12df95..958c6b3519522 100644
  	u32 conf[S8003_LDR_CONF_MAX][2];
  	u32 conf_count;
  	u32 thread_sp;
-@@ -984,9 +995,9 @@ static void s8003_init_build(struct pvr_apple *apple, u32 q)
+@@ -1014,9 +1025,9 @@ static void s8003_init_build(struct pvr_apple *apple, u32 q)
  	put32(s8003_object(s, S8003_CHANNEL + 1) + 0x778, 0xffffffff);
  	/* Core memory's contents: uncached address, GPU address, size */
  	put32(init + 0x480,
@@ -65,7 +65,7 @@ index 9697cdc12df95..958c6b3519522 100644
  
  	put64(policy + 8, 0x400000000ull);
  	put64(policy + 0x10, 0x3f800000);
-@@ -3267,12 +3278,6 @@ static int pvr_apple_s8003_init(struct pvr_apple *apple)
+@@ -3503,12 +3514,6 @@ static int pvr_apple_s8003_init(struct pvr_apple *apple)
  	if (err)
  		return err;
  
@@ -78,7 +78,7 @@ index 9697cdc12df95..958c6b3519522 100644
  	err = pvr_apple_fw_load(apple, SZ_1M);
  	if (err)
  		return err;
-@@ -3281,6 +3286,21 @@ static int pvr_apple_s8003_init(struct pvr_apple *apple)
+@@ -3517,6 +3522,21 @@ static int pvr_apple_s8003_init(struct pvr_apple *apple)
  		if (!s->fwlay)
  			return -ENODEV;
  	}
@@ -100,7 +100,7 @@ index 9697cdc12df95..958c6b3519522 100644
  	err = pvr_meta_ldr_process(from_pvr_device(apple->pvr_dev), apple->fw_image,
  				   apple->fw_size, v->ldr, s, NULL);
  	if (!err && (!s->thread_pc || (v->ldr_conf_count && s->conf_count != v->ldr_conf_count)))
-@@ -3340,7 +3360,7 @@ static int pvr_apple_s8003_start(struct pvr_apple *apple)
+@@ -3576,7 +3596,7 @@ static int pvr_apple_s8003_start(struct pvr_apple *apple)
  			return err;
  	}
  	/* The firmware writes into its image while it runs: start from the copy */
@@ -109,7 +109,7 @@ index 9697cdc12df95..958c6b3519522 100644
  	v->init_build(apple, q);
  	s8003_jobs_reset(s);
  
-@@ -3601,9 +3621,6 @@ static const struct s8003_object_size s8003_objects_a8[] = {
+@@ -3837,9 +3857,6 @@ static const struct s8003_object_size s8003_objects_a8[] = {
   * 0x4c and the 8-slot tables the A8's, PLATFORM its own. Its image and ring
   * lanes: see T7001_*.
   */
@@ -119,7 +119,7 @@ index 9697cdc12df95..958c6b3519522 100644
  #define T7001_RING_CTL_SIZE		T7000_RING_CTL_SIZE	/* unknown: 0x20 or 0x30, lanes 1-3 unmeasured */
  
  static const struct s8003_object_size s8003_objects_a8x[] = {
-@@ -3639,29 +3656,132 @@ static const struct s8003_object_size s8003_objects_a8x[] = {
+@@ -3875,29 +3892,132 @@ static const struct s8003_object_size s8003_objects_a8x[] = {
  	{ S8003_MMU_ROOT, true, 0x40 },
  };
  
@@ -262,7 +262,7 @@ index 9697cdc12df95..958c6b3519522 100644
  	return 0;
  }
  
-@@ -3699,13 +3819,13 @@ static void t7000_image_configure(struct pvr_apple_s8003 *s)
+@@ -3935,13 +4055,13 @@ static void t7000_image_configure(struct pvr_apple_s8003 *s)
  	unsigned int i;
  
  	for (i = 0; i < ARRAY_SIZE(t7000_segments); i++) {
@@ -279,7 +279,7 @@ index 9697cdc12df95..958c6b3519522 100644
  		put32(conf + 8, META_CR_MMCU_SEGMENT_N_LIMIT(i));
  		put32(conf + 12, limit);
  		put32(conf + 16, META_CR_MMCU_SEGMENT_N_OUTA0(i));
-@@ -3757,7 +3877,7 @@ static int t7000_map(struct pvr_apple *apple)
+@@ -3993,7 +4113,7 @@ static int t7000_map(struct pvr_apple *apple)
  	unsigned int i;
  	int err;
  
@@ -288,15 +288,15 @@ index 9697cdc12df95..958c6b3519522 100644
  	if (!err)
  		err = s8003_mem_init(apple, &s->root, S8003_ROOT_VA, T7000_ROOT_SIZE, T7000_FW_FLAGS);
  	if (!err)
-@@ -6719,6 +6839,7 @@ static int t7000_init(struct pvr_apple *apple)
- 	const struct firmware *border;
- 	int err;
+@@ -7017,6 +7137,7 @@ static int t7000_init(struct pvr_apple *apple)
+ 	if (err)
+ 		return err;
  
 +	s->segs = t7000_segments;	/* until a variant's image_layout replaces them */
  	s->pmgr = t7000_ioremap(dev, "pmgr");
  	s->bridges = t7000_ioremap(dev, "bridges");
  	if (!s->pmgr || !s->bridges)
-@@ -6895,7 +7016,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7196,7 +7317,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.fws = t7001_fw_layouts,
  	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
  	.page_size = SZ_4K,
@@ -305,7 +305,7 @@ index 9697cdc12df95..958c6b3519522 100644
  	.root_size = T7000_ROOT_SIZE,
  	.shared_size = T7000_SHARED_SIZE,
  	.root_objects_end = T7000_ROOT_OBJECTS_END,
-@@ -6916,8 +7037,6 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7217,8 +7338,6 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.unmap = t7000_unmap,
  	.init_build = s8003_init_build,
  	.init_chip = t7001_init_chip,
@@ -314,11 +314,6 @@ index 9697cdc12df95..958c6b3519522 100644
  	.perf_states = 4,
  	.channels_init = s8003_channels_init,
  	.boot = t7000_boot,
-
-base-commit: 9eebaa9993c0cab757199458ec6b9ea6984535f2
-prerequisite-patch-id: efc77ca916745912e821df4a1caac08c0a69820b
-prerequisite-patch-id: 22a431a22b70cd425a96b240563d5c5446dc9477
-prerequisite-patch-id: a52fcf2680df7f09fd45ed2693c0d5a4e61dca47
 -- 
 2.56.1
 

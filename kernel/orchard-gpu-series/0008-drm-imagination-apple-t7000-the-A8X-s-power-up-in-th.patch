@@ -1,7 +1,7 @@
-From dc8a17b8f53ed1614bae4dc73fef06d4273e1ff0 Mon Sep 17 00:00:00 2001
+From bd3a264cfb6c228651d266c09a5e3f018141b804 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 15:08:14 +0100
-Subject: [PATCH 08/10] drm/imagination: apple: t7000: the A8X's power-up, in
+Subject: [PATCH 08/14] drm/imagination: apple: t7000: the A8X's power-up, in
  the order the J81 bring-up proved
 
 The A8X needs PMGR stores before its GPU power state is switched on: two PLL
@@ -23,10 +23,10 @@ Signed-off-by: Martin Puskac <martin@example.invalid>
  1 file changed, 115 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 78b6534d44428..7c14db28e020b 100644
+index 3f432eac11dfd..cc28f4e1b50c7 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-@@ -249,12 +249,28 @@ struct s8003_vm;
+@@ -262,12 +262,28 @@ struct s8003_vm;
   * image layout, init builders, boot stream, start, stop and kicks); these
   * are the differences, and the A7's power manager's.
   */
@@ -55,7 +55,7 @@ index 78b6534d44428..7c14db28e020b 100644
  	u32 bridge_reg, bridge_val;	/* the first bridge's one store */
  	bool bridges_from_dt;		/* the bridge stores are the node's apple,bridge-settings rows (A8X) */
  	const u32 *platform_38;		/* PLATFORM +0x38: the CSC block, 30 words */
-@@ -365,6 +381,8 @@ struct s8003_variant {
+@@ -379,6 +395,8 @@ struct s8003_variant {
  
  	int (*init)(struct pvr_apple *apple);
  	void (*image_configure)(struct pvr_apple_s8003 *s);
@@ -64,7 +64,7 @@ index 78b6534d44428..7c14db28e020b 100644
  	int (*map)(struct pvr_apple *apple);
  	void (*unmap)(struct pvr_apple *apple);
  	void (*init_build)(struct pvr_apple *apple, u32 q);
-@@ -3323,7 +3341,7 @@ static int pvr_apple_s8003_init(struct pvr_apple *apple)
+@@ -3559,7 +3577,7 @@ static int pvr_apple_s8003_init(struct pvr_apple *apple)
  	layout->mmu_gen = offsetof(struct s8003_idle, mmu_gen);
  	layout->event_consumer = offsetof(struct s8003_idle, event_consumer);
  	layout->event_producer = offsetof(struct s8003_idle, event_producer);
@@ -73,7 +73,7 @@ index 78b6534d44428..7c14db28e020b 100644
  }
  
  /*
-@@ -3453,6 +3471,11 @@ static int pvr_apple_s8003_prepare_job(struct pvr_apple *apple, struct pvr_job *
+@@ -3689,6 +3707,11 @@ static int pvr_apple_s8003_prepare_job(struct pvr_apple *apple, struct pvr_job *
  {
  	struct pvr_apple_s8003 *s = apple->chip_data;
  
@@ -85,7 +85,7 @@ index 78b6534d44428..7c14db28e020b 100644
  	return s->v->prepare_job(apple, job);
  }
  
-@@ -4189,15 +4212,46 @@ static const struct t7000_soc t7000_soc_a7 = {
+@@ -4429,15 +4452,46 @@ static const struct t7000_soc t7000_soc_a7 = {
   * Provisional: the bridge store, the chip info (Orchard's kernelcache values,
   * unproven) and the 3D record words are completed with the SoC's own patches.
   */
@@ -134,7 +134,7 @@ index 78b6534d44428..7c14db28e020b 100644
  	.mhz = t7001_mhz,
  	.nr_mhz = ARRAY_SIZE(t7001_mhz),
  	.perf_states = 4,
-@@ -4627,6 +4681,61 @@ static void t7000_bridges(struct pvr_apple_s8003 *s)
+@@ -4867,6 +4921,61 @@ static void t7000_bridges(struct pvr_apple_s8003 *s)
  		writel(t7000_bridge11[i], s->bridges + 0x80000 + 4 * i);
  }
  
@@ -196,7 +196,7 @@ index 78b6534d44428..7c14db28e020b 100644
  static int t7000_wake_fender(struct pvr_apple *apple);
  
  /*
-@@ -4692,7 +4801,7 @@ static int t7000_boot(struct pvr_apple *apple)
+@@ -4932,7 +5041,7 @@ static int t7000_boot(struct pvr_apple *apple)
  		dev_err(apple_dev(apple), "the GPU is powered already: not touched\n");
  		return -EBUSY;
  	}
@@ -205,7 +205,7 @@ index 78b6534d44428..7c14db28e020b 100644
  		if (!(pmgr_read(s, T7000_PMGR_GPU_TABLE + 0x10 * n) & T7000_GPU_TABLE_VALID)) {
  			dev_err(apple_dev(apple), "GPU performance record %u not valid\n", n);
  			return -EIO;
-@@ -7051,6 +7160,8 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7352,6 +7461,8 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.soc = &t7000_soc_a8x,
  	.fws = t7001_fw_layouts,
  	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),

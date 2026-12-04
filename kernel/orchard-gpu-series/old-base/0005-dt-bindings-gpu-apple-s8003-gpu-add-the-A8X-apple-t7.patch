@@ -1,0 +1,130 @@
+From 8f16d6b6d4bc0b4ee83fbfa3db6e1f353004daf6 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
+Date: Thu, 3 Dec 2026 14:41:48 +0100
+Subject: [PATCH 05/10] dt-bindings: gpu: apple,s8003-gpu: add the A8X
+ (apple,t7001-gpu)
+
+The A8X's GPU (GXA6850, Apple's G4G) is the A8's family with eight clusters and
+a newer firmware. Its node has the A8's four register regions, the A7's power
+domain for the GPU's power state, five interrupts (AIC 134-138, the last the
+firmware's interrupt to the host) and the settings of its two bus bridges as
+{offset, value} rows (apple,bridge-settings), so that the driver writes the
+values of the device's own firmware and never the A8's. The binding was checked
+as YAML only; dt_binding_check was not run.
+
+Signed-off-by: Martin Puskac <martin@example.invalid>
+---
+ .../bindings/gpu/apple,s8003-gpu.yaml         | 59 ++++++++++++++++++-
+ 1 file changed, 58 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml b/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
+index 4ab9aff7205ce..ec27597dd7063 100644
+--- a/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
++++ b/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
+@@ -4,7 +4,7 @@
+ $id: http://devicetree.org/schemas/gpu/apple,s8003-gpu.yaml#
+ $schema: http://devicetree.org/meta-schemas/core.yaml#
+ 
+-title: Apple S8000/S8003 (A9), T7000 (A8) and S5L8960X (A7) GPU
++title: Apple S8000/S8003 (A9), T7000/T7001 (A8/A8X) and S5L8960X (A7) GPU
+ 
+ maintainers:
+   - Berkay Kösebay <brkosebay@users.noreply.github.com>
+@@ -30,6 +30,13 @@ description: |
+   and the two bus bridges, whose settings the driver writes as Apple's
+   power manager does.
+ 
++  The A8X's GPU (GXA6850, Apple's G4G) is the A8's family with eight clusters
++  and a newer firmware (AGXFirmwareKextG4G). Its node has the A8's registers
++  and, as the A8's, no power domain: the driver switches the GPU's power state
++  itself, after the power manager stores it must make first. The settings of
++  its two bus bridges come from the node, so that the driver writes the values
++  of the device's own firmware.
++
+ properties:
+   compatible:
+     oneOf:
+@@ -37,6 +44,7 @@ properties:
+           - apple,s5l8960x-gpu
+           - apple,s8003-gpu
+           - apple,t7000-gpu
++          - apple,t7001-gpu
+       - items:
+           - const: apple,s8000-gpu
+           - const: apple,s8003-gpu
+@@ -74,6 +82,16 @@ properties:
+ 
+   operating-points-v2: true
+ 
++  apple,bridge-settings:
++    $ref: /schemas/types.yaml#/definitions/uint32-matrix
++    items:
++      items:
++        - description: Register offset, from the start of the bridges' region
++        - description: Value the driver writes there after every power-on
++    description:
++      The register stores of the GPU's two bus bridges (A8X), one row per
++      store, in the order the driver writes them.
++
+   firmware-name:
+     maxItems: 1
+     description:
+@@ -98,6 +116,19 @@ allOf:
+         reg-names:
+           minItems: 4
+         power-domains: false
++  - if:
++      properties:
++        compatible:
++          const: apple,t7001-gpu
++    then:
++      properties:
++        reg:
++          minItems: 4
++        reg-names:
++          minItems: 4
++        power-domains: false
++      required:
++        - apple,bridge-settings
+   - if:
+       properties:
+         compatible:
+@@ -201,3 +232,29 @@ examples:
+             firmware-name = "apple/gfx-s5l8960x.bin";
+         };
+     };
++
++  - |
++    #include <dt-bindings/interrupt-controller/apple-aic.h>
++    #include <dt-bindings/interrupt-controller/irq.h>
++
++    soc {
++        #address-cells = <2>;
++        #size-cells = <2>;
++
++        gpu@201000000 {
++            compatible = "apple,t7001-gpu";
++            reg = <0x2 0x01000000 0x0 0x100000>,
++                  <0x2 0x01e00000 0x0 0x100000>,
++                  <0x2 0x0e000000 0x0 0x40000>,
++                  <0x2 0x01f00000 0x0 0xc1000>;
++            reg-names = "rgx", "fender", "pmgr", "bridges";
++            interrupt-parent = <&aic>;
++            interrupts = <AIC_IRQ 134 IRQ_TYPE_LEVEL_HIGH>,
++                         <AIC_IRQ 135 IRQ_TYPE_LEVEL_HIGH>,
++                         <AIC_IRQ 136 IRQ_TYPE_LEVEL_HIGH>,
++                         <AIC_IRQ 137 IRQ_TYPE_LEVEL_HIGH>,
++                         <AIC_IRQ 138 IRQ_TYPE_LEVEL_HIGH>;
++            apple,bridge-settings = <0x0 0x0>;
++            firmware-name = "apple/gfx-t7001.bin";
++        };
++    };
+
+base-commit: 9eebaa9993c0cab757199458ec6b9ea6984535f2
+prerequisite-patch-id: efc77ca916745912e821df4a1caac08c0a69820b
+prerequisite-patch-id: 22a431a22b70cd425a96b240563d5c5446dc9477
+prerequisite-patch-id: a52fcf2680df7f09fd45ed2693c0d5a4e61dca47
+prerequisite-patch-id: 2bea04d7a5ff7dd5aff13c5ffb9a716e12448baf
+-- 
+2.56.1
+

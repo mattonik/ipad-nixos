@@ -1,8 +1,11 @@
-From 19d0e138921a83ace074787ed9c60b1eb6f3ddb8 Mon Sep 17 00:00:00 2001
+From d12fb365d3af732f85d60194aafe86b58a304e3e Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Wed, 2 Dec 2026 17:47:07 +0100
-Subject: [PATCH 2/2] drm/imagination: apple: t7000: select the layout by the
+Subject: [PATCH 02/14] drm/imagination: apple: t7000: select the layout by the
  firmware's hash
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
 Hash the LDR file the user supplied and take the firmware layout of the
 entry that lists that SHA-256. Orchard's recipes produce four different
@@ -15,6 +18,7 @@ the probe with -ENODEV when its file is not the one supplied.
 DRM_POWERVR_APPLE selects CRYPTO_LIB_SHA256 for sha256().
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Signed-off-by: Martin Puškáč <martin@icebear.sk>
 ---
  drivers/gpu/drm/imagination/Kconfig           |  1 +
  drivers/gpu/drm/imagination/pvr_apple_s8003.c | 75 ++++++++++++++++++-
@@ -33,10 +37,10 @@ index 1ef4b723d07af..edbe1ec049335 100644
  	  Support the Rogue-based GPU of the Apple A10 (T8010), which runs
  	  Apple's GFX firmware on an RTKit coprocessor instead of
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index f1cc341451fdb..f7fe60d5adf36 100644
+index b003b655b8ffd..278b0e4aece40 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-@@ -54,6 +54,7 @@
+@@ -56,6 +56,7 @@
  #include <clocksource/arm_arch_timer.h>
  #include <asm/arch_timer.h>
  #include <dt-bindings/interrupt-controller/apple-aic.h>
@@ -44,7 +48,7 @@ index f1cc341451fdb..f7fe60d5adf36 100644
  #include <linux/bitfield.h>
  #include <linux/bitmap.h>
  #include <linux/cleanup.h>
-@@ -285,6 +286,9 @@ struct t7000_soc {
+@@ -298,6 +299,9 @@ struct t7000_soc {
   */
  struct t7000_fw_layout {
  	const char *build;		/* a short build label, for messages only */
@@ -54,7 +58,7 @@ index f1cc341451fdb..f7fe60d5adf36 100644
  	/* INIT */
  	u32 init_objects;		/* the object list: CHANNEL x3, POLICY, 0x4b */
  	u32 init_tail;			/* the tail: 0x4e, 0x4c, PLATFORM, TAG_SEEN, 0x4f */
-@@ -326,7 +330,8 @@ struct t7000_fw_layout {
+@@ -339,7 +343,8 @@ struct t7000_fw_layout {
  struct s8003_variant {
  	const char *name;
  	const struct t7000_soc *soc;	/* the A8 path's SoC: A8 or A7 */
@@ -64,7 +68,7 @@ index f1cc341451fdb..f7fe60d5adf36 100644
  	u32 page_size;			/* the GPU page size the firmware's tables have */
  	u32 image_size;			/* the unpacked firmware image */
  	u32 root_size, shared_size;	/* the root and shared memory as mapped */
-@@ -370,6 +375,10 @@ struct s8003_variant {
+@@ -384,6 +389,10 @@ struct s8003_variant {
  	void (*event_fault)(struct pvr_apple *apple, const u8 *e);
  };
  
@@ -75,15 +79,15 @@ index f1cc341451fdb..f7fe60d5adf36 100644
  struct s8003_mem {
  	struct pvr_gem_object *obj;
  	u8 *map;
-@@ -500,6 +509,7 @@ struct t7000_phases {
- struct pvr_apple_s8003 {
- 	struct pvr_apple *apple;
+@@ -518,6 +527,7 @@ struct pvr_apple_s8003 {
  	const struct s8003_variant *v;
+ 	bool ch_root;			/* the channels are in the root memory: META's uncached window */
+ 	u64 pm_sets_va;			/* where the PM sets are mapped, in every VM */
 +	const struct t7000_fw_layout *fwlay;	/* the A8 path's layout for the LDR file loaded (t7000_fw_select()) */
  	struct delayed_work drain_work;	/* reads the rings while the firmware runs */
  	struct mutex event_lock;	/* the rings the firmware posts to */
  	ktime_t touched;		/* s8003_touch() */
-@@ -3245,6 +3255,11 @@ static int pvr_apple_s8003_init(struct pvr_apple *apple)
+@@ -3481,6 +3491,11 @@ static int pvr_apple_s8003_init(struct pvr_apple *apple)
  	err = pvr_apple_fw_load(apple, SZ_1M);
  	if (err)
  		return err;
@@ -95,7 +99,7 @@ index f1cc341451fdb..f7fe60d5adf36 100644
  	err = pvr_meta_ldr_process(from_pvr_device(apple->pvr_dev), apple->fw_image,
  				   apple->fw_size, v->ldr, s, NULL);
  	if (!err && (!s->thread_pc || (v->ldr_conf_count && s->conf_count != v->ldr_conf_count)))
-@@ -3773,9 +3788,27 @@ static const u32 s5l8960x_platform_38[] = {
+@@ -4013,9 +4028,27 @@ static const u32 s5l8960x_platform_38[] = {
  static const u32 s5l8960x_mhz[7] = { 0, 330, 390, 450, 165, 195, 225 };
  static const u32 s5l8960x_mv[7] = { 600, 871, 937, 1000, 871, 937, 1000 };
  
@@ -123,7 +127,7 @@ index f1cc341451fdb..f7fe60d5adf36 100644
  	.init_objects = 0x88,
  	.init_tail = 0x470,
  	.init_coremem = 0x4a4,
-@@ -3799,6 +3832,38 @@ static const struct t7000_fw_layout t7000_fw_g4p_b0 = {
+@@ -4039,6 +4072,38 @@ static const struct t7000_fw_layout t7000_fw_g4p_b0 = {
  	.ctl_mmu_root = 0xd12,
  };
  
@@ -162,7 +166,7 @@ index f1cc341451fdb..f7fe60d5adf36 100644
  static const struct t7000_soc t7000_soc_a8 = {
  	.border_fw = T7000_BORDER_FW,
  	.ps_gfx = T7000_PMGR_PS_GFX,
-@@ -3924,7 +3989,7 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
+@@ -4164,7 +4229,7 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
  		{ s->rgx_phys, 0, 0x20000 },
  	};
  	const struct t7000_soc *soc = s->v->soc;
@@ -171,7 +175,7 @@ index f1cc341451fdb..f7fe60d5adf36 100644
  	u8 *init, *platform, *policy, *control, *o4c;
  	u32 pmin, pmax;
  	unsigned int i;
-@@ -6542,7 +6607,8 @@ static const struct s8003_variant s8003_variant_a9 = {
+@@ -6841,7 +6906,8 @@ static const struct s8003_variant s8003_variant_a9 = {
  static const struct s8003_variant s8003_variant_a8 = {
  	.name = "A8",
  	.soc = &t7000_soc_a8,
@@ -181,7 +185,7 @@ index f1cc341451fdb..f7fe60d5adf36 100644
  	.page_size = SZ_4K,
  	.image_size = T7000_IMAGE_SIZE,
  	.root_size = T7000_ROOT_SIZE,
-@@ -6587,7 +6653,8 @@ static const struct s8003_variant s8003_variant_a8 = {
+@@ -6886,7 +6952,8 @@ static const struct s8003_variant s8003_variant_a8 = {
  static const struct s8003_variant s8003_variant_a7 = {
  	.name = "A7",
  	.soc = &t7000_soc_a7,

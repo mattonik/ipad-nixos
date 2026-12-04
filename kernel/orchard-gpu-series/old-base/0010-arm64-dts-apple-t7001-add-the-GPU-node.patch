@@ -1,0 +1,70 @@
+From ff2901d1d4492cd50e1397fc979b8c6e998aa355 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
+Date: Thu, 3 Dec 2026 15:22:36 +0100
+Subject: [PATCH 10/10] arm64: dts: apple: t7001: add the GPU node
+
+The A8X's GPU (apple,t7001-gpu): the Rogue core, Fender, the power manager and
+the bridges' register regions (the bridges region is 0xc1000 bytes: the second
+bridge's table is at +0xc0000), AIC 134-138 and the firmware name. No
+power-domains, as the A8's GPU: the driver switches ps_gfx itself after its PMGR
+stores. Disabled in the SoC file and enabled on the J81. The bridge settings are
+the device's: the loader adds apple,bridge-settings from the ADT, and the driver
+refuses to probe without them. Built with the kernel's dtc; dtbs_check was not
+run.
+
+Signed-off-by: Martin Puskac <martin@example.invalid>
+---
+ arch/arm64/boot/dts/apple/t7001-j81.dts |  4 ++++
+ arch/arm64/boot/dts/apple/t7001.dtsi    | 24 ++++++++++++++++++++++++
+ 2 files changed, 28 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/apple/t7001-j81.dts b/arch/arm64/boot/dts/apple/t7001-j81.dts
+index aaf8b4165a7d7..037cadaeca256 100644
+--- a/arch/arm64/boot/dts/apple/t7001-j81.dts
++++ b/arch/arm64/boot/dts/apple/t7001-j81.dts
+@@ -20,3 +20,7 @@ &wifi0 {
+ &touchscreen {
+ 	firmware-name = "apple/j81-fwstart.z2fw";
+ };
++
++&gpu {
++	status = "okay";
++};
+diff --git a/arch/arm64/boot/dts/apple/t7001.dtsi b/arch/arm64/boot/dts/apple/t7001.dtsi
+index 8716534b6d04d..21582c308c95e 100644
+--- a/arch/arm64/boot/dts/apple/t7001.dtsi
++++ b/arch/arm64/boot/dts/apple/t7001.dtsi
+@@ -147,6 +147,30 @@ soc {
+ 		nonposted-mmio;
+ 		ranges;
+ 
++		/*
++		 * No power-domains, as the A8's GPU: the driver switches ps_gfx
++		 * itself after its PMGR stores (genpd would power it on at attach,
++		 * before the probe). The firmware's own bus-bridge settings (apple,bridge-settings,
++		 * {offset, value} rows) are the device's: the loader fills them
++		 * from the ADT, and the driver refuses to probe without them.
++		 */
++		gpu: gpu@201000000 {
++			compatible = "apple,t7001-gpu";
++			reg = <0x2 0x01000000 0x0 0x100000>,
++			      <0x2 0x01e00000 0x0 0x100000>,
++			      <0x2 0x0e000000 0x0 0x40000>,
++			      <0x2 0x01f00000 0x0 0xc1000>;
++			reg-names = "rgx", "fender", "pmgr", "bridges";
++			interrupt-parent = <&aic>;
++			interrupts = <AIC_IRQ 134 IRQ_TYPE_LEVEL_HIGH>,
++				     <AIC_IRQ 135 IRQ_TYPE_LEVEL_HIGH>,
++				     <AIC_IRQ 136 IRQ_TYPE_LEVEL_HIGH>,
++				     <AIC_IRQ 137 IRQ_TYPE_LEVEL_HIGH>,
++				     <AIC_IRQ 138 IRQ_TYPE_LEVEL_HIGH>;
++			firmware-name = "apple/gfx-t7001.bin";
++			status = "disabled";
++		};
++
+ 		cpufreq: performance-controller@202220000 {
+ 			compatible = "apple,t7000-cluster-cpufreq", "apple,s5l8960x-cluster-cpufreq";
+ 			reg = <0x2 0x02220000 0 0x1000>;
+-- 
+2.56.1
+

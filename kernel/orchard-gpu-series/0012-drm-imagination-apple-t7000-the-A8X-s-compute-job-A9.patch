@@ -1,7 +1,7 @@
-From 09fd6d4d712cf8f007dd13d73e393fba3dbe374e Mon Sep 17 00:00:00 2001
+From 0d9580fa338cc064dc482115d586b5d7f5fe7034 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 18:06:48 +0100
-Subject: [PATCH 12/12] drm/imagination: apple: t7000: the A8X's compute job
+Subject: [PATCH 12/14] drm/imagination: apple: t7000: the A8X's compute job
  (A9 record, A8X words)
 
 The A8X's compute job is the A9's record and microsequence (s8003_submit_compute)
@@ -20,10 +20,10 @@ Signed-off-by: Martin Puskac <martin@example.invalid>
  1 file changed, 126 insertions(+), 6 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 39b10df5bd4b0..8201702e7fdc8 100644
+index 78a23008c9eec..bbf6fc5bc8c91 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-@@ -280,6 +280,16 @@ struct t7000_soc {
+@@ -293,6 +293,16 @@ struct t7000_soc {
  	u32 perf_count;			/* PLATFORM perf_count */
  	bool fence;			/* a FenceBuffer named to the firmware */
  	bool slc;			/* SLC_CTRL_MISC and 0x3808 in the boot stream */
@@ -40,7 +40,7 @@ index 39b10df5bd4b0..8201702e7fdc8 100644
  	u64 slc_misc;			/* SLC_CTRL_MISC's boot stream value: the A8's 0x200001, the A8X's 64-bit word */
  	u32 rev_major;			/* CORE_REVISION[23:16] */
  	u32 chip_info[3];		/* without an ID read */
-@@ -384,7 +394,7 @@ struct s8003_variant {
+@@ -398,7 +408,7 @@ struct s8003_variant {
  	int (*init)(struct pvr_apple *apple);
  	void (*image_configure)(struct pvr_apple_s8003 *s);
  	int (*prepare)(struct pvr_apple *apple);	/* last step of the probe, after every refusal: the GPU is still off */
@@ -49,7 +49,7 @@ index 39b10df5bd4b0..8201702e7fdc8 100644
  	int (*map)(struct pvr_apple *apple);
  	void (*unmap)(struct pvr_apple *apple);
  	void (*init_build)(struct pvr_apple *apple, u32 q);
-@@ -3485,9 +3495,9 @@ static int pvr_apple_s8003_prepare_job(struct pvr_apple *apple, struct pvr_job *
+@@ -3721,9 +3731,9 @@ static int pvr_apple_s8003_prepare_job(struct pvr_apple *apple, struct pvr_job *
  {
  	struct pvr_apple_s8003 *s = apple->chip_data;
  
@@ -62,7 +62,7 @@ index 39b10df5bd4b0..8201702e7fdc8 100644
  		return -EOPNOTSUPP;
  	}
  	return s->v->prepare_job(apple, job);
-@@ -4284,6 +4294,10 @@ static const struct t7000_soc t7000_soc_a8x = {
+@@ -4524,6 +4534,10 @@ static const struct t7000_soc t7000_soc_a8x = {
  	.fence = true,
  	.slc = true,
  	.slc_misc = 0x0003550000300001ull,	/* the J81's firmware list (19H394); the A8's value is not accepted by its firmware */
@@ -73,7 +73,7 @@ index 39b10df5bd4b0..8201702e7fdc8 100644
  	.rev_major = 7,
  	.chip_info = { 3, 2, 8 },
  	.settle_ms = 100,
-@@ -5456,6 +5470,112 @@ static int t7000_submit_compute(struct pvr_apple *apple, struct s8003_vm *vm, st
+@@ -5696,6 +5710,112 @@ static int t7000_submit_compute(struct pvr_apple *apple, struct s8003_vm *vm, st
  	return seq;
  }
  
@@ -186,7 +186,7 @@ index 39b10df5bd4b0..8201702e7fdc8 100644
  /*
   * Render jobs. The A8's parameter manager keeps one set per VM: a control
   * block with 36 state records "S" of 0xc0 bytes behind its first 0x80 (root
-@@ -7190,7 +7310,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7491,7 +7611,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.fws = t7001_fw_layouts,
  	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
  	.prepare = t7001_pmgr_prepare,
@@ -195,7 +195,7 @@ index 39b10df5bd4b0..8201702e7fdc8 100644
  	.page_size = SZ_4K,
  	.image_layout = t7000_ldr_layout,	/* image size, segments, core memory */
  	.root_size = T7000_ROOT_SIZE,
-@@ -7229,7 +7349,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7530,7 +7650,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.prepare_job = t7000_prepare_job,
  	.submit_geom = t7000_submit_geom,
  	.submit_frag = t7000_submit_frag,

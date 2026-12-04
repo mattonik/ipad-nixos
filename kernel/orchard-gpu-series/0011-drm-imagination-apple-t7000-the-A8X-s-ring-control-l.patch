@@ -1,7 +1,7 @@
-From cb985205980062ab75e4b1c3b88f79839e12d1ef Mon Sep 17 00:00:00 2001
+From 0426ccff35282d559ed18c02b7d3f550d79c380b Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 17:08:24 +0100
-Subject: [PATCH 11/12] drm/imagination: apple: t7000: the A8X's ring-control
+Subject: [PATCH 11/14] drm/imagination: apple: t7000: the A8X's ring-control
  lane size, LOG lane 0 only
 
 The ring-control lane stride of the A8X firmware (19H394) is unknown: the A9's
@@ -19,10 +19,10 @@ Signed-off-by: Martin Puskac <martin@example.invalid>
  1 file changed, 30 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index cb0e5f31007ef..39b10df5bd4b0 100644
+index 08d7052d28fbd..78a23008c9eec 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-@@ -371,6 +371,7 @@ struct s8003_variant {
+@@ -384,6 +384,7 @@ struct s8003_variant {
  	const struct s8003_object_size *objects;
  	unsigned int nr_objects;
  	u32 ring_ctl_size;		/* one lane's ring indices */
@@ -30,7 +30,7 @@ index cb0e5f31007ef..39b10df5bd4b0 100644
  	u32 slots;			/* the firmware's slots for VMs */
  	u32 slot_first;			/* the first slot the host may use */
  	unsigned int vm_slots;		/* a VM's slots: 2 (geometry and compute, fragment) or 1 */
-@@ -1343,11 +1344,23 @@ static int s8003_drain(struct pvr_apple *apple, bool *alive)
+@@ -1389,11 +1390,23 @@ static int s8003_drain(struct pvr_apple *apple, bool *alive)
  	int err = 0;
  
  	guard(mutex)(&s->event_lock);
@@ -55,7 +55,7 @@ index cb0e5f31007ef..39b10df5bd4b0 100644
  
  	consumer = ring_read(ctl, S8003_RING_CONSUMER);
  	producer = ring_read(ctl, S8003_RING_PRODUCER);
-@@ -3649,7 +3662,17 @@ static const struct s8003_object_size s8003_objects_a8[] = {
+@@ -3885,7 +3898,17 @@ static const struct s8003_object_size s8003_objects_a8[] = {
   * 0x4c and the 8-slot tables the A8's, PLATFORM its own. Its image and ring
   * lanes: see T7001_*.
   */
@@ -74,7 +74,7 @@ index cb0e5f31007ef..39b10df5bd4b0 100644
  
  static const struct s8003_object_size s8003_objects_a8x[] = {
  	{ S8003_INIT, false, 0x1490 },
-@@ -6773,7 +6796,7 @@ static void t7000_irq_checked(struct pvr_apple *apple, unsigned int retired, boo
+@@ -7013,7 +7036,7 @@ static void t7000_irq_checked(struct pvr_apple *apple, unsigned int retired, boo
  		}
  	}
  	s->t7000_ev_cursor = cursor;
@@ -83,7 +83,7 @@ index cb0e5f31007ef..39b10df5bd4b0 100644
  		u8 *log = s8003_object(s, S8003_LOG_CTL) + lane * s->v->ring_ctl_size;
  
  		rings = ring_read(log, S8003_RING_CONSUMER) != ring_read(log, S8003_RING_PRODUCER);
-@@ -7027,6 +7050,7 @@ static const struct s8003_variant s8003_variant_a9 = {
+@@ -7325,6 +7348,7 @@ static const struct s8003_variant s8003_variant_a9 = {
  	.objects = s8003_objects_a9,
  	.nr_objects = ARRAY_SIZE(s8003_objects_a9),
  	.ring_ctl_size = S8003_RING_CTL_SIZE,
@@ -91,7 +91,7 @@ index cb0e5f31007ef..39b10df5bd4b0 100644
  	.slots = S8003_SLOTS,
  	.slot_first = S8003_SLOT_FIRST,
  	.vm_slots = 2,
-@@ -7073,6 +7097,7 @@ static const struct s8003_variant s8003_variant_a8 = {
+@@ -7374,6 +7398,7 @@ static const struct s8003_variant s8003_variant_a8 = {
  	.objects = s8003_objects_a8,
  	.nr_objects = ARRAY_SIZE(s8003_objects_a8),
  	.ring_ctl_size = T7000_RING_CTL_SIZE,
@@ -99,7 +99,7 @@ index cb0e5f31007ef..39b10df5bd4b0 100644
  	.slots = T7000_SLOTS,
  	.slot_first = T7000_SLOT_FIRST,
  	.vm_slots = 1,
-@@ -7119,6 +7144,7 @@ static const struct s8003_variant s8003_variant_a7 = {
+@@ -7420,6 +7445,7 @@ static const struct s8003_variant s8003_variant_a7 = {
  	.objects = s8003_objects_a8,
  	.nr_objects = ARRAY_SIZE(s8003_objects_a8),
  	.ring_ctl_size = T7000_RING_CTL_SIZE,
@@ -107,7 +107,7 @@ index cb0e5f31007ef..39b10df5bd4b0 100644
  	.slots = T7000_SLOTS,
  	.slot_first = T7000_SLOT_FIRST,
  	.vm_slots = 1,
-@@ -7174,6 +7200,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7475,6 +7501,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.objects = s8003_objects_a8x,
  	.nr_objects = ARRAY_SIZE(s8003_objects_a8x),
  	.ring_ctl_size = T7001_RING_CTL_SIZE,
@@ -115,18 +115,6 @@ index cb0e5f31007ef..39b10df5bd4b0 100644
  	.slots = T7000_SLOTS,
  	.slot_first = T7000_SLOT_FIRST,
  	.vm_slots = 1,
-
-base-commit: 9eebaa9993c0cab757199458ec6b9ea6984535f2
-prerequisite-patch-id: efc77ca916745912e821df4a1caac08c0a69820b
-prerequisite-patch-id: 22a431a22b70cd425a96b240563d5c5446dc9477
-prerequisite-patch-id: a52fcf2680df7f09fd45ed2693c0d5a4e61dca47
-prerequisite-patch-id: 2bea04d7a5ff7dd5aff13c5ffb9a716e12448baf
-prerequisite-patch-id: 811bd4e2931f07115219bcf38d155a20962bb043
-prerequisite-patch-id: 5d36f9c66f66749225359b7f2032a6a5a0039f48
-prerequisite-patch-id: 3ce85eb110b06bf538aa333801ad983f04b54f2e
-prerequisite-patch-id: 982c62090b05f640523304b4a83c6e714e500f11
-prerequisite-patch-id: 37a6c390c3dad0061a99f0ca44523bb73eedfafe
-prerequisite-patch-id: d55dbb26628dd3b24f1f74ab4fff941d6b54e52e
 -- 
 2.56.1
 

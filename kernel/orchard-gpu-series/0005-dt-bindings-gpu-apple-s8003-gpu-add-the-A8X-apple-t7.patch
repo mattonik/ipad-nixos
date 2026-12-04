@@ -1,7 +1,7 @@
-From 8f16d6b6d4bc0b4ee83fbfa3db6e1f353004daf6 Mon Sep 17 00:00:00 2001
+From 85b63e84c015836dec81cc396387e69059f09879 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:41:48 +0100
-Subject: [PATCH 05/10] dt-bindings: gpu: apple,s8003-gpu: add the A8X
+Subject: [PATCH 05/14] dt-bindings: gpu: apple,s8003-gpu: add the A8X
  (apple,t7001-gpu)
 
 The A8X's GPU (GXA6850, Apple's G4G) is the A8's family with eight clusters and
@@ -18,7 +18,7 @@ Signed-off-by: Martin Puskac <martin@example.invalid>
  1 file changed, 58 insertions(+), 1 deletion(-)
 
 diff --git a/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml b/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
-index 4ab9aff7205ce..ec27597dd7063 100644
+index 906e65d8d6f1e..3a6b23211a6c0 100644
 --- a/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
 +++ b/Documentation/devicetree/bindings/gpu/apple,s8003-gpu.yaml
 @@ -4,7 +4,7 @@
@@ -30,9 +30,9 @@ index 4ab9aff7205ce..ec27597dd7063 100644
  
  maintainers:
    - Berkay Kösebay <brkosebay@users.noreply.github.com>
-@@ -30,6 +30,13 @@ description: |
-   and the two bus bridges, whose settings the driver writes as Apple's
-   power manager does.
+@@ -31,6 +31,13 @@ description: |
+   power manager does. The S5L8965X, the iPad Air's variant of the A7, has
+   the same GPU and takes its own compatible before the A7's.
  
 +  The A8X's GPU (GXA6850, Apple's G4G) is the A8's family with eight clusters
 +  and a newer firmware (AGXFirmwareKextG4G). Its node has the A8's registers
@@ -44,7 +44,7 @@ index 4ab9aff7205ce..ec27597dd7063 100644
  properties:
    compatible:
      oneOf:
-@@ -37,6 +44,7 @@ properties:
+@@ -38,6 +45,7 @@ properties:
            - apple,s5l8960x-gpu
            - apple,s8003-gpu
            - apple,t7000-gpu
@@ -52,9 +52,9 @@ index 4ab9aff7205ce..ec27597dd7063 100644
        - items:
            - const: apple,s8000-gpu
            - const: apple,s8003-gpu
-@@ -74,6 +82,16 @@ properties:
- 
-   operating-points-v2: true
+@@ -83,6 +91,16 @@ properties:
+       Apple's bootloader sets them per chip; the bootloader that starts
+       Linux (m1n1) fills an empty table from them.
  
 +  apple,bridge-settings:
 +    $ref: /schemas/types.yaml#/definitions/uint32-matrix
@@ -69,7 +69,7 @@ index 4ab9aff7205ce..ec27597dd7063 100644
    firmware-name:
      maxItems: 1
      description:
-@@ -98,6 +116,19 @@ allOf:
+@@ -107,6 +125,19 @@ allOf:
          reg-names:
            minItems: 4
          power-domains: false
@@ -89,7 +89,7 @@ index 4ab9aff7205ce..ec27597dd7063 100644
    - if:
        properties:
          compatible:
-@@ -201,3 +232,29 @@ examples:
+@@ -211,3 +242,29 @@ examples:
              firmware-name = "apple/gfx-s5l8960x.bin";
          };
      };
@@ -119,12 +119,6 @@ index 4ab9aff7205ce..ec27597dd7063 100644
 +            firmware-name = "apple/gfx-t7001.bin";
 +        };
 +    };
-
-base-commit: 9eebaa9993c0cab757199458ec6b9ea6984535f2
-prerequisite-patch-id: efc77ca916745912e821df4a1caac08c0a69820b
-prerequisite-patch-id: 22a431a22b70cd425a96b240563d5c5446dc9477
-prerequisite-patch-id: a52fcf2680df7f09fd45ed2693c0d5a4e61dca47
-prerequisite-patch-id: 2bea04d7a5ff7dd5aff13c5ffb9a716e12448baf
 -- 
 2.56.1
 

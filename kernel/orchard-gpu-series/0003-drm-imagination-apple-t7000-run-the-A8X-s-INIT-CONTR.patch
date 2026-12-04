@@ -1,7 +1,7 @@
-From 475fe1d3f4feb62c3a987ae8aa99648c0e6987f5 Mon Sep 17 00:00:00 2001
+From aec8758283c955f7d506aa6987991cc6cb4f7969 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 14:18:38 +0100
-Subject: [PATCH 3/4] drm/imagination: apple: t7000: run the A8X's INIT,
+Subject: [PATCH 03/14] drm/imagination: apple: t7000: run the A8X's INIT,
  CONTROL and POLICY on the A9 writers
 
 The A8X firmware (AGXG4G, iPadOS 15.8.5 19H394) has the A9 builder's INIT,
@@ -14,18 +14,18 @@ next patch. Compile-checked only; not run on hardware.
 
 Signed-off-by: Martin Puskac <martin@example.invalid>
 ---
- drivers/gpu/drm/imagination/pvr_apple_s8003.c | 522 +++++++++++++-----
- 1 file changed, 382 insertions(+), 140 deletions(-)
+ drivers/gpu/drm/imagination/pvr_apple_s8003.c | 528 +++++++++++++-----
+ 1 file changed, 386 insertions(+), 142 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index f7fe60d5adf36..9697cdc12df95 100644
+index 278b0e4aece40..eafbd3c6b0402 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-@@ -252,8 +252,10 @@ struct t7000_soc {
+@@ -265,8 +265,10 @@ struct t7000_soc {
  	bool a8_globals;		/* perf records, voltage manager, SOC_TVM (A8) */
  	u32 bridge_reg, bridge_val;	/* the first bridge's one store */
  	const u32 *platform_38;		/* PLATFORM +0x38: the CSC block, 30 words */
--	const u32 *mhz, *mv;		/* the ADT's perf-states, 7 rows */
+-	const u32 *mhz, *mv;		/* the ADT's perf-states, 7 rows, without an OPP table */
 -	u32 perf_count;			/* PLATFORM +0x310 */
 +	const u32 *mhz, *mv;		/* the ADT's perf-states, @nr_mhz rows; @mv may be NULL */
 +	unsigned int nr_mhz;
@@ -34,7 +34,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	bool fence;			/* a FenceBuffer named to the firmware */
  	bool slc;			/* SLC_CTRL_MISC and 0x3808 in the boot stream */
  	u32 rev_major;			/* CORE_REVISION[23:16] */
-@@ -289,6 +291,12 @@ struct t7000_fw_layout {
+@@ -302,6 +304,12 @@ struct t7000_fw_layout {
  	const u8 (*sha256)[SHA256_DIGEST_SIZE]; /* the LDR files known to have this layout */
  	unsigned int nr_sha256;
  	bool fallback;			/* an LDR file nobody listed gets this layout */
@@ -47,7 +47,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	/* INIT */
  	u32 init_objects;		/* the object list: CHANNEL x3, POLICY, 0x4b */
  	u32 init_tail;			/* the tail: 0x4e, 0x4c, PLATFORM, TAG_SEEN, 0x4f */
-@@ -296,11 +304,11 @@ struct t7000_fw_layout {
+@@ -309,11 +317,11 @@ struct t7000_fw_layout {
  	/* PLATFORM */
  	u32 plat_border;		/* the BorderColorTable pointer */
  	u32 plat_pio;			/* the PIO window table, 4 x {phys, META address, size} */
@@ -61,7 +61,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	u32 plat_irq;			/* the host interrupt: AIC word, bit, time offset */
  	u32 plat_thread;		/* the second thread's entry: pc, then sp */
  	u32 plat_fence;			/* the FenceBuffer pointer */
-@@ -354,6 +362,10 @@ struct s8003_variant {
+@@ -368,6 +376,10 @@ struct s8003_variant {
  	int (*map)(struct pvr_apple *apple);
  	void (*unmap)(struct pvr_apple *apple);
  	void (*init_build)(struct pvr_apple *apple, u32 q);
@@ -72,7 +72,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	void (*channels_init)(struct pvr_apple_s8003 *s);
  	int (*boot)(struct pvr_apple *apple);
  	int (*release)(struct pvr_apple *apple, u32 q);
-@@ -840,19 +852,14 @@ static void s8003_image_configure(struct pvr_apple_s8003 *s)
+@@ -870,19 +882,14 @@ static void s8003_image_configure(struct pvr_apple_s8003 *s)
   * changes the state and never powers the core off while idle: the host does
   * that (runtime PM).
   */
@@ -96,7 +96,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	put32(control + 0x1028, 3348);		/* power envelope, mW */
  	put32(control + 0x102c, pin);		/* floor */
  	put32(control + 0x1030, top);
-@@ -874,26 +881,10 @@ static void s8003_init_perf(struct pvr_apple_s8003 *s, u32 q)
+@@ -904,26 +911,10 @@ static void s8003_init_perf(struct pvr_apple_s8003 *s, u32 q)
  	}
  }
  
@@ -125,7 +125,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	const struct {
  		u64 phys;
  		u32 addr;
-@@ -905,37 +896,9 @@ static void s8003_init_build(struct pvr_apple *apple, u32 q)
+@@ -935,37 +926,9 @@ static void s8003_init_build(struct pvr_apple *apple, u32 q)
  		  s8003_meta_addr(S8003_PIO_VA + S8003_PIO_AIC + AIC_SW_SET), 0x4000 },
  		{ s->rgx_phys, 0, 0x20000 },
  	};
@@ -164,7 +164,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	put64(platform, 0x600000000ull);
  	put64(platform + 8, 0xffc00000);
  	/* What PDS and USC code addresses are relative to: powervr's code heaps */
-@@ -966,6 +929,64 @@ static void s8003_init_build(struct pvr_apple *apple, u32 q)
+@@ -996,6 +959,64 @@ static void s8003_init_build(struct pvr_apple *apple, u32 q)
  	put64(platform + 0x774, S8003_IMAGE_VA);
  	put64(platform + 0x77c, 0x300000);
  	/* +0x784: what the firmware adds to the AIC's time; Linux counts from it */
@@ -229,7 +229,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  
  	put64(policy + 8, 0x400000000ull);
  	put64(policy + 0x10, 0x3f800000);
-@@ -977,11 +998,11 @@ static void s8003_init_build(struct pvr_apple *apple, u32 q)
+@@ -1007,11 +1028,11 @@ static void s8003_init_build(struct pvr_apple *apple, u32 q)
  	put32(control + 0x30, 1);
  	put32(control + 0x1044, s8003_object_addr(layout, 0x84));
  	put32(control + 0x1048, s8003_object_addr(layout, S8003_MMU_ROOT));
@@ -243,7 +243,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  }
  
  static void s8003_mem_fini(struct pvr_apple *apple, struct s8003_mem *mem)
-@@ -3575,6 +3596,49 @@ static const struct s8003_object_size s8003_objects_a8[] = {
+@@ -3811,6 +3832,49 @@ static const struct s8003_object_size s8003_objects_a8[] = {
  	{ S8003_MMU_ROOT, true, 0x40 },
  };
  
@@ -293,7 +293,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  /* The image's segments: META address (bit 31 clear), size, offset in the image */
  static const struct {
  	u32 base, size, offset;
-@@ -3803,12 +3867,34 @@ static const u8 t7000_fw_g4p_b0_sha256[][SHA256_DIGEST_SIZE] = {
+@@ -4043,12 +4107,34 @@ static const u8 t7000_fw_g4p_b0_sha256[][SHA256_DIGEST_SIZE] = {
  	{ 0x44, 0x81, 0x67, 0x30, 0x09, 0x8c, 0x99, 0x12, 0x41, 0x90, 0xc8, 0xe4, 0x93, 0x3d, 0xdb, 0xac, 0x6b, 0x1b, 0x50, 0xeb, 0x86, 0x55, 0x5e, 0x88, 0x6d, 0xa5, 0x67, 0xa2, 0x4d, 0xc0, 0xeb, 0x88 },
  };
  
@@ -328,7 +328,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	.init_objects = 0x88,
  	.init_tail = 0x470,
  	.init_coremem = 0x4a4,
-@@ -3832,10 +3918,56 @@ static const struct t7000_fw_layout t7000_fw_g4p_b0 = {
+@@ -4072,10 +4158,56 @@ static const struct t7000_fw_layout t7000_fw_g4p_b0 = {
  	.ctl_mmu_root = 0xd12,
  };
  
@@ -385,7 +385,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  /*
   * The layout of the LDR file the user supplied, by its SHA-256. A file nobody
   * listed gets the A8's layout, as every file did before the table, unless the
-@@ -3875,6 +4007,8 @@ static const struct t7000_soc t7000_soc_a8 = {
+@@ -4115,6 +4247,8 @@ static const struct t7000_soc t7000_soc_a8 = {
  	.platform_38 = t7000_platform_38,
  	.mhz = t7000_mhz,
  	.mv = t7000_mv,
@@ -394,7 +394,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	.perf_count = 16,
  	.fence = true,
  	.slc = true,
-@@ -3910,6 +4044,8 @@ static const struct t7000_soc t7000_soc_a7 = {
+@@ -4150,6 +4284,8 @@ static const struct t7000_soc t7000_soc_a7 = {
  	.platform_38 = s5l8960x_platform_38,
  	.mhz = s5l8960x_mhz,
  	.mv = s5l8960x_mv,
@@ -403,7 +403,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	.perf_count = 7,
  	.rev_major = 1,
  	.chip_info = { 1, 4, 4 },
-@@ -3920,6 +4056,38 @@ static const struct t7000_soc t7000_soc_a7 = {
+@@ -4160,6 +4296,38 @@ static const struct t7000_soc t7000_soc_a7 = {
  	.pbe_3d = 0xd8,
  };
  
@@ -442,7 +442,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  /*
   * Performance state floor/ceiling for the A8 firmware governor
   * (1 = 365 MHz, 2 = 450 MHz, 3 = 500 MHz). Both default to 1 (Apple's
-@@ -3961,20 +4129,9 @@ static void t7000_perf_range(const struct t7000_soc *soc, u32 q, u32 *pmin, u32
+@@ -4201,20 +4369,9 @@ static void t7000_perf_range(const struct t7000_soc *soc, u32 q, u32 *pmin, u32
   * pinned (Apple: state 1, 0x846eb10). CONTROL +0xcd0..+0xcd8, the
   * performance controller's inputs, stay zero as in Apple's live CONTROL.
   */
@@ -464,7 +464,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	const struct {
  		u64 phys;
  		u32 addr;
-@@ -3990,37 +4147,10 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
+@@ -4230,37 +4387,10 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
  	};
  	const struct t7000_soc *soc = s->v->soc;
  	const struct t7000_fw_layout *fw = s->fwlay;
@@ -504,7 +504,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	/* The heaps' bases (DAT 0x712f910): +0x20/+0x28 is the PDS and USC execution base */
  	put64(platform + 0x00, 0x500000000ull);
  	put64(platform + 0x08, 0x600000000ull);
-@@ -4028,8 +4158,9 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
+@@ -4268,8 +4398,9 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
  	put64(platform + 0x18, 0x100000000ull);
  	put64(platform + 0x20, 0x300000000ull);
  	put64(platform + 0x28, 0x300000000ull);
@@ -516,7 +516,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	for (i = 0; i < ARRAY_SIZE(pio); i++) {
  		u8 *entry = platform + fw->plat_pio + 16 * i;
  
-@@ -4037,28 +4168,19 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
+@@ -4277,28 +4408,19 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
  		put32(entry + 8, pio[i].addr);
  		put32(entry + 12, pio[i].size);
  	}
@@ -546,16 +546,16 @@ index f7fe60d5adf36..9697cdc12df95 100644
 +			      s->chip_info[0] ? s->chip_info[i] : soc->chip_info[i]);
 +	put32(platform + fw->plat_perf_hi, soc->perf_states);	/* the highest performance state */
  	put32(platform + fw->plat_perf_count, soc->perf_count);
--	for (i = 0; i < ARRAY_SIZE(t7000_mhz); i++) {
+-	for (i = 0; i < ARRAY_SIZE(s->mhz); i++) {
 +	for (i = 0; i < soc->nr_mhz; i++) {
- 		put32(platform + fw->plat_mhz + 4 * i, soc->mhz[i]);
--		put32(platform + fw->plat_mv + 4 * i, soc->mv[i]);
+ 		put32(platform + fw->plat_mhz + 4 * i, s->mhz[i]);
+-		put32(platform + fw->plat_mv + 4 * i, s->mv[i]);
 +		if (fw->plat_mv)
-+			put32(platform + fw->plat_mv + 4 * i, soc->mv[i]);
++			put32(platform + fw->plat_mv + 4 * i, s->mv[i]);
  	}
  	/* The interrupt to the host: its word and bit among the AIC's software sets (P4 0x10, 0x400) */
  	put32(platform + fw->plat_irq, 4 * (s->irq / 32));
-@@ -4068,9 +4190,81 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
+@@ -4308,9 +4430,81 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
  	put32(platform + fw->plat_thread + 4, s->thread_sp);
  	put64(platform + fw->plat_image_va, S8003_IMAGE_VA);
  	put64(platform + fw->plat_vm_ptr, 0x700000000ull);	/* DAT 0x712fab8 */
@@ -640,7 +640,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  
  	put32(policy + 0x04, 0x10);
  	put64(policy + 0x10, 0x3f800000);
-@@ -4096,19 +4290,7 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
+@@ -4336,19 +4530,7 @@ static void t7000_init_build(struct pvr_apple *apple, u32 q)
  	put64(s8003_object(s, S8003_MMU_ROOT),
  	      pvr_vm_get_page_table_root_addr(apple->pvr_dev->kernel_vm_ctx));
  
@@ -661,7 +661,20 @@ index f7fe60d5adf36..9697cdc12df95 100644
  }
  
  /*
-@@ -6586,6 +6768,10 @@ static const struct s8003_variant s8003_variant_a9 = {
+@@ -6780,8 +6962,10 @@ static int t7000_perf_rows(struct pvr_apple_s8003 *s)
+ 	const struct t7000_soc *soc = s->v->soc;
+ 	unsigned int level;
+ 
+-	memcpy(s->mhz, soc->mhz, sizeof(s->mhz));
+-	memcpy(s->mv, soc->mv, sizeof(s->mv));
++	/* the SoC's rows (A8: 7, A8X: fewer, and no mV table); the A7's come from the OPP table below */
++	memcpy(s->mhz, soc->mhz, min_t(size_t, soc->nr_mhz, ARRAY_SIZE(s->mhz)) * sizeof(*s->mhz));
++	if (soc->mv)
++		memcpy(s->mv, soc->mv, min_t(size_t, soc->nr_mhz, ARRAY_SIZE(s->mv)) * sizeof(*s->mv));
+ 	if (!of_property_present(dev->of_node, "operating-points-v2"))
+ 		return 0;
+ 
+@@ -6885,6 +7069,10 @@ static const struct s8003_variant s8003_variant_a9 = {
  	.map = s8003_map,
  	.unmap = s8003_unmap,
  	.init_build = s8003_init_build,
@@ -672,7 +685,7 @@ index f7fe60d5adf36..9697cdc12df95 100644
  	.channels_init = s8003_channels_init,
  	.boot = s8003_boot,
  	.release = s8003_release,
-@@ -6696,6 +6882,62 @@ static const struct s8003_variant s8003_variant_a7 = {
+@@ -6995,6 +7183,62 @@ static const struct s8003_variant s8003_variant_a7 = {
  	.event_fault = t7000_event_fault,
  };
  
@@ -735,10 +748,6 @@ index f7fe60d5adf36..9697cdc12df95 100644
  static const struct s8003_variant *s8003_variant_of(const struct pvr_apple_chip *chip)
  {
  	if (chip == &pvr_apple_chip_t7000)
-
-base-commit: 9eebaa9993c0cab757199458ec6b9ea6984535f2
-prerequisite-patch-id: efc77ca916745912e821df4a1caac08c0a69820b
-prerequisite-patch-id: 22a431a22b70cd425a96b240563d5c5446dc9477
 -- 
 2.56.1
 

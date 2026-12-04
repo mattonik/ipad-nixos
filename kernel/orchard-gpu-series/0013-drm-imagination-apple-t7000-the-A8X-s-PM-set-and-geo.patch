@@ -1,8 +1,8 @@
-From ac8186d4834b4063f402c56f79ab969633eab1e3 Mon Sep 17 00:00:00 2001
+From 19e195dc246f51837b2f4ccaf50ebf5f652059ec Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
 Date: Thu, 3 Dec 2026 18:51:27 +0100
-Subject: [PATCH] drm/imagination: apple: t7000: the A8X's PM set and geometry
- job (A9-form TA)
+Subject: [PATCH 13/14] drm/imagination: apple: t7000: the A8X's PM set and
+ geometry job (A9-form TA)
 
 The A8X's geometry job is the A9's TA record and microsequence (s8003_fill_ta,
 s8003_job_write) on the A8's job bookkeeping. The PM set takes the A9's control
@@ -21,10 +21,10 @@ Signed-off-by: Martin Puskac <martin@example.invalid>
  1 file changed, 233 insertions(+), 18 deletions(-)
 
 diff --git a/drivers/gpu/drm/imagination/pvr_apple_s8003.c b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-index 8201702e7fdc8..b16f9d4caf873 100644
+index bbf6fc5bc8c91..45b7e59d3ccdd 100644
 --- a/drivers/gpu/drm/imagination/pvr_apple_s8003.c
 +++ b/drivers/gpu/drm/imagination/pvr_apple_s8003.c
-@@ -290,6 +290,13 @@ struct t7000_soc {
+@@ -303,6 +303,13 @@ struct t7000_soc {
  	 */
  	u32 cu_desc, cu_cmask, cu_wait;
  	u16 cu_pad;
@@ -38,7 +38,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  	u64 slc_misc;			/* SLC_CTRL_MISC's boot stream value: the A8's 0x200001, the A8X's 64-bit word */
  	u32 rev_major;			/* CORE_REVISION[23:16] */
  	u32 chip_info[3];		/* without an ID read */
-@@ -524,6 +531,9 @@ struct s8003_vm {
+@@ -540,6 +547,9 @@ struct s8003_vm {
  		struct pvr_gem_object *next_pool;	/* @want blocks, taken at a geometry job */
  		u8 *next_pool_map;
  		u32 next_blocks;
@@ -48,7 +48,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  		u32 built;			/* the firmware start the set was built for */
  		bool open;			/* a geometry job waits for its fragment job */
  		const struct pvr_hwrt_data *hwrt;
-@@ -4298,6 +4308,7 @@ static const struct t7000_soc t7000_soc_a8x = {
+@@ -4538,6 +4548,7 @@ static const struct t7000_soc t7000_soc_a8x = {
  	.cu_cmask = 0xff,			/* 8 clusters */
  	.cu_pad = 50,
  	.cu_wait = 0x400,			/* USC_RUNNING (CLK_STATUS bit 10) must be 0 */
@@ -56,7 +56,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  	.rev_major = 7,
  	.chip_info = { 3, 2, 8 },
  	.settle_ms = 100,
-@@ -5298,7 +5309,8 @@ static void t7000_publish(struct pvr_apple *apple, enum pvr_apple_engine engine,
+@@ -5538,7 +5549,8 @@ static void t7000_publish(struct pvr_apple *apple, enum pvr_apple_engine engine,
  	u32 fw_engine = s8003_engine(engine);
  	u8 *ctl = s8003_object(s, S8003_WORK_CTL + 4 * fw_engine);
  	u8 *ring = s8003_object(s, S8003_WORK_RING + 4 * fw_engine);
@@ -66,7 +66,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  	u32 start = ring_read(ctl, S8003_RING_PRODUCER);
  	u8 *p = s8003_channel(s, engine), *entry;
  
-@@ -5307,7 +5319,7 @@ static void t7000_publish(struct pvr_apple *apple, enum pvr_apple_engine engine,
+@@ -5547,7 +5559,7 @@ static void t7000_publish(struct pvr_apple *apple, enum pvr_apple_engine engine,
  	put32(entry, fw_engine);
  	put32(entry + 4, s8003_channel_addr(s, engine));
  	put32(entry + 8, end);
@@ -75,7 +75,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  		put32(entry + 12, 1);
  	wmb();
  	put32(p + host + S8003_CH_CTL_HOST, end);
-@@ -5749,8 +5761,12 @@ static void t7000_pm_obj_put(struct pvr_apple *apple, struct pvr_gem_object **ob
+@@ -5989,8 +6001,12 @@ static void t7000_pm_obj_put(struct pvr_apple *apple, struct pvr_gem_object **ob
  }
  
  /* A VM's PM objects go with it; their VM mappings with the VM */
@@ -88,7 +88,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  	t7000_pm_obj_put(apple, &vm->t7000.aux, &vm->t7000.aux_map);
  	t7000_pm_obj_put(apple, &vm->t7000.stack, &vm->t7000.stack_map);
  	t7000_pm_obj_put(apple, &vm->t7000.pool, &vm->t7000.pool_map);
-@@ -5823,8 +5839,9 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6063,8 +6079,9 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  	struct s8003_vm *vm;
  	struct pvr_hwrt_dataset *dataset;
  	struct s8003_rt rt;
@@ -99,7 +99,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  	int err;
  
  	if (job->type != DRM_PVR_JOB_TYPE_GEOMETRY)
-@@ -5843,13 +5860,15 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6083,13 +6100,15 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  		return -EOPNOTSUPP;
  	}
  	slice = ALIGN(rt.header, SZ_4K);
@@ -122,7 +122,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  	}
  
  	/*
-@@ -5869,7 +5888,7 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6109,7 +6128,7 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  			err = t7000_pm_obj(apple, T7000_PM_STACK_SIZE, &stack, &stack_map);
  		blocks = clamp(max(READ_ONCE(a8_pm_blocks), READ_ONCE(s->t7000_pm_floor)), 2u,
  			       (u32)T7000_PM_BLOCKS_MAX);
@@ -131,7 +131,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  			err = t7000_pm_obj(apple, (size_t)blocks * T7000_PM_SLICE_PAGES * SZ_4K,
  					   &pool, &pool_map);
  		if (!err)
-@@ -5886,6 +5905,16 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6126,6 +6145,16 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  			t7000_pm_obj_put(apple, &pool, &pool_map);
  			goto out;
  		}
@@ -148,7 +148,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  		mutex_lock(&apple->submit_lock);
  		vm->t7000.aux = aux;
  		vm->t7000.aux_map = aux_map;
-@@ -5904,7 +5933,7 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6144,7 +6173,7 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  	 */
  	mutex_lock(&apple->submit_lock);
  	blocks = max(vm->t7000.want, READ_ONCE(s->t7000_pm_floor));
@@ -157,7 +157,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  		 min_t(u32, blocks, T7000_PM_BLOCKS_MAX);
  	mutex_unlock(&apple->submit_lock);
  	if (blocks) {
-@@ -5929,15 +5958,201 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
+@@ -6169,15 +6198,201 @@ static int t7000_prepare_job(struct pvr_apple *apple, struct pvr_job *job)
  	 * freed: no other target's job can take it before this one is
  	 * submitted. Its cursor starts at 0 with the data set.
  	 */
@@ -363,7 +363,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  /* The A8's records */
  #define T7000_TA_W_SIZE			0x568
  #define T7000_3D_W_SIZE			0x8b0
-@@ -7310,7 +7525,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7611,7 +7826,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.fws = t7001_fw_layouts,
  	.nr_fws = ARRAY_SIZE(t7001_fw_layouts),
  	.prepare = t7001_pmgr_prepare,
@@ -372,7 +372,7 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  	.page_size = SZ_4K,
  	.image_layout = t7000_ldr_layout,	/* image size, segments, core memory */
  	.root_size = T7000_ROOT_SIZE,
-@@ -7347,7 +7562,7 @@ static const struct s8003_variant s8003_variant_a8x = {
+@@ -7648,7 +7863,7 @@ static const struct s8003_variant s8003_variant_a8x = {
  	.vm_unmap = t7000_vm_unmap,
  	.engine_done = t7000_engine_done,
  	.prepare_job = t7000_prepare_job,
@@ -381,20 +381,6 @@ index 8201702e7fdc8..b16f9d4caf873 100644
  	.submit_frag = t7000_submit_frag,
  	.submit_compute = t7001_submit_compute,
  	.report_hang = t7000_report_hang,
-
-base-commit: 9eebaa9993c0cab757199458ec6b9ea6984535f2
-prerequisite-patch-id: efc77ca916745912e821df4a1caac08c0a69820b
-prerequisite-patch-id: 22a431a22b70cd425a96b240563d5c5446dc9477
-prerequisite-patch-id: a52fcf2680df7f09fd45ed2693c0d5a4e61dca47
-prerequisite-patch-id: 2bea04d7a5ff7dd5aff13c5ffb9a716e12448baf
-prerequisite-patch-id: 811bd4e2931f07115219bcf38d155a20962bb043
-prerequisite-patch-id: 5d36f9c66f66749225359b7f2032a6a5a0039f48
-prerequisite-patch-id: 3ce85eb110b06bf538aa333801ad983f04b54f2e
-prerequisite-patch-id: 982c62090b05f640523304b4a83c6e714e500f11
-prerequisite-patch-id: 37a6c390c3dad0061a99f0ca44523bb73eedfafe
-prerequisite-patch-id: d55dbb26628dd3b24f1f74ab4fff941d6b54e52e
-prerequisite-patch-id: b39014946989809b3af521b3e838600efdb023cd
-prerequisite-patch-id: 35bfc38d8deec3c0cbb0b5ac3449469b6abe5aca
 -- 
 2.56.1
 
