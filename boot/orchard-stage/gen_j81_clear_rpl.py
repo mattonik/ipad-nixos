@@ -154,13 +154,26 @@ def main():
                         t[mort_(x_, y_)] = 0xff000000 | 0x80 << 16 | g_ << 8 | r_
                 return struct.pack("<64I", *t)
             anim_recs.append(rec(14, struct.pack("<QIIII", 0x101000000, 256, nf, 16, 0) + b"".join(pat(k % 2) for k in range(nf))))
+        elif kind == "cube":   # rotating textured depth-tested cube (j81_cube.py): variant T2 (nearest) + the 36-vertex UBO program, index count 36, ISPA depth LESS+writes
+            import j81_cube
+            nf = int(mp[0])
+            assert struct.unpack_from("<I", vdm, 0x64)[0] == 3 and struct.unpack_from("<I", vdm, 0x158)[0] == 0x003e0f00
+            struct.pack_into("<I", vdm, 0x64, 36)
+            struct.pack_into("<I", vdm, 0x158, 0x00120f00)
+            code = j81_cube.vertex_program()
+            prog[0x500:0x644] = bytes(0x144)
+            prog[0x500:0x500 + len(code)] = code
+            bos[0] = (VDM_VA, 0x1000, 0, bytes(vdm))      # the pages were copied into the BO list before this block: refresh them
+            bos[1] = (PROG_VA, 0x1000, 0, bytes(prog))
+            ubo_bo = (0x100204000, 0x1000, 0, j81_cube.frame(0, nf, w, h))
+            anim_recs.append(rec(14, struct.pack("<QIIII", 0x100204000, 1152, nf, 16, 0) + b"".join(j81_cube.frame(k, nf, w, h) for k in range(nf))))
         elif kind == "col":
             nf = int(mp[0])
             g, r = struct.pack("<4f", 0, 1, 0, 1), struct.pack("<4f", 1, 0, 0, 1)
             anim_recs.append(rec(14, struct.pack("<QIIII", PROG_VA + 0x460, 16, nf, 0, 0) + b"".join(g if k % 2 == 0 else r for k in range(nf))))
         else:
             raise SystemExit("unknown --motion " + motion)
-    if motion and motion.startswith("rot"):
+    if motion and (motion.startswith("rot") or motion.startswith("cube")):
         bos.append(ubo_bo)
     if texmode:
         def mort(a, b):   # a on the even bits, b on the odd bits (3 bits each)
@@ -170,6 +183,8 @@ def main():
             for tx_ in range(8):
                 idx = 8 * ty_ + tx_ if texmode == "lin" else mort(ty_, tx_) if texmode == "alt" else mort(tx_, ty_)
                 tex[idx] = 0xff000000 | 0x80 << 16 | (32 * ty_ + 16) << 8 | (32 * tx_ + 16)
+                if texmode == "chk" and (tx_ ^ ty_) & 1:
+                    tex[idx] = 0xff000000 | 0x40 << 16 | ((32 * ty_ + 16) // 3) << 8 | ((32 * tx_ + 16) // 3)
         bos.append((0x101000000, 0x1000, 0, struct.pack("<64I", *tex)))
     if tri:
         bos.append((0x100203000, 0x1000, 0, struct.pack("<1024I", *([0xdead0001] * 1024))))   # the vertex marker store lands here (0x600d7e50 + i at +0xfc0)
