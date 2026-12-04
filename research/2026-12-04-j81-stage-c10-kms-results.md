@@ -9,3 +9,6 @@ Payload `artifacts/live/private/stage-c10-payload-20261204/linux.bin` (sha256 8a
 
 ## The KMS client (boot/orchard-stage/j81-gpu-stage/src/a8-gpu-drm.c)
 `kms` mode of the runner: opens the adbe card node, takes DRM master, reads the single CRTC/connector/mode (legacy GETRESOURCES/GETCONNECTOR), creates 2 dumb buffers, exports/imports them (DRM_IOCTL_PRIME_HANDLE_TO_FD / FD_TO_HANDLE) and maps them at 0x1_02000000 and 0x1_02c00000 in the replay's VM, ADDFB2 (XR24), and per frame: wait for the previous flip's event, switch the target address, apply the anim data, submit, then SETCRTC (frame 0) or PAGE_FLIP+event. Prints the interval statistics of the flip events. Pacing is the panel's 60 Hz.
+
+## Cube through KMS (same boot)
+`a8-gpu-drm kms sCube-full.rpl 600` (rotating textured depth-tested cube, CPU-written vertex table per frame): **599 flip events, interval min 16659 us, max 16689 us, average 16667 us** = 60.0 Hz with no missed refresh in 10 s (a miss would show as ~33333 us); GPU time 4.56 ms average per frame (the 523 ms maximum is the first frame after idle); no adbe/powervr/DART messages. End to end the picture path is now GPU -> scanout buffer -> flip, no CPU copy; the previous /dev/fb0 copy path gave ~30 fps.
