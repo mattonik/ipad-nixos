@@ -24,3 +24,16 @@ The hang dump names the cause: `PM pool 32 blocks: control pages 1023 top 0 ... 
 ## Hardening summary (open items)
 - Scene complexity limit ~10-15 k small triangles from the 32-block PM pool: a bigger default pool (driver) or free-list/PM growth (the series' TA free-list code is disabled on this path) lifts it; not needed for what we render now.
 - Not tested: a hang with another process running (does the reset cancel the other processes' jobs?), repeated hangs (5 in a row recovered), hang during the animation loop, memory/BO leaks over many process runs, a fragment-job hang (only geometry hangs tested).
+
+## H5 every hang/fault we can provoke (script `hardening/hangs.sh`, replays hFragPbe/hFragUsc/hGeomUsc/hLoop; `--poke`, `--motion hang`)
+Each case ran in its own process; "recovery" = the next normal render (variant 2) was pixel-correct (0xff807878). All recovered.
+
+| Provocation | What the driver/firmware did | Cost |
+|---|---|---|
+| fragment render target at an unmapped VA (PBE address high word 0x7f) | `firmware lockup recovery: arm 0 (the DM handler's MMU-fault arm), locked 3D`: the firmware's own MMU-fault arm recovered, job returned | 0.6 s, no reset needed |
+| fragment kick pointing at an unmapped USC address | `firmware fault event type=4`, `resetting via fragment job`, `Apple GPU job lost to firmware fault` | ~0.1 s + firmware restart |
+| vertex PDS/USC pointing at an unmapped address | same fault-event path, `resetting via geometry job` | ~0.6 s |
+| fault at frame 10 of a 20-frame loop (hLoop) | frames 0-9 rendered, frame 10 lost; the process ended with `FAIL submit -5` (-EIO): the loop stops cleanly, no stuck state | 0.1 s |
+| geometry PM-pool exhaustion (40000 triangles) | no fault posted: 5.8 s `Apple GPU job timed out` (the only path that needs the scheduler timeout), `resetting the GPU`, dependent fragment job cancelled (`error=-125`) | 5.8 s + restart |
+| 3 PM-exhaustion hangs back to back | all three recovered, each followed by a correct render | 3 x 5.8 s |
+The firmware-fault paths (bad address) are much cheaper than the timeout path because the firmware posts a fault event and the driver resets at once.

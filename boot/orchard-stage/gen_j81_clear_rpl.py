@@ -71,6 +71,10 @@ def main():
             cur = struct.unpack_from("<I", buf, o)[0]
             assert cur == int(old, 16), (variant, pg, off, hex(cur), old)   # the researcher's base must be ours
             struct.pack_into("<I", buf, o, int(new, 16))
+    for i_, a_ in enumerate(sys.argv):   # hardening: --poke prog|vdm:OFF:VALUE (hex) overwrites a word after the edits, to provoke faults and hangs on purpose
+        if a_ == "--poke":
+            pg_, off_, val_ = sys.argv[i_ + 1].split(":")
+            struct.pack_into("<I", vdm if pg_ == "vdm" else prog, int(off_, 16), int(val_, 16))
     td32 = [int(x, 16) for x in kv["td_block32_at_W+0x3a0"].split()]
     td64 = [int(x, 16) for x in kv["td_block64_at_W+0x58"].split()]
     assert len(td32) == 11 and (full or (td32[0] == 0x00040004 and td32[7] == 0x202))
@@ -194,6 +198,9 @@ def main():
             bos[1] = (PROG_VA, 0x1000, 0, bytes(prog))
             tab = j81_cube.stress_vertices(1366)[:4096 * 32]
             ubo_bo = (0x100204000, len(tab), 0, tab)
+        elif kind == "hang":   # hardening: hang:N:K = an N-frame loop whose frame K points the triangle's fragment kick (programs +0x6c0, variant 2/T) at an unmapped USC address
+            nf, kb = int(mp[0]), int(mp[1])
+            anim_recs.append(rec(14, struct.pack("<QIIII", PROG_VA + 0x6c0, 4, nf, 0, 0) + b"".join(struct.pack("<I", 0x00100000 if k == kb else 0x00001700) for k in range(nf))))
         elif kind == "col":
             nf = int(mp[0])
             g, r = struct.pack("<4f", 0, 1, 0, 1), struct.pack("<4f", 1, 0, 0, 1)
