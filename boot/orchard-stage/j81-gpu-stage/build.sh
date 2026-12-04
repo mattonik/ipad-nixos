@@ -40,6 +40,8 @@ python3 "$here/../gen_j81_clear_rpl.py" /tmp/g5i-full.gfx "$here/rootfs/usr/shar
 python3 "$here/../gen_j81_clear_rpl.py" /tmp/g5i-full.gfx "$here/rootfs/usr/share/j81/s3b-full.rpl" --full --variant 3b-full --edits $E
 TE="$here/../../../research/2026-12-04-j81-request104-texture-result/t5-texture-edit-lists.tsv"
 for v in T1:tw T2:tw T2L:lin T3:tw T3c:tw T2:alt; do n=${v%%:*}; m=${v##*:}; [ $m = alt ] && n2=T2alt || n2=$n; python3 "$here/../gen_j81_clear_rpl.py" $G "$here/rootfs/usr/share/j81/s$n2.rpl" --tri --variant $n --edits $TE --tex $m; done
+python3 "$here/../../../boot/j81_gfx_resize.py" $G /tmp/g5i-full-nc.gfx g5ifullnc 1536x2048 --wide-grid
+for v in T2 T3; do python3 "$here/../gen_j81_clear_rpl.py" /tmp/g5i-full-nc.gfx "$here/rootfs/usr/share/j81/s$v-full.rpl" --full --variant $v --edits $TE --tex tw; done
 python3 "$here/../../j81_blit_library.py" payload blgrad /tmp/blgrad.payload
 python3 "$here/../gen_j81_compute_rpl.py" /tmp/blgrad.payload "$here/rootfs/usr/share/j81/grad.rpl" --grad
 python3 "$here/../gen_j81_ta_rpl.py" "$here/../../../research/2026-11-28-j81-request45-graphics-words-result/payloads/g1-empty-ta.gfx" "$here/rootfs/usr/share/j81/ta.rpl"
