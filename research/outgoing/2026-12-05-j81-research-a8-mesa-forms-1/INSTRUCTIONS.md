@@ -1,6 +1,6 @@
 # Request: the A8 shader forms Mesa cannot encode yet (blocks a GPU desktop on the iPad Air 2 and the other A8 boards)
 
-Status: DRAFT, not filed. Prepared 2026-12-05. Files in `context/` are the evidence; everything else is below.
+Status: FILED 2026-12-05 in the research mailbox (to-builder). Files in `context/` are the evidence; everything else is below.
 
 ## Why this matters
 
