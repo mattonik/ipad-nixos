@@ -18,3 +18,6 @@ Not run this boot: concurrent/suspend/hang hardening scripts, long soak.
 - concurrent.sh (a): a healthy 15000-frame loop kept running while two other processes faulted/hung the GPU: all 15000 frames, recovery render correct. (b) 150 sequential runs: MemFree 1889932 -> 1869728 kB (first-run settling), 0 bad runs.
 - leak.sh 4 x 100 runs with caches dropped: MemFree 1869728 / 1857456 / 1858204 / 1858144 / 1860764 kB, Slab 18.0-18.2 MB flat: no leak. dmesg problems 0.
 Not run: suspend.sh (needs the iPad to sleep and wake; ask first).
+
+## 19H422 loader (2026-12-05)
+The iPadOS 15.8.8 (19H422) AGXG4G loader (sha256 f6967e92...47e5a4) differs from 19H394's in 13 bytes only (a build-date string at +0x1745c, a 2-byte field at +0x174f0); same layout. With its hash added to the table (series commit cc2c0c1, branch `j81-gpu-rebase`) it ran on a J81: firmware takes commands, compute PASS x2 (0xcafe0001), geometry PASS x2 and render PASS x3 with FAULT_LINES=0, s3a/sD1/sT3c probes as before, a 500-frame s2 loop, dmesg clean. Private payload: `artifacts/live/private/stage-c14-fw19h422-20261205/linux.bin`; the loader image extracted from the NAS copy of the 19H422 kernelcache (`kernelcache.release.ipad5b.macho`, offset 15038920): `artifacts/live/private/firmware-19h422/gfx-t7001-19h422.bin` (not in git).
