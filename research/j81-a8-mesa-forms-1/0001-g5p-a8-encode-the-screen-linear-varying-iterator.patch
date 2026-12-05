@@ -1,0 +1,187 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Martin Puskac <martin@example.invalid>
+Date: Sat, 5 Dec 2026 12:00:00 +0000
+Subject: [PATCH] g5p: A8: encode the screen-linear (no-perspective) varying
+ iterator
+
+iterator_g4p() refused every no-perspective varying with "A8 no-perspective
+iterator not captured". That refusal blocks zink's blit fragment shader,
+whose texcoord is INTERP_MODE_NOPERSPECTIVE, and so the gpu-probe read-back.
+
+The A8's iterator layout comes from Apple's AGX1 encoder for the A8 (G4).
+Its field table reproduces all four captured perspective shapes and Apple's
+two captured screen-linear reads: the position W read 18 09 DD 00 and the
+f16 set-1 pair 18 11 02 01 00 01 04 00. The no-perspective form is the
+perspective form with byte 3 bit 7 clear, trimmed as Apple's encoder trims.
+
+Bytes for perspective reads are unchanged for every input accepted before.
+The destination half must now be even, because byte 2 bit 0 is saturate.
+Centroid, saturate, counter 1, narrow reads at other slots and addresses
+past 255 are decoded but not captured. They stay refused, marked TODO verify.
+
+Test: g5p-a8-iterator-encodings (new) checks the four captured shapes, three
+screen-linear forms and four refusals. Before this change it should abort
+at the first screen-linear form, which returns 0 (not run here).
+
+Signed-off-by: Martin Puskac <martin@example.invalid>
+---
+ src/imagination/g5p/g5p_usc.c                     |  53 ++++++++++++++++++++++++++++++++++++++++-------------
+ src/imagination/g5p/meson.build                   |   8 ++++++++
+ src/imagination/g5p/tests/a8-iterator-encodings.c |  55 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 103 insertions(+), 13 deletions(-)
+ create mode 100644 src/imagination/g5p/tests/a8-iterator-encodings.c
+
+diff --git a/src/imagination/g5p/g5p_usc.c b/src/imagination/g5p/g5p_usc.c
+--- a/src/imagination/g5p/g5p_usc.c
++++ b/src/imagination/g5p/g5p_usc.c
+@@ -77,31 +77,58 @@
+ }
+ 
+ /*
+- * The A8 varying iterator: 0x18, (count % 4) << 3 | 1, the destination half,
+- * 0x81 (0xa1 for four components), slot << 2, then 0 (32-bit) or, for the
+- * narrow (16-bit) form, 01 04 00. Apple's A8 output (a8-shadercap, iOS 12.4):
++ * The A8 varying iterator. Apple's A8 output (a8-shadercap, iOS 12.4):
+  * 18 09 04 81 10 00 (one f32 component at slot 4 into half 4), 18 11 00 81 04
+  * 00 (two f32), 18 19 00 81 04 01 04 00 (three f16), 18 01 00 a1 04 01 04 00
+  * (four f16), where the A9 writes 08 0b 04 08, 08 13 00 03 00 80, 0a 1b 00 02
+- * and 0a 03 00 02. Only those shapes are accepted; the narrow form only at
+- * slot 1, the one captured (its 0x04 may be the slot or a constant).
++ * and 0a 03 00 02.
++ *
++ * The field layout is the encoder of Apple's AGX1 backend for the A8 (G4: iPadOS
++ * 15.8.8 libLLVM, the iterator opcodes' InstBits and getBinaryCodeForInstr), eight
++ * bytes before the encoder drops trailing zero halfwords and clears the new last
++ * byte's continuation bit (bit 0 of bytes 1, 3, 5):
++ *   byte 0  0x18 (bit 0: dependent-read counter 1)
++ *   byte 1  (count % 4) << 3 | 1 (bits 1-2: destination half bits 8-9)
++ *   byte 2  destination half, even (bit 0: saturate)
++ *   byte 3  0x01 | 0x20 for four components | 0x80 perspective (divide by the
++ *           W set; the screen-linear form has it clear) (bits 1-4: address bits 8-11)
++ *   byte 4  the coefficient address (slot << 2)
++ *   byte 5  0x01 (the W set's address in the perspective form: set 0 here)
++ *   byte 6  0x04 for f16 results (bits 5-6: 0 pixel, 1 sample, 2 centroid, 3 flat)
++ *   byte 7  0
++ * The table reproduces the four captures above and Apple's two captured
++ * screen-linear reads, the position's W (18 09 DD 00, slot 0) and its f16 set-1
++ * pair (18 11 02 01 00 01 04 00), so the no-perspective form is byte 3 without
++ * 0x80. Centroid, saturate and counter 1 are the decoded fields above but no A8
++ * capture has them: they stay refused. The trim stops at the shortest captured
++ * length of each form: four bytes screen-linear (Apple's 18 09 DD 00), six
++ * perspective (as before; Apple's encoder would make a slot-0 perspective read
++ * 18 09 DD 80, which is not captured).
+  */
+ static unsigned iterator_g4p(uint8_t *out, unsigned dst_half, unsigned slot, unsigned count, bool narrow,
+                              bool saturate, unsigned flags)
+ {
+    /* by name: the mode a refused shader needs */
+-   CHECK(!saturate, "A8 saturating iterator not captured");
+-   CHECK(!(flags & G5P_ITER_LINEAR), "A8 no-perspective iterator not captured");
+-   CHECK(!(flags & G5P_ITER_CENTROID), "A8 centroid iterator not captured");
+-   CHECK(!(flags & G5P_ITER_DRC1), "A8 iterator on the second dependent-read counter not captured");
++   CHECK(!saturate, "A8 saturating iterator not captured"); /* TODO verify: byte 2 bit 0 */
++   CHECK(!(flags & G5P_ITER_CENTROID), "A8 centroid iterator not captured"); /* TODO verify: byte 6 0x40 */
++   CHECK(!(flags & G5P_ITER_DRC1), "A8 iterator on the second dependent-read counter not captured"); /* TODO verify: byte 0 bit 0 */
+    CHECK(narrow ? (count == 3 || count == 4) : (count == 1 || count == 2),
+          "A8 iterator: only 1-2 f32 or 3-4 f16 components are captured");
++   /* TODO verify: byte 4 is the address for f16 too (narrow at other slots) */
+    CHECK(!narrow || slot == 1, "A8 narrow iterator captured at slot 1 only");
++   /* TODO verify: addresses 256-4095 in byte 3 bits 1-4 (flat sets past the C-term load) */
+    CHECK(dst_half < 256 && slot < 64, "A8 iterator destination/slot range");
+-   const uint8_t raw[8] = {0x18, (uint8_t)(((count % 4) << 3) | 1), (uint8_t)dst_half,
+-                           (uint8_t)(0x81 | (count == 4 ? 0x20 : 0)), (uint8_t)(slot << 2),
+-                           narrow ? 1 : 0, 0x04, 0x00};
+-   return finish_g4p(out, raw, narrow ? 8 : 6);
++   CHECK(!(dst_half & 1), "A8 iterator destination must be an even half (byte 2 bit 0 is saturate)");
++   const bool linear = flags & G5P_ITER_LINEAR;
++   uint8_t raw[8] = {0x18, (uint8_t)(((count % 4) << 3) | 1), (uint8_t)dst_half,
++                     (uint8_t)(0x01 | (count == 4 ? 0x20 : 0) | (linear ? 0 : 0x80)), (uint8_t)(slot << 2),
++                     0x01, narrow ? 0x04 : 0x00, 0x00};
++   unsigned n = 8;
++   while (n > (linear ? 4 : 6) && !raw[n - 1] && !raw[n - 2]) {
++      n -= 2;
++      raw[n - 1] &= ~1u;
++   }
++   return finish_g4p(out, raw, n);
+ }
+ 
+ /* _destination / _selector / _header of the reference. */
+diff --git a/src/imagination/g5p/meson.build b/src/imagination/g5p/meson.build
+--- a/src/imagination/g5p/meson.build
++++ b/src/imagination/g5p/meson.build
+@@ -99,4 +99,12 @@
+     install : false,
+   )
+   test('g5p-derivative-encodings', g5p_derivative_encodings_test, timeout : 60)
++
++  g5p_a8_iterator_encodings_test = executable(
++    'g5p-a8-iterator-encodings-test',
++    files('tests/a8-iterator-encodings.c', 'g5p_usc.c'),
++    include_directories : [inc_powervr_g5p],
++    install : false,
++  )
++  test('g5p-a8-iterator-encodings', g5p_a8_iterator_encodings_test, timeout : 60)
+ endif
+diff --git a/src/imagination/g5p/tests/a8-iterator-encodings.c b/src/imagination/g5p/tests/a8-iterator-encodings.c
+new file mode 100644
+--- /dev/null
++++ b/src/imagination/g5p/tests/a8-iterator-encodings.c
+@@ -0,0 +1,55 @@
++/* SPDX-License-Identifier: MIT
++ * Generated-by: LLM
++ * The A8 varying iterator (iterator_g4p()): Apple's captured A8 shapes, the
++ * screen-linear (no-perspective) form from the AGX1 encoder's field layout, and
++ * the modes that stay refused.
++ */
++#include "g5p_usc.h"
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++struct form {
++   unsigned dst_half, slot, count;
++   bool narrow;
++   unsigned flags;
++   unsigned n;
++   unsigned char bytes[8];
++};
++
++int main(void)
++{
++   g5p_usc_g4p = true;
++   static const struct form ok[] = {
++      /* Apple's captures (a8-shadercap, iOS 12.4) */
++      {4, 4, 1, false, 0, 6, {0x18, 0x09, 0x04, 0x81, 0x10, 0x00}},
++      {0, 1, 2, false, 0, 6, {0x18, 0x11, 0x00, 0x81, 0x04, 0x00}},
++      {0, 1, 3, true, 0, 8, {0x18, 0x19, 0x00, 0x81, 0x04, 0x01, 0x04, 0x00}},
++      {0, 1, 4, true, 0, 8, {0x18, 0x01, 0x00, 0xa1, 0x04, 0x01, 0x04, 0x00}},
++      /* screen-linear: Apple's position W read (18 09 DD 00) into half 4 */
++      {4, 0, 1, false, G5P_ITER_LINEAR, 4, {0x18, 0x09, 0x04, 0x00}},
++      /* screen-linear at other slots: byte 3 without 0x80 (the encoder's layout) */
++      {4, 4, 1, false, G5P_ITER_LINEAR, 6, {0x18, 0x09, 0x04, 0x01, 0x10, 0x00}},
++      {4, 1, 2, false, G5P_ITER_LINEAR, 6, {0x18, 0x11, 0x04, 0x01, 0x04, 0x00}},
++   };
++   for (unsigned i = 0; i < sizeof(ok) / sizeof(ok[0]); i++) {
++      unsigned char raw[G5P_USC_MAX];
++      const struct form *f = &ok[i];
++      unsigned n = g5p_usc_iterator_flags(raw, f->dst_half, f->slot, f->count, f->narrow, false, f->flags);
++      if (n != f->n || memcmp(raw, f->bytes, n)) {
++         fprintf(stderr, "A8 iterator form %u: %u bytes (%s)\n", i, n, g5p_usc_error ? g5p_usc_error : "mismatch");
++         abort();
++      }
++   }
++   /* still refused: centroid, counter 1, saturate (decoded, not captured) and an odd destination half */
++   unsigned char raw[G5P_USC_MAX];
++   if (g5p_usc_iterator_flags(raw, 4, 4, 1, false, false, G5P_ITER_CENTROID) ||
++       g5p_usc_iterator_flags(raw, 4, 4, 1, false, false, G5P_ITER_DRC1) ||
++       g5p_usc_iterator_flags(raw, 4, 4, 1, false, true, 0) ||
++       g5p_usc_iterator_flags(raw, 5, 4, 1, false, false, G5P_ITER_LINEAR)) {
++      fprintf(stderr, "A8 iterator: an uncaptured mode was encoded\n");
++      abort();
++   }
++   puts("A8 ITERATOR ENCODINGS PASS 7 forms, 4 refusals");
++   return 0;
++}
+-- 
+2.47.0
+

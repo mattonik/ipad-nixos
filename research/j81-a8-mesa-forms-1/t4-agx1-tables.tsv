@@ -1,0 +1,19 @@
+what	symbol_or_address	size	layout_and_how_to_use
+binary	libLLVM.dylib from the 19H422 iPad5,3 dyld shared cache (dsc_extractor)	24666112 bytes	sha256 4ac804737b774b882470d2582f7a22ce8ab4644c91571a906c640ff4618a0710; __TEXT vm 0x1bb944000 at file 0; __DATA_CONST vm 0x1ee415e60 at file 21504000; pointers carry a high tag: mask with 0xFFFFFFFFF
+MC init	_LLVMInitializeAGX1TargetMC 0x1bbb2bea8	-	registers MCInstrInfo ctor 0x1bbb2bf48 and the code emitter
+MCInstrDesc array	0x1ee42d0e8	13380 x 64 bytes	+4 NumDefs, +5 Size, +0x10 TSFlags (u64), +0x28 OpInfo pointer (MCOperandInfo, 8 bytes each; flag 2 = predicate)
+instruction names	index 0x1bcb2a2c0, data 0x1bcb1d23c	13380	names are decimal numbers only (stripped)
+InstBits	0x1bc9a7d50	13380 x u64	base encoding per opcode; read as u64, bytes emitted most significant first for Size bytes
+getBinaryCodeForInstr	0x1bbb28eb0	-	switch on (opcode - 0xe6) < 0x335e; halfword jump table 0x1bc748470, base 0x1bbb28f14 (79 cases)
+iterator encoder cases	0x1bbb28f44 (non-projective), 0x1bbb28fcc (projective), 0x1bbb29f0c	-	opcodes 10323-11250, Size 8, TSFlags 0x2c0; op0 dst, op1 address, op2 W address (projective), last non-predicate immediate -> B0 bit 0
+sample encoder cases	0x1bbb29a38 (with dst), 0x1bbb29b78	-	opcodes 12388-12395, 12436-12439, 12480-12483, 12524-12527, 12568-12591, 12632-12635, 12676-12679, 12720-12723, 12764-12783; Size 12, TSFlags 0xe0, 19 operands; op4..op15 bin bits: 13-14, 11-12, 17, 10, 9, 8, 7, 6, 5, 2-3, 19-20, 0-1
+encodeInstruction	0x1bbb26c64	-	generic path 0x1bbb28c34 emits Size bytes MSB first; trim at 0x1bbb2b3d8 (while size>=3 and last two bytes 0: drop them, clear bit 0 of the new last byte)
+G4 texture path	0x1bbb27488 -> emitter 0x1bbb282a4/0x1bbb282ac	12 bytes	taken when TSFlags bit 5 and subtarget feature bit 5; collects register operands V0 dst, V1 image, V2 sampler, V3 coordinate, V4 optional level/bias
+register encoding	getMachineOpValue 0x1bbb2b4f0, register value 0x1bbb2b340	-	half index; common-store registers carry 0x2000; bank in bits 8-9
+intrinsic names	pointer table 0x1ee599290	1867	ID = index + 1; llvm.agx1.fitr.1xf = 985
+iterator intrinsic decoder	0x1bb9781ec; GetItrKind 0x1bc63d0c8	-	-> (count, mode: pixel 0 sample 1 centroid 2 flat 3, type: itr 0 proj 1 cem 2 cemgrad 3, VT)
+DAG ISel iterator picks (G4)	FITR 0x1bb9988d4 (table 0x1bc73f9b8), FITR_PROJ 0x1bb998b28, FITR_SAT 0x1bb99e530, FITR_PROJ_SAT 0x1bb99e780; errors from 0x1bb9a9b38	-	f16/f32 pairs: FITR pixel 10525/10987 sample 10529/10991 centroid 10519/10981; PROJ 10526/10988, 10530/10992, 10520/10982; SAT 10527/10989; PROJ_SAT 10528/10990
+FastISel iterator tables	0x1bc771f78..0x1bc772198 (G4: first six); jump tables 0x1bc73e5ce, 0x1bc73e5d8, 0x1bc73e5dd	-	opcode per (count, mode, type)
+G4SamplerConfig	typeinfo 0x1ee417b90, vtable 0x1ee4179e8	-	slot 14 0x1bb982cb8 picks the opcode from table 0x1bc77cae8 (4 groups x [f16 counts 1-4, f32 counts 1-4], plus 12769, 12768); slot 35 0x1bb982e84 LOD kind -> op5 via u32 table 0x1bc78f014 (12 entries: 0 1 2 3 3 1 2 3 3 0 1 2); slot 36 0x1bb982e94 pushes the 12 immediates op4..op15 in order (op6 = LOD kind in {5,6})
+sampler metadata keys	0x1bcd2f5d8, 0x1bcd2f5e6, 0x1bcd2f5ff	C strings	SMPWriteCMode, SMPCMode (-> op13), SMPSLCMode (-> op14)
+check script	work/scripts/forms.py (private decodes)	-	field model plus trim; reproduces all 17 captured A8 iterator and sample forms
