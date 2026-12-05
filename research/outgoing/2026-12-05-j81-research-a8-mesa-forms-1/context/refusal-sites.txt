@@ -1,0 +1,25 @@
+src/imagination/g5p/g5p_usc.c:93     CHECK(!saturate, "A8 saturating iterator not captured");
+src/imagination/g5p/g5p_usc.c:94     CHECK(!(flags & G5P_ITER_LINEAR), "A8 no-perspective iterator not captured");
+src/imagination/g5p/g5p_usc.c:95     CHECK(!(flags & G5P_ITER_CENTROID), "A8 centroid iterator not captured");
+src/imagination/g5p/g5p_usc.c:96     CHECK(!(flags & G5P_ITER_DRC1), "A8 iterator on the second dependent-read counter not captured");
+src/imagination/g5p/g5p_usc.c:172           "integer modifiers not characterized");
+src/imagination/g5p/g5p_usc.c:608     CHECK(!(delta < 0 && conditional), "conditional negative branch form not characterized");
+src/imagination/g5p/g5p_usc.c:653        CHECK(!drc1, "A8 flat read on the second dependent-read counter not captured");
+src/imagination/g5p/g5p_usc.c:1303     CHECK(!g5p_usc_g4p, "A8 texture sample form not captured");
+src/imagination/g5p/g5p_usc.c:1338     CHECK(!g5p_usc_g4p, "A8 texture sample form not captured");
+src/imagination/g5p/g5p_usc.c:1354     CHECK(!g5p_usc_g4p || (t->vertex && g5p_usc_g4p_vtex), "A8 texture sample form not captured");
+src/imagination/g5p/g5p_usc.c:1443     CHECK(!g5p_usc_g4p, "A8 texture sample form not captured");
+src/imagination/g5p/g5p_usc.c:2004        CHECK(!both, "A8 position iterator: both sets in one read not captured in f32");
+src/imagination/g5p/g5p_mrt_programs.h:72   * where the A9 writes 0x402. Two or more targets are not captured on the A8. */
+src/imagination/g5p/g5p_mrt_out.h:60               "is not characterized)";
+src/imagination/g5p/pco_g5p_general.c:2381                  "not captured");
+src/imagination/g5p/pco_g5p_general.c:2446      * Apple's one shared sampler, texture 0's (seven images; byte 5 07 for slots 12-15 is not captured). On the
+src/imagination/g5p/pco_g5p_general.c:5179        refuse(c, "A8 fragment %s not in a captured form: op %d, dim %d%s%s%s, %s result%s%s%s%s%s%s",
+src/imagination/g5p/pco_g5p_general.c:5547      * through Zink's combined samplers gives). A narrow result is not captured in this layout, and the planner's
+src/imagination/vulkan/pvr_g5p_xfb_core.h:112           uint8_t *block;   /* the per-draw block (CPU address), NULL: not captured */
+src/imagination/vulkan/pvr_g5p_xfb_core.h:289        return NULL; /* not captured */
+src/imagination/vulkan/pvr_g5p_format_table.h:78     PVR_G5P_FMT_EV_RULE,    /* derived from the decoded code rule, not captured */
+src/imagination/vulkan/pvr_g9p_xfb_core.h:108           uint8_t *block;   /* the per-draw block (CPU address), NULL: not captured */
+src/imagination/vulkan/pvr_g9p_xfb_core.h:277        return NULL; /* not captured */
+src/imagination/vulkan/pvr_arch_g5p.c:987      * Apple's own depth-only pass is not captured (bench-gaps.md section 6.5); this takes only the forms the
+src/imagination/vulkan/pvr_arch_g5p.c:1535         * target and RG8 are not captured. */

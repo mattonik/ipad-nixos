@@ -1,0 +1,17 @@
+diff --git a/src/imagination/g5p/g5p_usc.c b/src/imagination/g5p/g5p_usc.c
+index 155ccc5..88618f1 100644
+--- a/src/imagination/g5p/g5p_usc.c
++++ b/src/imagination/g5p/g5p_usc.c
+@@ -91,7 +91,11 @@ static unsigned iterator_g4p(uint8_t *out, unsigned dst_half, unsigned slot, uns
+ {
+    /* by name: the mode a refused shader needs */
+    CHECK(!saturate, "A8 saturating iterator not captured");
+-   CHECK(!(flags & G5P_ITER_LINEAR), "A8 no-perspective iterator not captured");
++   /*
++    * EXPERIMENT: no-perspective (and flat-set) iteration is not captured for the A8. Iterate it with the smooth
++    * form: exact where w is constant (blits, 2D) and for flat sets (a constant plane), wrong for perspective
++    * geometry that asks for `noperspective`.
++    */
+    CHECK(!(flags & G5P_ITER_CENTROID), "A8 centroid iterator not captured");
+    CHECK(!(flags & G5P_ITER_DRC1), "A8 iterator on the second dependent-read counter not captured");
+    CHECK(narrow ? (count == 3 || count == 4) : (count == 1 || count == 2),
