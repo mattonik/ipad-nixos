@@ -90,6 +90,7 @@ cmd_status() {
 		echo "login as builder: ok"
 		if $SSH 'ls /run/current-system/sw/bin >/dev/null' 2>/dev/null; then echo "guest userland: ok"; else echo "guest userland: BROKEN (store image? see the header of tools/builder.sh)"; fi
 		echo "guest disk: $($SSH "df -h /nix/.rw-store | awk 'NR==2 {print \$3 \" used, \" \$4 \" free of \" \$2}'" 2>/dev/null) (Nix GCs itself below 8 GB free)"
+		bc=$(boot_closure); if [ "$bc" = ok ]; then echo "guest boot closure: ok"; else echo "guest boot closure: $bc (the guest cannot boot again; do NOT stop it; see docs/build-infrastructure.md, whiteouts)"; fi
 	else echo "login as builder: failed (expected while stopped or still booting)"; fi
 	[ -f "$STATE/nixos.qcow2" ] && echo "disk: $STATE/nixos.qcow2 ($(human "$(used_of "$STATE/nixos.qcow2")") used on the Mac)" || echo "disk: none in $STATE (archived? see: tools/builder.sh restore)"
 	echo "host free: $(host_free_gb) GB (builds refuse below $MIN_HOST_FREE_GB GB)"
@@ -97,6 +98,10 @@ cmd_status() {
 }
 
 healthy() { [ -n "$(vzvm_pid)" ] && $SSH 'ls /run/current-system/sw/bin >/dev/null' 2>/dev/null; }
+# The guest boots the closure named by init= on its kernel command line. If that path is hidden in its Nix store (the writable
+# layer holds a whiteout for it: the incident of 2026-12-04, see docs/build-infrastructure.md) the RUNNING guest still works, but it
+# cannot boot again. Prints ok, MISSING, or unknown (no login).
+boot_closure() { $SSH 'p=$(tr " " "\n" </proc/cmdline | sed -n "s/^init=//p"); if [ -e "$p" ]; then echo ok; else echo MISSING; fi' 2>/dev/null || echo unknown; }
 
 cmd_build() {
 	wait=0; who=${BUILDER_WHO:-$(whoami)@$$}
@@ -135,6 +140,9 @@ cmd_stop() {
 	pid=$(vzvm_pid)
 	[ -n "$pid" ] || { echo "not running"; exit 0; }
 	no_nix_build
+	if [ "$(boot_closure)" = MISSING ] && [ "${FORCE:-0}" != 1 ]; then
+		echo "refusing to stop: the guest's boot closure is hidden in its Nix store (whiteouts in the writable layer); it could not boot again. Repair first (docs/build-infrastructure.md), or FORCE=1"; exit 1
+	fi
 	$SSH sync 2>/dev/null
 	kill -TERM "$pid"
 	n=0

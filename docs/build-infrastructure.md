@@ -204,3 +204,13 @@ The builder is not a launchd service; it is whatever shell started `create-build
 - The archive never touches the local files until the read-back verification passes; a failed run removes only its own half-written NAS directory.
 - Never run the VM from the NAS (SMB latency and link drops risk corrupting the qcow2); restore to a local directory.
 
+
+## Boot closure hidden by whiteouts, 2026-12-05
+
+**Symptom:** after a stop and start, `vzvm` runs and prints "guest started", port 31022 listens, but `login as builder` stays `failed` for ever (vsock:22 "Connection reset by peer" in `builder.log`). With `console: {"mode": "file", "path": "/tmp/vzvm-console.log"}` in a copy of `vzvm.json` (run `vzvm COPY.json` by hand) the console shows the initrd getting as far as "Failed to start Find NixOS closure", then emergency mode with a locked root account.
+
+**Cause:** the data disk's writable store layer (`/upper` on `nixos.qcow2`) held 502 whiteouts (character devices 0/0), exactly the 502 store paths of the guest's own boot closure (the list in the launcher's `closure-info/store-paths`), dated 2026-12-04 11:18. The overlay hides the paths of the read-only `store-*.img` beneath them, so the initrd cannot find `init=...-nixos-system-nixos-26.11`. The guest that was running at the time kept working from memory, which is why `status` said "ok" until the VM was stopped. What deleted the closure is not established (in a booted guest `/run/current-system` and `/run/booted-system` are GC roots, so an ordinary GC keeps it; a collection while they were absent, or a manual delete, would not). The disk itself was healthy (`e2fsck -fn` clean).
+
+**Detect:** `tools/builder.sh status` prints `guest boot closure: ok|MISSING`, and `tools/builder.sh stop` refuses (unless `FORCE=1`) when it is MISSING.
+
+**Repair:** `tools/builder-repair-whiteouts.sh` (VM stopped): zstd backup (~9 GB), journal replay, `debugfs -w rm` of exactly the whiteouts that name a boot-closure path (they share one inode, so only directory entries go), `e2fsck -fn`. Done on 2026-12-05: 502 whiteouts -> 0, e2fsck clean, `tools/builder.sh start` -> `login as builder: ok`, cached builds kept. Prevention in the guest config (a root that survives reboots, or no `min-free` GC) needs a rebuilt launcher, which needs a running builder (the bootstrap above); not done.
