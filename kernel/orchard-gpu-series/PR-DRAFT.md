@@ -50,3 +50,6 @@ Rebase notes: the conflicts were in `pvr_apple_s8003.c` (per-device `s->mhz/s->m
 
 ## Maintainer review (henrikklee, 2026-12-04) and what was done
 Items 1-5, 8, 9 fixed in this branch (stack array written into the channel page, real newlines, comments cleaned, `&gpu` in t7001-air2.dtsi, binding without `required`, real sign-offs, `Assisted-by: LLM` on all 14); hardware re-check on a J81 passed (compute loop x300 + 8 runs, geometry, render). Item 6: 19H394 vs 19H422 loaders differ in 13 bytes (build date string, 2-byte field), layout identical, 19H422 sha256 f6967e929e5ec1d01c2ecc3e90d803792e8978fa47a7f8a5f376c92ac147e5a4: not run on hardware, maintainers asked to pin to 19H394 or wait for a test. Item 7: OrchardLinux/m1n1#25. Items 10, 11: answered in the PR (no A8/A7 board here; the kernel and mesa both say 8 clusters for the A8X). `make dt_binding_check` and KUnit not run.
+
+## Checks after the rebase (2026-12-05)
+`make dt_binding_check` on apple,s8003-gpu.yaml passes (it found a YAML colon error of mine in the binding description, fixed). `dtbs_check` on t7001-j81.dtb with this series on main of 5 December: no warning on the GPU, display or any node this series adds; 21 warnings remain on existing nodes (PCIe, PMGR, PMIC, DMA, UART, audio, GPIO). KUnit not run (the project's harness targets the older kernel tree).
