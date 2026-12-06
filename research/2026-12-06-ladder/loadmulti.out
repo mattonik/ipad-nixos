@@ -1,0 +1,12 @@
+STEP loadmulti +0.0 vkCreateInstance
+STEP loadmulti +6.1 vkEnumeratePhysicalDevices
+WARNING: powervr is not a conformant Vulkan implementation, testing use only.
+STEP loadmulti +8.7 vkCreateDevice
+MESA: warning: ../../mesa/src/imagination/vulkan/pvr_arch_border.c:244: FINISHME: Devices without tpu_border_colour_enhanced require entries for compressed formats to be stored in the table pre-compressed.
+STEP loadmulti +45.3 device up, rung starts
+STEP loadmulti +45.6 vkCreateGraphicsPipelines
+STEP loadmulti +48.2 submit 1
+STEP loadmulti +572.9 wait 1
+STEP loadmulti +572.9 done 1 524.74 ms
+RESULT loadmulti PASS 256x256 65536/65536 pixels a LOAD pass with four draws, four scissors, job 524.7 ms
+STEP loadmulti +576.3 exit 0
