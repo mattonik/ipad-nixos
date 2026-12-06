@@ -16,7 +16,8 @@ LW=""; for p in $(pgrep -n -x labwc; pgrep -x labwc | sort -rn); do s=$(awk '{pr
 LOOP=$(ps -o ppid= -p $LW | tr -d ' ')
 echo "$(date +%T) labwc $LW loop $LOOP"
 journalctl -k --no-pager 2>/dev/null | tail -n 5 > /tmp/gpu-window-kernel.log
-echo "---- run starts $(date +%T)" >> /tmp/gpu-window-kernel.log
+SINCE=$(date "+%Y-%m-%d %H:%M:%S")
+echo "---- run starts $SINCE" >> /tmp/gpu-window-kernel.log
 kill -STOP $LOOP
 DUMP=${DUMP:-} CLIENT=${CLIENT:-foot} python3 - "$LW" <<'PY'
 import os, sys, time, subprocess, glob
@@ -55,8 +56,8 @@ if helper == 0:
 os.waitpid(pid, 0)
 time.sleep(2)
 PY
-journalctl -k --no-pager 2>/dev/null | grep -iE 'powervr|pvr|adbe|fault|hang|timeout|resetting' | tail -n 40 >> /tmp/gpu-window-kernel.log
+journalctl -k --since "$SINCE" --no-pager 2>/dev/null | grep -iE 'powervr|pvr|adbe|fault|hang|timeout|resetting' | tail -n 40 >> /tmp/gpu-window-kernel.log
 echo "$(date +%T) GPU labwc ended; resuming the session loop"
 kill -CONT $LOOP
 echo "results: /tmp/gpu-window-kernel.log /tmp/gpu-window-labwc.log /tmp/gpu-window-shot-*.png"
-grep -cE 'timed out|resetting the GPU' /tmp/gpu-window-kernel.log | sed 's/^/GPU hang lines: /'
+sed -n '/---- run starts/,$p' /tmp/gpu-window-kernel.log | grep -cE 'timed out|resetting the GPU' | sed 's/^/GPU hang lines: /'
