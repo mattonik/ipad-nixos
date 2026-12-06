@@ -48,3 +48,6 @@ Mistakes of the day: a second run started while the first was still on screen, a
 
 ## 2026-12-06 overnight: GPU desktop image prepared (nothing run on the iPad)
 Mesa branch `a8-gpu-desktop-defaults` (3628970, fork mattonik/mesa): Apple read form default on A8. Clone disk `omarchy-a-j81-gpudesktop.img` with boot entry `gpu-desktop`, new Mesa lib in /usr/lib (previous kept as `.explicit-env-dec4`), login session hybrid default with `gpu-shell` / `no-gpu-desktop` flags. Offline ext4 editing: `e2fsck ?offset=` fails to re-open after journal recovery and loop mounts fail in the podman VM, so the root partition was extracted (dd), fsck'd, edited with fuse2fs, written back. See MORNING-2026-12-06.md.
+
+## 2026-12-06 morning: hardware result of the gpu-desktop image
+Booted `omarchy-a-j81-gpudesktop.img`, entry `gpu-desktop`, via orchard launch (DFU, merged m1n1 830cd98). Martin: the lock screen looks fine and the PIN unlock worked. Not captured: probe verdict from the journal (SSH key rejected on this boot, host key had changed), so whether the compositor really ran on the GPU (vs. the software fallback) is not confirmed from logs; report script not run.
