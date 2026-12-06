@@ -3,6 +3,7 @@
 # Run in `orchard shell` as the tablet user (the desktop must be up; it is replaced for ~70 s, then the session loop restarts it).
 #   sh gpu-window-repro.sh            compositor on GPU, then `foot` opened at 15 s
 #   DUMP=1 sh gpu-window-repro.sh     the same with ZINK_DEBUG=nir NIR_DEBUG=print_fs: every shader the compositor sends (big log)
+#   EXTRA_ENV="WLR_SCENE_DEBUG_DAMAGE=rerender" ...   extra compositor environment (space separated K=V); rerender = full redraw every frame
 #   CLIENT="foot -e sleep 60" ...     another client (default: foot)
 # Output (all in /tmp): gpu-window-labwc.log (labwc -d, plus NIR dump if DUMP=1), gpu-window-kernel.log (kernel lines,
 # journalctl -k, before/after), gpu-window-shot-{a,b,c}.png (grim at 10/25/40 s). Safe parts as in gpu-hybrid.sh: lock file,
@@ -19,7 +20,7 @@ journalctl -k --no-pager 2>/dev/null | tail -n 5 > /tmp/gpu-window-kernel.log
 SINCE=$(date "+%Y-%m-%d %H:%M:%S")
 echo "---- run starts $SINCE" >> /tmp/gpu-window-kernel.log
 kill -STOP $LOOP
-DUMP=${DUMP:-} CLIENT=${CLIENT:-foot} python3 - "$LW" <<'PY'
+DUMP=${DUMP:-} CLIENT=${CLIENT:-foot} EXTRA_ENV=${EXTRA_ENV:-} python3 - "$LW" <<'PY'
 import os, sys, time, subprocess, glob
 env = {}
 for kv in open(f"/proc/{sys.argv[1]}/environ", "rb").read().split(b"\0"):
@@ -30,6 +31,8 @@ for k in ("LIBGL_ALWAYS_SOFTWARE", "PVR_A8_TEXFETCH_LEVEL", "VK_DRIVER_FILES"): 
 env.update({"WLR_RENDERER": "gles2", "WLR_RENDER_DRM_DEVICE": "/dev/dri/renderD128", "WLR_DRM_DEVICES": "/dev/dri/card1",
             "MESA_LOADER_DRIVER_OVERRIDE": "zink", "PVR_I_WANT_A_BROKEN_VULKAN_DRIVER": "1", "MESA_SHADER_CACHE_DISABLE": "true"})
 if os.environ.get("DUMP"): env.update({"ZINK_DEBUG": "nir", "NIR_DEBUG": "print_fs"})
+for kv in os.environ.get("EXTRA_ENV", "").split():
+    k, _, v = kv.partition("="); env[k] = v
 os.kill(int(sys.argv[1]), 15)
 for _ in range(50):
     if not os.path.exists(f"/proc/{sys.argv[1]}") or open(f"/proc/{sys.argv[1]}/stat").read().split()[2] == "Z": break

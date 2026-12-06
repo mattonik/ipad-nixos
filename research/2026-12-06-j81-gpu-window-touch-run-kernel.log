@@ -1,0 +1,18 @@
+Dec 06 09:04:53 omarchy-ipad kernel: configfs-gadget.orchard-system gadget.0: Apple host current grant: extra 0 mA, suspend 500 mA
+Dec 06 09:04:53 omarchy-ipad unknown: 788.07 orchard-disk-usb: computer attached
+Dec 06 09:04:55 omarchy-ipad unknown: 790.11 orchard-disk-usb: computer attached
+Dec 06 09:04:55 omarchy-ipad unknown: 790.16 orchard-disk-usb: session 3: the computer serves the disk
+Dec 06 09:04:56 omarchy-ipad kernel: ieee80211 phy0: brcmf_cfg80211_reg_notifier: Firmware rejected country setting
+---- run starts 2026-12-06 09:04:57
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: [drm] *ERROR* Apple GPU job timed out
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: hang: fragment job 99; stamps geometry 99 fragment 98 compute 0; submitted geometry 99 fragment 99 compute 0; fragment retired 0x0; rings ta 0x0 3d 0x0; events 0x0/0x0
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: hang: compute: submitted 0, stamps 0 0, work ring 0/0
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: hang: compute: watermarks 0 0 0 0 host 0; records seq 0 0; previous job still retiring at submit 0, longest mirror wait 0 us
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: hang: geometry: submitted 99, stamps 99 99, work ring 99/99
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: hang: fragment: submitted 99, stamps 98 98, work ring 99/99
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: hang: firmware posted no fault, Fender state 0x1
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: hang: TA object +0x728 0x0 +0x72c 0x0; watchdog +0x828.. 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: hang: PM pool 32 blocks: control pages 1023 top 0 saved 0x0 0xc0260000; usage 109 0 0 0 taken 0; stack[top] 0x8474c0
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: hang: R0+0x348 (PM top index) 0x3d2
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: hang: EVENT_STATUS 0x0 (no MMU page fault: BIF banks not read)
+Dec 06 09:05:35 omarchy-ipad kernel: powervr 201000000.gpu: resetting the GPU
