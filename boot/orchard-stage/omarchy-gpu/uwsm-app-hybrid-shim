@@ -1,0 +1,18 @@
+#!/bin/bash
+# /usr/local/bin/uwsm-app on the iPad Omarchy images: makes the apps of the hybrid GPU desktop stay on software rendering.
+#
+# Hybrid desktop (arch-ipad-login-session): the compositor draws on the GPU (WLR_RENDERER=gles2, zink) and the Qt shell and the apps are
+# meant to stay on software (QT_QUICK_BACKEND=software). Omarchy's own uwsm-app, which every launcher tap and every labwc keybinding runs,
+# does `[[ $WLR_RENDERER != gles2 ]] || unset QT_QUICK_BACKEND` (on a GPU desktop apps draw on the GPU), and the apps inherit the
+# compositor's zink override. On this A8X Mesa that left Calculator (Qt Quick, OpenGL on zink) without a window and Firefox with a black,
+# later fully transparent window that caught touches (J81, 2026-12-07). With software GL and the Qt software backend all of them run.
+#
+# This shim only acts in the hybrid state (compositor gles2 AND QT_QUICK_BACKEND=software in the caller's environment). In the GPU-shell
+# mode QT_QUICK_BACKEND is unset and in the software desktop WLR_RENDERER is not gles2, so there it does nothing. It is a file of its own
+# under /usr/local/bin (ahead of /usr/bin in the session's PATH), so a package update of Omarchy cannot undo it.
+if [[ ${WLR_RENDERER:-} == gles2 && ${QT_QUICK_BACKEND:-} == software ]]; then
+  unset MESA_LOADER_DRIVER_OVERRIDE PVR_I_WANT_A_BROKEN_VULKAN_DRIVER
+  # The app is not the compositor: pixman here also makes Omarchy's own wrapper keep QT_QUICK_BACKEND.
+  export LIBGL_ALWAYS_SOFTWARE=1 WLR_RENDERER=pixman
+fi
+exec /usr/share/omarchy/bin/uwsm-app "$@"
