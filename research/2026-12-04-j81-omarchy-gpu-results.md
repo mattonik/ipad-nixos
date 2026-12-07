@@ -135,3 +135,6 @@ Thtro's comments (orchard#581) showed that the A8X path needs more than `.vm_evi
 
 ### 2026-12-07 08:00 gpu-isp2-mesa staged (thtro's Mesa-side ISP_ZLS_PIXELS)
 Mesa branch `a8x-zls-pixels` (on a8-pass-dump a81538f): `pvr_arch_g5p_ds_pass()` gets g4p = apple_g4p && device_id != 0x7001, so the A8X takes the A9 ZLS form with zls[5] (ISP_ZLS_PIXELS) emitted; the A8 (0x7000) is unchanged. Built in the container (bundle in `orchardlinux/mesa-build/bundle`, previous one kept as `bundle-pre-zls`). Installed offline by the new `tools/image-install-mesa.sh` into a clone of the gpu-isp2 disk: `disks/omarchy-a-j81-gpuisp2mesa.img`, entry `gpu-isp2-mesa` (same kernel as gpu-isp2; old library kept on the image as `libvulkan_powervr_mesa.so.before-gpu-isp2-mesa`; fsck clean, 38 chunks). Not booted yet. Test: remove the rerender line, restart labwc, count "Apple GPU job timed out" (gpu-isp2: 5 in 70 s).
+
+### 2026-12-07 ~08:20 gpu-isp2-mesa on the iPad: first run, 0 hangs
+`gpu-isp2-mesa` (gpu-isp2 kernel + Mesa a8x-zls-pixels) booted; rerender line removed, labwc restarted; "Apple GPU job timed out" count 0 (gpu-isp2 with the stock Mesa: 5 in 70 s). dmesg has no powervr error lines. Run length at the time of the count not yet recorded; longer run and the repro script to follow. This is one run, not a verdict.
