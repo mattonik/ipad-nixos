@@ -141,3 +141,11 @@ Mesa branch `a8x-zls-pixels` (on a8-pass-dump a81538f): `pvr_arch_g5p_ds_pass()`
 
 ### 2026-12-07 ~09:25 gpu-isp2-mesa: no hang in a 3m40 labwc run and in the repro script
 Uptime 292 s; labwc (damage tracking on, no rerender line) had run 3:40 and "Apple GPU job timed out" stayed 0 (before: gpu-main and gpu-isp2 with the stock Mesa hung within 70 s of the labwc restart). `gpu-window-repro.sh` (restarts labwc on the GPU for about 77 s, 09:19:34 to 09:20:51): "GPU hang lines: 0". The tar "unknown extended header keyword" lines are harmless macOS xattrs. So with the kernel's ISP_CTL / CR 0x4070 fix AND Mesa emitting ISP_ZLS_PIXELS on the A8X the labwc hang did not occur in two runs; the kernel changes alone (gpu-isp2) did not remove it. Not yet separated: whether the ISP_CTL part is needed once Mesa emits zls[5] (gpu-main kernel + new Mesa would tell), and whether a longer run (an hour, touch use) stays clean.
+
+### 2026-12-07 ~09:50 gpu-main-mesa (plain merged main kernel + new Mesa): hangs
+Disk `omarchy-a-j81-gpumainmesa.img`, entry `gpu-main-mesa` (gpu-main kernel, Mesa a8x-zls-pixels). Rerender line removed, labwc restarted: after 38 s of labwc runtime, "Apple GPU job timed out" count 1 and a defunct labwc (6 s old) beside the new one, so the compositor had already been restarted by the session loop. So the Mesa change alone does not remove the hang. Matrix (damage tracking on, all runs one boot each):
+- gpu-main kernel + old Mesa: hangs (many runs)
+- gpu-isp2 kernel (ISP_CTL, CR 0x4070, frag_vm, evict, reset delay) + old Mesa: 5 hangs in 70 s
+- gpu-main kernel + new Mesa (zls[5]): 1 hang in 38 s
+- gpu-isp2 kernel + new Mesa: 0 hangs in 3m40 labwc run and in the repro script
+Both halves are needed: the kernel's ISP_CTL / CR 0x4070 fix and Mesa emitting ISP_ZLS_PIXELS, as thtro reported. Which of the other isp2 kernel changes (frag_vm, evict, reset delay) matter is not separated (ISP_CTL commit alone is `gpu-isp`, which has not been booted).
