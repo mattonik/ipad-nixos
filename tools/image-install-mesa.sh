@@ -16,6 +16,11 @@ set -eu
 apt-get update -qq >/dev/null 2>&1; apt-get install -y -qq e2fsprogs fuse2fs mtools python3 >/dev/null 2>&1
 mkdir -p /work
 dd if=/disk.img of=/work/root.ext4 bs=1M skip=$ROOT_OFFSET_MIB count=$ROOT_SIZE_MIB conv=sparse status=none
+# fuse2fs edits leave the journal's old transactions behind with needs_recovery clear; e2fsck -fy would then "run the journal anyway" and
+# roll the bitmaps back (2026-12-07: a library copy landed on a module's blocks). So: replay only a journal that is really pending;
+# otherwise drop the journal for the edit and put a fresh one back afterwards.
+if dumpe2fs -h /work/root.ext4 2>/dev/null | grep -q "needs_recovery"; then e2fsck -fy /work/root.ext4 >/work/fsck0.log 2>&1 || true
+else tune2fs -f -O ^has_journal /work/root.ext4 >/dev/null; fi
 e2fsck -fy /work/root.ext4 >/work/fsck1.log 2>&1 || true
 e2fsck -fn /work/root.ext4 2>&1 | tail -2
 cp --sparse=always /work/root.ext4 /work/root.ref
@@ -24,6 +29,9 @@ cp -p /m/usr/lib/libvulkan_powervr_mesa.so /m/usr/lib/libvulkan_powervr_mesa.so.
 cp /w/lib.so /m/usr/lib/libvulkan_powervr_mesa.so; chmod 755 /m/usr/lib/libvulkan_powervr_mesa.so
 ls -la /m/usr/lib/libvulkan_powervr_mesa.so*
 sync; umount /m
+tune2fs -O has_journal /work/root.ext4 >/dev/null 2>&1 || true
+e2fsck -fy /work/root.ext4 >/work/fsck1b.log 2>&1 || true   # the new journal inode's bitmap bits
+e2fsck -fn /work/root.ext4 >/work/fsck2.log 2>&1 || { tail -30 /work/fsck2.log; echo "FSCK-NOT-CLEAN: not writing back"; exit 1; }
 e2fsck -fn /work/root.ext4 2>&1 | tail -2
 python3 - <<'PY'
 import os

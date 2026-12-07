@@ -28,6 +28,11 @@ REL=$(cat /stage/RELEASE)
 echo "== read the root partition (sparse, container storage)"
 dd if=/disk.img of=/work/root.ext4 bs=1M skip=$ROOT_OFFSET_MIB count=$ROOT_SIZE_MIB conv=sparse status=none
 echo "== fsck (journal replay and counters), then keep a reference copy"
+# fuse2fs edits leave the journal's old transactions behind with needs_recovery clear; e2fsck -fy would then "run the journal anyway" and
+# roll the bitmaps back (2026-12-07: a library copy landed on a module's blocks). So: replay only a journal that is really pending;
+# otherwise drop the journal for the edit and put a fresh one back afterwards.
+if dumpe2fs -h /work/root.ext4 2>/dev/null | grep -q "needs_recovery"; then e2fsck -fy /work/root.ext4 >/work/fsck0.log 2>&1 || true
+else tune2fs -f -O ^has_journal /work/root.ext4 >/dev/null; fi
 e2fsck -fy /work/root.ext4 >/work/fsck1.log 2>&1 || true
 e2fsck -fn /work/root.ext4 2>&1 | tail -2
 cp --sparse=always /work/root.ext4 /work/root.ref
@@ -37,6 +42,9 @@ rm -rf "/m/usr/lib/modules/$REL"; cp -R /stage/modules "/m/usr/lib/modules/$REL"
 mkdir -p /m/usr/lib/firmware/apple
 cp /stage/fw/gfx-t7001.bin /stage/fw/gfx-t7001-border.bin /m/usr/lib/firmware/apple/ 2>/dev/null || true
 sync; umount /m
+tune2fs -O has_journal /work/root.ext4 >/dev/null 2>&1 || true
+e2fsck -fy /work/root.ext4 >/work/fsck1b.log 2>&1 || true   # the new journal inode's bitmap bits
+e2fsck -fn /work/root.ext4 >/work/fsck2.log 2>&1 || { tail -30 /work/fsck2.log; echo "FSCK-NOT-CLEAN: not writing back"; exit 1; }
 e2fsck -fn /work/root.ext4 2>&1 | tail -2
 echo "== write back the chunks that changed"
 python3 - <<'PY'
