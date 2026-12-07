@@ -152,3 +152,13 @@ Both halves are needed: the kernel's ISP_CTL / CR 0x4070 fix and Mesa emitting I
 
 ### 2026-12-07 ~10:15 gpu-isp-mesa first boot: no touch; cause was a damaged disk clone, not the kernel
 Booting `omarchy-a-j81-gpuispmesa.img` (gpu-isp kernel + new Mesa): PIN screen shown but touch ignored; /proc/bus/input/devices listed only gpio-keys and the Smart Cover; `modprobe apple_z2` failed with "magic check fail", modules.softdep read as binary garbage; Apple GPU timeouts 0. Offline check of the clone: e2fsck found multiply-claimed blocks (the Mesa backup `.so.before-gpu-isp-mesa` shared 4 blocks with `modules.builtin.bin`). Root cause: the `gpu-isp` disk (made by image-stage-kernel.sh with fuse2fs) kept stale journal transactions with needs_recovery clear; the next script run's `e2fsck -fy` answered "run the journal anyway" and rolled the bitmaps back, so later allocations overlapped. Not a kernel or GPU effect. Fix in tools/image-install-mesa.sh and tools/image-stage-kernel.sh: replay the journal only when needs_recovery is really set, otherwise drop the journal (tune2fs -O ^has_journal) for the edit and re-add it, repair, and refuse to write back unless `e2fsck -fn` is clean. The earlier clones gpuisp2mesa and gpumainmesa checked clean (gpu-main-mesa's hang is a kernel log line and stands). New disk `omarchy-a-j81-gpuispmesa3.img` (fresh clone of gpuisp, entry gpu-isp-mesa): fsck exit 0, all 132 module files and the Mesa library match the build checksums. Not booted yet.
+
+### 2026-12-07 ~10:30 gpu-isp-mesa (disk gpuispmesa3, verified clean): 0 hangs, touch works
+Kernel `7.3.0-rc1-gpuisp-orchard-apple-4k` (ISP_CTL 0x0003700f and CR 0x4070 only, branch j81-a8x-isp-ctl cd26914d4fe9a) + Mesa a8x-zls-pixels. "iPad5,3 Touchscreen" registered (the earlier no-touch boot was the damaged clone, see above). Rerender line removed, labwc restarted: labwc ran 4:26 with "Apple GPU job timed out" 0; `gpu-window-repro.sh` (GPU labwc 10:25:42 to 10:26:58): "GPU hang lines: 0", timeouts still 0 afterwards. A first launch attempt failed with "error: palera1n did not finish" (DFU handshake, nothing booted); the retry worked.
+Matrix (damage tracking on, one run each, not statistically strong):
+- gpu-main kernel + old Mesa: hangs (many runs)
+- gpu-main kernel + new Mesa: 1 hang in 38 s
+- gpu-isp2 kernel + old Mesa: 5 hangs in 70 s
+- gpu-isp kernel + new Mesa: 0 hangs (4:26 labwc + repro)
+- gpu-isp2 kernel + new Mesa: 0 hangs (3:40 labwc + repro)
+So the hang needs both the kernel ISP_CTL / CR 0x4070 fix and Mesa's zls[5]; the frag_vm tracking, A8X eviction and reset-delay changes in gpu-isp2 are not needed for it. Whether those belong in the series is a separate question (eviction on the A8X, thtro's linux#198 port; the reset delay).
