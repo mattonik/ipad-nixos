@@ -4,7 +4,9 @@
 # Why: Omarchy's /usr/share/omarchy/bin/uwsm-app does `[[ $WLR_RENDERER != gles2 ]] || unset QT_QUICK_BACKEND` (apps draw on the GPU on a
 # GPU desktop). In the hybrid mode of arch-ipad-login-session the compositor is gles2 but the apps must stay software, so every
 # Qt Quick app (Calculator) went to Qt's GL path on zink and never showed a window (2026-12-07, measured on a J81).
-# Edit 1: login session exports OMARCHY_IPAD_SOFT_APPS=1 in the hybrid branch. Edit 2: uwsm-app skips the unset when it is set.
+# Edit 1: login session exports OMARCHY_IPAD_SOFT_APPS=1 in the hybrid branch. Edit 2: uwsm-app skips the unset when it is set and, for
+# the same marker, drops the compositor's zink override and forces software GL (Firefox drew a black/transparent window on zink; with
+# `env -u MESA_LOADER_DRIVER_OVERRIDE LIBGL_ALWAYS_SOFTWARE=1 firefox` it runs and loads pages, J81 2026-12-07).
 # Originals are kept as FILE.before-hybridapps. Same journal/fsck method as tools/image-install-mesa.sh. Never run it on a served disk.
 set -euo pipefail
 IMG=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
@@ -28,7 +30,7 @@ S=/m/usr/libexec/arch-ipad-login-session; U=/m/usr/share/omarchy/bin/uwsm-app
 [ "$(grep -c '^\[\[ \${WLR_RENDERER:-} != gles2 \]\] || unset QT_QUICK_BACKEND$' $U)" = 1 ] || { echo "uwsm-app: expected line not found once"; exit 1; }
 cp -p $S $S.before-hybridapps; cp -p $U $U.before-hybridapps
 sed -i 's/^\( *export QT_QUICK_BACKEND=software GSK_RENDERER=cairo\)$/\1 OMARCHY_IPAD_SOFT_APPS=1/' $S
-sed -i 's/^\[\[ \${WLR_RENDERER:-} != gles2 \]\] || unset QT_QUICK_BACKEND$/[[ ${WLR_RENDERER:-} != gles2 || -n ${OMARCHY_IPAD_SOFT_APPS:-} ]] || unset QT_QUICK_BACKEND/' $U
+sed -i 's/^\[\[ \${WLR_RENDERER:-} != gles2 \]\] || unset QT_QUICK_BACKEND$/[[ ${WLR_RENDERER:-} != gles2 || -n ${OMARCHY_IPAD_SOFT_APPS:-} ]] || unset QT_QUICK_BACKEND\nif [[ -n ${OMARCHY_IPAD_SOFT_APPS:-} ]]; then unset MESA_LOADER_DRIVER_OVERRIDE PVR_I_WANT_A_BROKEN_VULKAN_DRIVER; export LIBGL_ALWAYS_SOFTWARE=1; fi/' $U
 grep -n "SOFT_APPS" $S $U
 bash -n $S && bash -n $U && echo SYNTAX-OK
 ls -la $S* $U*
