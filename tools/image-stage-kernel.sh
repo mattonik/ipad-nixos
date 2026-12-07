@@ -27,6 +27,9 @@ apt-get update -qq >/dev/null 2>&1; apt-get install -y -qq e2fsprogs fuse2fs mto
 REL=$(cat /stage/RELEASE)
 echo "== read the root partition (sparse, container storage)"
 dd if=/disk.img of=/work/root.ext4 bs=1M skip=$ROOT_OFFSET_MIB count=$ROOT_SIZE_MIB conv=sparse status=none
+# The reference copy is taken BEFORE any repair, so every repair (journal replay, counters) is written back with the edit:
+# a reference taken after the first fsck left that fsck's repairs out of the image (2026-12-07), a pending journal over edited blocks.
+cp --sparse=always /work/root.ext4 /work/root.ref
 echo "== fsck (journal replay and counters), then keep a reference copy"
 # fuse2fs edits leave the journal's old transactions behind with needs_recovery clear; e2fsck -fy would then "run the journal anyway" and
 # roll the bitmaps back (2026-12-07: a library copy landed on a module's blocks). So: replay only a journal that is really pending;
@@ -35,7 +38,6 @@ if dumpe2fs -h /work/root.ext4 2>/dev/null | grep -q "needs_recovery"; then e2fs
 else tune2fs -f -O ^has_journal /work/root.ext4 >/dev/null; fi
 e2fsck -fy /work/root.ext4 >/work/fsck1.log 2>&1 || true
 e2fsck -fn /work/root.ext4 2>&1 | tail -2
-cp --sparse=always /work/root.ext4 /work/root.ref
 echo "== install /usr/lib/modules/$REL"
 mkdir -p /m; fuse2fs -o rw /work/root.ext4 /m
 rm -rf "/m/usr/lib/modules/$REL"; cp -R /stage/modules "/m/usr/lib/modules/$REL"

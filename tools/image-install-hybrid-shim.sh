@@ -16,11 +16,13 @@ set -eu
 apt-get update -qq >/dev/null 2>&1; apt-get install -y -qq e2fsprogs fuse2fs python3 >/dev/null 2>&1
 mkdir -p /work
 dd if=/disk.img of=/work/root.ext4 bs=1M skip=$ROOT_OFFSET_MIB count=$ROOT_SIZE_MIB conv=sparse status=none
+# The reference copy is taken BEFORE any repair, so every repair (journal replay, counters) is written back with the edit:
+# a reference taken after the first fsck left that fsck's repairs out of the image (2026-12-07), a pending journal over edited blocks.
+cp --sparse=always /work/root.ext4 /work/root.ref
 if dumpe2fs -h /work/root.ext4 2>/dev/null | grep -q "needs_recovery"; then e2fsck -fy /work/root.ext4 >/work/fsck0.log 2>&1 || true
 else tune2fs -f -O ^has_journal /work/root.ext4 >/dev/null; fi
 e2fsck -fy /work/root.ext4 >/work/fsck1.log 2>&1 || true
 e2fsck -fn /work/root.ext4 2>&1 | tail -2
-cp --sparse=always /work/root.ext4 /work/root.ref
 mkdir -p /m; fuse2fs -o rw /work/root.ext4 /m
 T=/m/usr/local/bin/uwsm-app
 [ -e $T ] && [ ! -e $T.before-hybridshim ] && cp -p $T $T.before-hybridshim
