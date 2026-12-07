@@ -138,3 +138,6 @@ Mesa branch `a8x-zls-pixels` (on a8-pass-dump a81538f): `pvr_arch_g5p_ds_pass()`
 
 ### 2026-12-07 ~08:20 gpu-isp2-mesa on the iPad: first run, 0 hangs
 `gpu-isp2-mesa` (gpu-isp2 kernel + Mesa a8x-zls-pixels) booted; rerender line removed, labwc restarted; "Apple GPU job timed out" count 0 (gpu-isp2 with the stock Mesa: 5 in 70 s). dmesg has no powervr error lines. Run length at the time of the count not yet recorded; longer run and the repro script to follow. This is one run, not a verdict.
+
+### 2026-12-07 ~09:25 gpu-isp2-mesa: no hang in a 3m40 labwc run and in the repro script
+Uptime 292 s; labwc (damage tracking on, no rerender line) had run 3:40 and "Apple GPU job timed out" stayed 0 (before: gpu-main and gpu-isp2 with the stock Mesa hung within 70 s of the labwc restart). `gpu-window-repro.sh` (restarts labwc on the GPU for about 77 s, 09:19:34 to 09:20:51): "GPU hang lines: 0". The tar "unknown extended header keyword" lines are harmless macOS xattrs. So with the kernel's ISP_CTL / CR 0x4070 fix AND Mesa emitting ISP_ZLS_PIXELS on the A8X the labwc hang did not occur in two runs; the kernel changes alone (gpu-isp2) did not remove it. Not yet separated: whether the ISP_CTL part is needed once Mesa emits zls[5] (gpu-main kernel + new Mesa would tell), and whether a longer run (an hour, touch use) stays clean.
