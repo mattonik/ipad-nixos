@@ -168,3 +168,13 @@ So the hang needs both the kernel ISP_CTL / CR 0x4070 fix and Mesa's zls[5]; the
 Image `omarchy-a-j81-gpuispmesa3.img` (entry gpu-isp-mesa), labwc on the GPU (hybrid desktop), touch used normally. `soak.sh` logged once a minute for 60 minutes: timeouts=0, resets=0 at every sample, labwc up 1:07:05 at the end, MemAvailable flat at ~850 MB (850-859 MB over the last 15 minutes). No "Apple GPU job timed out" line. Result: the hang is gone over an hour (earlier boots of the old kernel+Mesa hung within 38-70 s).
 
 Same session, apps: the launcher's Calculator (`omacalc`) and Firefox fall back to the terminal; Terminal and Settings start. Journal has `omacalc: Session DBus not running.`, no crash, no GPU error. labwc's environment does have DBUS_SESSION_BUS_ADDRESS, so the cause is not yet known (not shown to be GPU related). A read-only diagnostic command run over the iPad shell afterwards (cat omacalc, ls, `busctl --user list`) hung the iPad; cause not established.
+
+## 2026-12-07: why the launcher apps did not start (hybrid desktop), and the fix
+
+Symptom: on the hybrid GPU desktop (compositor gles2, apps meant to be software) Calculator never showed a window and Firefox showed a black window; Terminal and Settings worked. No GPU timeout or reset in dmesg; the wallpaper (full-screen image) and top bar draw fine through the GPU compositor.
+
+Cause (measured, one variable at a time in the iPad shell): Omarchy's `/usr/share/omarchy/bin/uwsm-app`, which every launcher tap runs, does `[[ ${WLR_RENDERER:-} != gles2 ]] || unset QT_QUICK_BACKEND`. On a gles2 desktop it deletes the shell's software setting for every app, so Qt Quick apps (Calculator is a Qt6 QML app) take Qt's OpenGL path on zink, which this A8X Mesa cannot run (see the request 108 result: forms it refuses). Tests: with QT_QUICK_BACKEND=software and the zink variables, Calculator opens; with the variable unset and the zink variables, no window; with only the variable unset (no zink variables), it opens. `QSG_RHI_BACKEND=software` is not a valid way (my error, no effect).
+
+Fix: `tools/image-patch-hybrid-apps.sh` (applied to a disk clone, `omarchy-a-j81-gpuispmesa4.img`): the hybrid branch of `arch-ipad-login-session` exports `OMARCHY_IPAD_SOFT_APPS=1`; `uwsm-app` skips the unset when it is set. Originals kept as `*.before-hybridapps`. Result on the J81: Calculator opens from the launcher. The patched files live in the image only (an Omarchy package update can overwrite `uwsm-app`).
+
+Open: Firefox draws a black window in the same setup (not yet investigated with the fix); the GPU path for Qt/GTK apps needs the A8 shader forms from request 108 (result 2026-12-05: sampler-field bug in `sample_g4p`, integer texel reads, centroid/saturate forms).
