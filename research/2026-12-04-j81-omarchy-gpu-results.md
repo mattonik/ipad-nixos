@@ -162,3 +162,9 @@ Matrix (damage tracking on, one run each, not statistically strong):
 - gpu-isp kernel + new Mesa: 0 hangs (4:26 labwc + repro)
 - gpu-isp2 kernel + new Mesa: 0 hangs (3:40 labwc + repro)
 So the hang needs both the kernel ISP_CTL / CR 0x4070 fix and Mesa's zls[5]; the frag_vm tracking, A8X eviction and reset-delay changes in gpu-isp2 are not needed for it. Whether those belong in the series is a separate question (eviction on the A8X, thtro's linux#198 port; the reset delay).
+
+## 2026-12-07: 60-minute soak, gpu-isp kernel + ISP_ZLS_PIXELS Mesa, damage tracking on
+
+Image `omarchy-a-j81-gpuispmesa3.img` (entry gpu-isp-mesa), labwc on the GPU (hybrid desktop), touch used normally. `soak.sh` logged once a minute for 60 minutes: timeouts=0, resets=0 at every sample, labwc up 1:07:05 at the end, MemAvailable flat at ~850 MB (850-859 MB over the last 15 minutes). No "Apple GPU job timed out" line. Result: the hang is gone over an hour (earlier boots of the old kernel+Mesa hung within 38-70 s).
+
+Same session, apps: the launcher's Calculator (`omacalc`) and Firefox fall back to the terminal; Terminal and Settings start. Journal has `omacalc: Session DBus not running.`, no crash, no GPU error. labwc's environment does have DBUS_SESSION_BUS_ADDRESS, so the cause is not yet known (not shown to be GPU related). A read-only diagnostic command run over the iPad shell afterwards (cat omacalc, ls, `busctl --user list`) hung the iPad; cause not established.
