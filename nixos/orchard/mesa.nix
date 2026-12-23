@@ -5,6 +5,7 @@ let
   # Mesa 27 needs wayland-protocols 1.49; the pinned nixpkgs has 1.47.
   newerProtocols = wayland-protocols.overrideAttrs (_: {
     version = "1.49";
+    doCheck = false; # its tests need a newer wayland
     src = fetchurl {
       url = "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.49/downloads/wayland-protocols-1.49.tar.xz";
       hash = "sha256-7EyPdJQtbf96zotM5HZPDvn/YYqTXZdOp37e4q0kCxQ=";
