@@ -3,9 +3,11 @@
 { lib, mesa, fetchurl, wayland-protocols, vulkan-loader, src }:
 let
   # Mesa 27 needs wayland-protocols 1.49; the pinned nixpkgs has 1.47.
-  newerProtocols = wayland-protocols.overrideAttrs (_: {
+  newerProtocols = wayland-protocols.overrideAttrs (old: {
     version = "1.49";
     doCheck = false; # its tests need a newer wayland
+    # Without wayland-scanner it installs the protocol XML only, which is all Mesa reads; 1.24's scanner cannot generate its headers.
+    nativeBuildInputs = builtins.filter (p: (p.pname or "") != "wayland-scanner") old.nativeBuildInputs;
     src = fetchurl {
       url = "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.49/downloads/wayland-protocols-1.49.tar.xz";
       hash = "sha256-7EyPdJQtbf96zotM5HZPDvn/YYqTXZdOp37e4q0kCxQ=";
