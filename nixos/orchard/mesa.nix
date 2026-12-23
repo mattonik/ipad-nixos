@@ -1,7 +1,18 @@
 # Orchard's Mesa (the imagination Vulkan driver for Apple's GPUs, plus Zink for OpenGL) built by overriding nixpkgs' mesa recipe.
 # Options follow OrchardLinux/packages packages/mesa (aarch64), without the drivers this tablet cannot use.
-{ lib, mesa, vulkan-loader, src }:
+{ lib, mesa, fetchurl, wayland-protocols, vulkan-loader, src }:
+let
+  # Mesa 27 needs wayland-protocols 1.49; the pinned nixpkgs has 1.47.
+  newerProtocols = wayland-protocols.overrideAttrs (_: {
+    version = "1.49";
+    src = fetchurl {
+      url = "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.49/downloads/wayland-protocols-1.49.tar.xz";
+      hash = "sha256-7EyPdJQtbf96zotM5HZPDvn/YYqTXZdOp37e4q0kCxQ=";
+    };
+  });
+in
 mesa.overrideAttrs (old: {
+  buildInputs = map (p: if (p.pname or "") == "wayland-protocols" then newerProtocols else p) old.buildInputs;
   version = "27.0.0-devel-${src.shortRev or "4c65dd2"}";
   inherit src;
   patches = map (name: ../../mesa/patches-a8 + "/${name}")
