@@ -12,6 +12,7 @@ mesa.overrideAttrs (old: {
   mesonAutoFeatures = "auto";
   mesonFlags = [
     "--sysconfdir=/etc"
+    "-Dclang-libdir=${lib.getLib mesa.llvmPackages.clang-unwrapped}/lib"
     "-Dplatforms=wayland,x11"
     "-Dvulkan-drivers=imagination"
     "-Dgallium-drivers=zink,llvmpipe,softpipe"
