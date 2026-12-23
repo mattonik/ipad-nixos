@@ -8,6 +8,8 @@ mesa.overrideAttrs (old: {
     (builtins.attrNames (lib.filterAttrs (n: _: lib.hasSuffix ".patch" n) (builtins.readDir ../../mesa/patches-a8)));
   # nixpkgs' recipe compares headers against its own Mesa version and moves tools and OpenCL that are not built here.
   postPatch = "patchShebangs .";
+  # Meson's own defaults for unnamed features: nixpkgs' "enable all of them" asks for Windows and Android ones.
+  mesonAutoFeatures = "auto";
   mesonFlags = [
     "--sysconfdir=/etc"
     "-Dplatforms=wayland,x11"
