@@ -427,6 +427,23 @@
         "type": "github"
       }
     },
+    "orchardMesa": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798020614,
+        "narHash": "sha256-nkDnTowWRigSgAI52LPCehdLo47HcxFI/+E9+X46rNU=",
+        "owner": "OrchardLinux",
+        "repo": "mesa",
+        "rev": "4c65dd2fa88f994db1bc964ad28dd05553a14390",
+        "type": "github"
+      },
+      "original": {
+        "owner": "OrchardLinux",
+        "repo": "mesa",
+        "rev": "4c65dd2fa88f994db1bc964ad28dd05553a14390",
+        "type": "github"
+      }
+    },
     "orchardUpstreamLinux": {
       "flake": false,
       "locked": {
@@ -459,6 +476,7 @@
         "nixpkgsBuilder": "nixpkgsBuilder",
         "orchardLinux": "orchardLinux",
         "orchardMain": "orchardMain",
+        "orchardMesa": "orchardMesa",
         "orchardUpstreamLinux": "orchardUpstreamLinux",
         "rust-overlay": "rust-overlay"
       }

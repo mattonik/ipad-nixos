@@ -1,0 +1,70 @@
+From a9d90ae01756c063568973801313993da042cd45 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
+Date: Sun, 6 Dec 2026 05:05:32 +0100
+Subject: [PATCH 3/4] pvr: A8: take Apple's read form for texel fetches by
+ default
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A local default for the iPad Air 2 images, and a decision for the Mesa
+maintainers: with PVR_A8_TEXFETCH_LEVEL unset the A8 now draws every
+fragment texelFetch in Apple's read form (explicit level as an f32 beside
+the coordinate), instead of refusing a fetch with a variable level.
+
+zink's own blit pipeline (the read-back and copy path) is exactly such a
+fetch, so without the variable the image's GPU probe and the GPU desktop
+fall back to software. Run on an iPad Air 2 (A8X): the probe passes and a
+labwc on the GPU renders the complete Omarchy desktop.
+
+PVR_A8_TEXFETCH_LEVEL=none (or 0, or any other unknown string) gives back
+the previous behaviour, level and scale keep the older constant-level
+modes. The effect on an iPod touch 6, whose GPU desktop works with the
+old default, has not been tested; that is why this stays a separate
+commit.
+
+Assisted-by: LLM
+Signed-off-by: Martin Puškáč <martin@icebear.sk>
+(cherry picked from commit 3628970119aa57ff82b4b5266a22b197a35678fb)
+---
+ src/imagination/g5p/g5p_usc.h                | 4 +++-
+ src/imagination/vulkan/pvr_physical_device.c | 7 ++++++-
+ 2 files changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/src/imagination/g5p/g5p_usc.h b/src/imagination/g5p/g5p_usc.h
+index 5d1d1c4155e..a45eec32ec3 100644
+--- a/src/imagination/g5p/g5p_usc.h
++++ b/src/imagination/g5p/g5p_usc.h
+@@ -47,7 +47,9 @@ extern bool g5p_usc_g4p_a9_forms;
+  *   names none): byte 6 0xac (mode 2 + bit 2), the level as an f32 in the register after the coordinate (byte 7
+  *   0x09, as in an iOS capture of a Metal sample at a varying level), through Apple's constant read sampler
+  *   (normalized, clamped to the edge, point, LOD 0..max; PCO_G5P_UPLOAD_SAMPLER_READ), the coordinate unscaled.
+- *   Not yet run on the hardware.
++ *   Run on the iPad Air 2 (A8X, 2026-12-05): zink's blit (a variable-level 2D read) compiles, the Omarchy GPU
++ *   probe passes and a labwc on the GPU renders the whole desktop. It is the driver's default (see
++ *   pvr_physical_device.c); PVR_A8_TEXFETCH_LEVEL=none selects the old behaviour. Not run on an iPod touch 6.
+  */
+ extern int g5p_usc_g4p_texfetch;
+ extern int g5p_usc_g4p_texfetch_level;
+diff --git a/src/imagination/vulkan/pvr_physical_device.c b/src/imagination/vulkan/pvr_physical_device.c
+index 94d910ea081..cf6db9f92cc 100644
+--- a/src/imagination/vulkan/pvr_physical_device.c
++++ b/src/imagination/vulkan/pvr_physical_device.c
+@@ -1533,8 +1533,13 @@ VkResult pvr_physical_device_init(struct pvr_physical_device *pdevice,
+       /* texelFetch (g5p_usc.h): Apple's read form, which reads every texel right on the iPod touch 6 at level 0
+        * (RGBA8, RGBA32F, RGBA32I); a level above 0 with PVR_A8_TEXFETCH_LEVEL=level|scale|apple */
+       g5p_usc_g4p_texfetch = 2;
++      /* LOCAL DEFAULT for the iPad Air 2 images (a decision for the Mesa maintainers): Apple's read form when the
++       * variable is unset. zink's own blit pipeline (readback, copies) is a 2D texelFetch with a variable level, which
++       * only that form can express, and the image's GPU probe and the GPU desktop need it. Run on the J81 (A8X): the
++       * probe passes and the whole Omarchy desktop renders. PVR_A8_TEXFETCH_LEVEL=none (or 0, or any other string)
++       * restores the previous default, level|scale select the older constant-level modes. */
+       const char *level = getenv("PVR_A8_TEXFETCH_LEVEL");
+-      g5p_usc_g4p_texfetch_level = !level ? 0 : !strcmp(level, "level") ? 1 : !strcmp(level, "scale") ? 2 :
++      g5p_usc_g4p_texfetch_level = !level ? 3 : !strcmp(level, "level") ? 1 : !strcmp(level, "scale") ? 2 :
+                                    !strcmp(level, "apple") ? 3 : 0;
+       /* vertex textures in Apple's form, on by default: on the iPod (through Zink) its vertex read passed through a
+        * smooth varying and through the position. PVR_A8_VTEX_APPLE=0 turns them off (refused, as before); with it,
+-- 
+2.56.1
+
