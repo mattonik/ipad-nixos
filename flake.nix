@@ -49,6 +49,11 @@
       url = "github:OrchardLinux/orchard/d214e537e60a901b1e746974d4ec93fea1b9e041";
       flake = false;
     };
+    # OrchardLinux/mesa main: the PowerVR driver for Apple's GPUs (nixos/orchard/mesa.nix).
+    orchardMesa = {
+      url = "github:OrchardLinux/mesa/4c65dd2fa88f994db1bc964ad28dd05553a14390";
+      flake = false;
+    };
     orchardUpstreamLinux = {
       url = "github:torvalds/linux/cee9395acd8043be0644b25c34bfa86623f2b935";
       flake = false;
@@ -4397,6 +4402,16 @@
         modules = [ inputs.flow.nixosModules.default ./nixos/ipad-air2-floe.nix ];
       };
 
+      # Installed systems for Orchard's boot chain (`orchard launch --disk`, tools/image-make-floe.sh): the base alone, and with Floe.
+      nixosConfigurations.ipad-air2-orchard-disk = nixpkgs.lib.nixosSystem {
+        specialArgs = { inherit (inputs) orchardMesa; };
+        modules = [ ./nixos/ipad-air2-orchard-disk.nix ];
+      };
+      nixosConfigurations.ipad-air2-floe-disk = nixpkgs.lib.nixosSystem {
+        specialArgs = { inherit (inputs) orchardMesa; };
+        modules = [ inputs.flow.nixosModules.default ./nixos/ipad-air2-floe-disk.nix ];
+      };
+
       # The RAM system's pieces for the stage-1 hand-off (boot/nixos-handoff.sh): the toplevel and a zstd squashfs of its closure, root = the store paths (make-squashfs layout).
       # Built on the aarch64 builder: nix build .#packages.aarch64-linux.ipad-air2-ram-rootfs -o artifacts/live/gcroot-nixos-ram-rootfs
       packages.aarch64-linux = let
@@ -4415,6 +4430,9 @@
           defconfig = "ipad_t7001_hoolock_pcie_j81_wifi_h1b_defconfig";
           inherit (pkgsArm.python3Packages) dtschema;
         };
+        # Root filesystem archives for tools/image-make-floe.sh: nix build .#packages.aarch64-linux.ipad-air2-floe-disk-root
+        ipad-air2-orchard-disk-root = import ./nixos/orchard/root-tarball.nix self.nixosConfigurations.ipad-air2-orchard-disk;
+        ipad-air2-floe-disk-root = import ./nixos/orchard/root-tarball.nix self.nixosConfigurations.ipad-air2-floe-disk;
         ipad-air2-ram-toplevel = ramSystem.config.system.build.toplevel;
         # One directory with exactly what the hand-off fetches, so the image and the toplevel path can never be mismatched: nix build .#packages.aarch64-linux.ipad-air2-ram-serve -o artifacts/live/gcroot-nixos-ram-serve
         ipad-air2-ram-serve = ramSystem.pkgs.runCommand "ipad-air2-ram-serve" { } ''

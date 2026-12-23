@@ -1,0 +1,124 @@
+From 4263448e1ca1f27a5dfa3e60abb56455e8edb775 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Martin=20Pu=C5=A1k=C3=A1=C4=8D?= <martin@icebear.sk>
+Date: Sat, 5 Dec 2026 11:37:51 +0100
+Subject: [PATCH 2/4] pvr/g5p: A8: a texel read with a variable level, in
+ Apple's read form
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+zink's blit fragment shader reads its source with a 2D texelFetch whose
+level is not a constant, and its txf carries the sampler deref of the
+combined sampler. a8_fetch_as_sample() refused both. In Apple's read form
+(PVR_A8_TEXFETCH_LEVEL=apple) accept them: count the sampler source,
+convert a non-constant level to f32 and keep it as the sample's level
+source, admit that source in plain_tex(), and move its register into the
+third dword of the coordinate run in place of the constant-level
+immediate. Fragment shaders only; every other form is refused as before.
+
+The bytes are the existing explicit-level read form
+(1a 79 DD 41 00 01 ac 09 CC 01 00 80, see the decode of Apple's A8
+encoder in the research result of 2026-12-05): level in the register
+after the coordinate. The level sampler's LOD clamp is still the
+constant's, so a variable level above 0 is not yet exact.
+
+Assisted-by: LLM
+Signed-off-by: Martin Puškáč <martin@icebear.sk>
+(cherry picked from commit df1bfc47426ff63873dd532b06993843ade9616c)
+---
+ src/imagination/g5p/pco_g5p_general.c | 37 +++++++++++++++++++++------
+ 1 file changed, 29 insertions(+), 8 deletions(-)
+
+diff --git a/src/imagination/g5p/pco_g5p_general.c b/src/imagination/g5p/pco_g5p_general.c
+index 276822d07d8..9dd625a3b10 100644
+--- a/src/imagination/g5p/pco_g5p_general.c
++++ b/src/imagination/g5p/pco_g5p_general.c
+@@ -896,7 +896,9 @@ static bool plain_tex(const nir_tex_instr *t)
+       return false;
+    for (unsigned i = 0; i < t->num_srcs; i++)
+       if (t->src[i].src_type != nir_tex_src_coord && t->src[i].src_type != nir_tex_src_texture_deref &&
+-          t->src[i].src_type != nir_tex_src_sampler_deref)
++          t->src[i].src_type != nir_tex_src_sampler_deref &&
++          /* a fetch's own level in Apple's read form (a8_fetch_as_sample()): an f32 moved next to the coordinate */
++          !(t->src[i].src_type == nir_tex_src_lod && fetch && (t->backend_flags & G5P_TEX_LOD_REG)))
+          return false;
+    return true;
+ }
+@@ -1946,6 +1948,10 @@ static void liveness(struct gctx *c)
+             mark(c, resolve_value(c, cd, 0), idx);
+             mark(c, resolve_value(c, cd, 1), idx);
+          }
++         /* a fetch's own level in Apple's read form (a8_fetch_as_sample()): moved next to the coordinate */
++         const int lod = nir_tex_instr_src_index(t, nir_tex_src_lod);
++         if (lod >= 0)
++            mark(c, resolve_value(c, t->src[lod].src.ssa, 0), idx);
+       } else if (ins->type == nir_instr_type_intrinsic) {
+          nir_intrinsic_instr *in = nir_instr_as_intrinsic(ins);
+          if (in->intrinsic == nir_intrinsic_demote_if || in->intrinsic == nir_intrinsic_terminate_if) {
+@@ -6191,8 +6197,16 @@ static void emit_tex(struct gctx *c, nir_tex_instr *t)
+       coord = alloc_run(c, 3, "texture coordinate and level");
+       put(c, raw, g5p_usc_move(raw, 2 * coord, 2 * xr, 0, vgrp(c, x), 1), "coordinate x");
+       put(c, raw, g5p_usc_move(raw, 2 * coord + 2, 2 * yr, 0, vgrp(c, y), 1), "coordinate y");
+-      const float level = (float)((t->backend_flags >> G5P_TEX_FETCH_LEVEL_SHIFT) & 0xf);
+-      put(c, raw, g5p_usc_immediate(raw, 2 * coord + 4, fui(level), 0, -1), "level (f32)");
++      const int li = nir_tex_instr_src_index(t, nir_tex_src_lod);
++      if (li >= 0) {
++         /* a fetch's own level (a8_fetch_as_sample()): the f32 value in the third dword of the run */
++         struct ref l = resolve_value(c, t->src[li].src.ssa, 0);
++         unsigned lr = reg_of(c, l, "texture level");
++         put(c, raw, g5p_usc_move(raw, 2 * coord + 4, 2 * lr, 0, vgrp(c, l), 1), "level (f32)");
++      } else {
++         const float level = (float)((t->backend_flags >> G5P_TEX_FETCH_LEVEL_SHIFT) & 0xf);
++         put(c, raw, g5p_usc_immediate(raw, 2 * coord + 4, fui(level), 0, -1), "level (f32)");
++      }
+       c->scratch |= BITFIELD64_RANGE(coord, 3);
+       c->p->evidence |= PCO_G5P_EV_TEX_COMPUTED;
+    } else if (slot >= 0) {
+@@ -7565,17 +7579,22 @@ static bool a8_fetch_as_sample(nir_builder *b, nir_tex_instr *t, void *data)
+    const int li = nir_tex_instr_src_index(t, nir_tex_src_lod);
+    const int ci = nir_tex_instr_src_index(t, buf ? nir_tex_src_backend1 : nir_tex_src_coord);
+    const int ti = nir_tex_instr_src_index(t, nir_tex_src_texture_deref);
+-   if (ci < 0 || ti < 0 || t->num_srcs != 2 + (li >= 0) + buf)
++   /* zink's txf also carries the sampler deref of its combined sampler: the same texture, not a second operand */
++   const int sdi = nir_tex_instr_src_index(t, nir_tex_src_sampler_deref);
++   if (ci < 0 || ti < 0 || t->num_srcs != 2 + (li >= 0) + buf + (sdi >= 0))
+       return false;
+    if (buf && b->shader->info.stage != MESA_SHADER_FRAGMENT)
+       return false;
+-   if (li >= 0 && !nir_src_is_const(t->src[li].src))
+-      return false;
+    /* Apple's read form (G5P_TEX_LOD_REG): PVR_A8_TEXFETCH_LEVEL=apple, and every vertex-stage fetch (this pass runs
+     * on vertex programs only with PVR_A8_VTEX_APPLE) */
+    const bool apple = b->shader->info.stage == MESA_SHADER_VERTEX || g5p_usc_g4p_texfetch_level == 3;
++   /* a level that is not a constant only in Apple's form, as an f32 beside the coordinate (the read sampler takes it
++    * from there); it is not folded into the sample's flags */
++   const bool var_level = li >= 0 && !nir_src_is_const(t->src[li].src);
++   if (var_level && (!apple || b->shader->info.stage != MESA_SHADER_FRAGMENT))
++      return false;
+    /* a constant level above 0 only with PVR_A8_TEXFETCH_LEVEL or in Apple's form */
+-   const unsigned level = li >= 0 ? nir_src_as_uint(t->src[li].src) : 0;
++   const unsigned level = li >= 0 && !var_level ? nir_src_as_uint(t->src[li].src) : 0;
+    if (level > 14 || (level && !g5p_usc_g4p_texfetch_level && !apple))
+       return false;
+    b->cursor = nir_before_instr(&t->instr);
+@@ -7588,7 +7607,7 @@ static bool a8_fetch_as_sample(nir_builder *b, nir_tex_instr *t, void *data)
+    /* a texture without a sampler (a texel buffer's textureBuffer): the sample names the texture alone, its sampler
+     * slot the fetch sampler (tex_bindings(): the texture's binding) */
+    const bool sampler = glsl_type_is_sampler(glsl_without_array(deref->type));
+-   nir_tex_instr *s = nir_tex_instr_create(b->shader, 2 + sampler);
++   nir_tex_instr *s = nir_tex_instr_create(b->shader, 2 + sampler + var_level);
+    s->op = nir_texop_tex;
+    s->sampler_dim = GLSL_SAMPLER_DIM_2D;
+    s->dest_type = t->dest_type;
+@@ -7601,6 +7620,8 @@ static bool a8_fetch_as_sample(nir_builder *b, nir_tex_instr *t, void *data)
+    s->src[1] = nir_tex_src_for_ssa(nir_tex_src_texture_deref, &deref->def);
+    if (sampler)
+       s->src[2] = nir_tex_src_for_ssa(nir_tex_src_sampler_deref, &deref->def);
++   if (var_level)
++      s->src[2 + sampler] = nir_tex_src_for_ssa(nir_tex_src_lod, nir_i2f32(b, t->src[li].src.ssa));
+    nir_def_init(&s->instr, &s->def, 4, 32);
+    nir_builder_instr_insert(b, &s->instr);
+    nir_def_replace(&t->def, &s->def);
+-- 
+2.56.1
+
