@@ -7,12 +7,16 @@ mesa.overrideAttrs (old: {
   patches = map (name: ../../mesa/patches-a8 + "/${name}")
     (builtins.attrNames (lib.filterAttrs (n: _: lib.hasSuffix ".patch" n) (builtins.readDir ../../mesa/patches-a8)));
   # nixpkgs' recipe compares headers against its own Mesa version and moves tools and OpenCL that are not built here.
-  postPatch = "patchShebangs .";
+  # nixpkgs keeps clang's libraries apart from LLVM's; mesa_clc only looks next to LLVM's.
+  postPatch = ''
+    patchShebangs .
+    substituteInPlace meson.build --replace-fail "dirs : llvm_libdir" \
+      "dirs : [llvm_libdir, '${lib.getLib mesa.llvmPackages.clang-unwrapped}/lib']"
+  '';
   # Meson's own defaults for unnamed features: nixpkgs' "enable all of them" asks for Windows and Android ones.
   mesonAutoFeatures = "auto";
   mesonFlags = [
     "--sysconfdir=/etc"
-    "-Dclang-libdir=${lib.getLib mesa.llvmPackages.clang-unwrapped}/lib"
     "-Dplatforms=wayland,x11"
     "-Dvulkan-drivers=imagination"
     "-Dgallium-drivers=zink,llvmpipe,softpipe"
