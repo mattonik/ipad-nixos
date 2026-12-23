@@ -20,6 +20,8 @@ EOS
 chmod +x /tmp/qt-client.sh
 : > /tmp/qt-summary.txt
 for app in ${APPS:-omacalc}; do
+  # after a run the session loop restarts labwc: wait for a live one (up to 90 s) and let the session settle
+  i=0; while [ $i -lt 45 ] && ! pgrep -x labwc >/dev/null; do sleep 2; i=$((i+1)); done; sleep 15
   echo "== $app $(date +%T)"
   rm -f /tmp/gpu-window-labwc.log
   CLIENT="/tmp/qt-client.sh $app" sh "$D/gpu-window-repro.sh"
