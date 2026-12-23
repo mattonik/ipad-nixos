@@ -47,8 +47,9 @@ dd if=/new.ext4 of=/out/$OUT_NAME bs=1M seek=$ROOT_OFFSET_MIB conv=notrunc,spars
 export mtools_skip_check=1
 M=/out/$OUT_NAME@@1048576
 mtype -i $M ::/loader/entries/$SRC.conf > /w/src.conf
-opts="root=PARTUUID=$(cat /w/partuuid) rw rootwait init=$(cat /root-new/etc/floe-init)"
-sed -e "s|^title.*|title NixOS ($NEW)|" -e "s|^sort-key.*|sort-key zz-$NEW|" -e "s|^options.*|options $opts|" /w/src.conf > /w/new.conf
+# Keep the source entry's kernel options (display and GPU parameters); only init= is ours.
+grep -q "^options .*root=PARTUUID=$(cat /w/partuuid)" /w/src.conf || { echo "$SRC does not boot this root"; exit 1; }
+sed -e "s|^title.*|title NixOS ($NEW)|" -e "s|^sort-key.*|sort-key zz-$NEW|" -e "s| init=[^ ]*||" -e "s|^options.*|& init=$(cat /root-new/etc/floe-init)|" /w/src.conf > /w/new.conf
 mcopy -o -i $M /w/new.conf ::/loader/entries/$NEW.conf
 mtype -i $M ::/loader/entries/$NEW.conf
 echo IMAGE-DONE
